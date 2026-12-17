@@ -92,7 +92,7 @@ SOURCE UPDATER (deploy/update_sources.sh)
 
 FONTS / LICENCES: own copies under ports/tern-tv/fonts and ports/tern-tv/licenses
   (LiberationSans OFL-1.1; DroidSansFallback Apache-2.0; Unifont OFL-1.1;
-  Fusion Pixel OFL-1.1; Noto Sans SC OFL-1.1). THIRD_PARTY.md covers the
+  Fusion Pixel OFL-1.1). THIRD_PARTY.md covers the
   modified gptokeyb (GPL-2.0-or-later, one-instruction patch, source status),
   the private mpv/FFmpeg bundle (source pins, both local patches, licence
   texts), fonts and other components. Read its §2.6 licence-text coverage gaps
@@ -102,8 +102,8 @@ DEV DEPLOY (same machine, existing work/tv_migration/bin/dev.py):
   $env:TV_SSH_PW='<device password>'
   python tern-tv/tools/deploy_to_device.py
   (uploads src/fonts/launcher; does not overwrite state files; restarts emustation)
-  Note: deploy_to_device.py uploads src/, all fonts/licences (including Noto
-  Sans SC and GPL-2.0.txt), fallback.conf, THIRD_PARTY.md and the launcher.
+  Note: deploy_to_device.py uploads src/, all fonts/licences (including
+  GPL-2.0.txt), fallback.conf, THIRD_PARTY.md and the launcher.
   It does not upload the optional gate3a-mpv bundle; take that from the release
   zip for a fresh dev install (it is already present on the existing unit).
 

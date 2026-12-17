@@ -41,10 +41,13 @@ ck 'aspect/bitrate/decode applied to mpv' "grep -q 'playback options: aspect=str
 ck 'no mpv playback-option failures' "! grep -q 'set .* failed' $H/tern.log"
 ck 'playback hints auto-shown' "grep -q 'play hints shown' $H/tern.log"
 sleep 6.2
+# UI-UX cycle: hints -> hints + info -> hidden -> hints.
 python3 $K z >/dev/null; sleep 0.6
-ck 'SELECT hides strip and saves play_hints=off' "grep -q '^play_hints=off' $H/settings.txt && grep -q 'play hints: off' $H/tern.log"
+ck 'SELECT 1 shows info and keeps hints' "grep -q '^play_info=on' $H/settings.txt && grep -q 'play overlay: both' $H/tern.log"
 python3 $K z >/dev/null; sleep 0.6
-ck 'SELECT shows strip and saves play_hints=on' "grep -q '^play_hints=on' $H/settings.txt && grep -q 'play hints: on' $H/tern.log"
+ck 'SELECT 2 hides strip and info' "grep -q '^play_hints=off' $H/settings.txt && grep -q '^play_info=off' $H/settings.txt && grep -q 'play overlay: off' $H/tern.log"
+python3 $K z >/dev/null; sleep 0.6
+ck 'SELECT 3 shows strip again' "grep -q '^play_hints=on' $H/settings.txt && grep -q 'play overlay: hints' $H/tern.log"
 ck 'no time-based help auto-hide timer in deployed source' "! grep -q 'PLAY_HELP_SECONDS' /storage/roms/ports/tern-tv/src/tv.lua"
 python3 $K x >/dev/null; sleep 1.2; python3 $K b >/dev/null; sleep 0.6
 ck 'list volume with volume_scope=both logged' "grep -q 'play message: 音量 85%' $H/tern.log"
@@ -67,20 +70,21 @@ ck 'auto_failover=off does not try line 2' "! grep -q 'failover next line 2' $H/
 ck 'auto_failover=off shows fail state (no file-loaded)' "! grep -q 'file-loaded' $H/tern.log"
 killall -9 mpv 2>/dev/null; sleep 1
 
-# 5. settings subpage (播放设置) + formatted log viewers (应用 + 启动器 tabs)
+# 5. tabbed settings (播放/列表/外观/维护) + formatted log viewers (应用 + 启动器 tabs)
 printf 'theme=modern\nsplash=0\nplay_hints=off\nvolume=80\n' > $H/settings.txt; rm -f $H/tern.log
 printf '=== Tern TV Start ===\n--- mpv start ---\n[cplayer] file loaded\nmpv exit rc=0\n' > $H/launcher.log
 $M --script=$H/src/tv.lua >$H/mpv5.log 2>&1 & sleep 2
+# open settings -> 播放 tab: rows are 自动换线, 连接超时, 画面比例; RIGHT cycles aspect keep->panscan.
 python3 $K q >/dev/null; sleep 0.5; python3 $K down down >/dev/null; sleep 0.3; python3 $K c >/dev/null; sleep 0.8
-python3 $K down down down down down down down down down down >/dev/null; sleep 0.4; python3 $K c >/dev/null; sleep 0.8
-python3 $K down >/dev/null; sleep 0.3; python3 $K right >/dev/null; sleep 0.5
-ck '播放设置 subpage changes aspect (panscan saved)' "grep -q '^aspect=panscan' $H/settings.txt"
-python3 $K left >/dev/null; sleep 0.4; python3 $K x >/dev/null; sleep 0.5
-python3 $K down down down down >/dev/null; sleep 0.4; python3 $K c >/dev/null; sleep 0.8
+python3 $K down down >/dev/null; sleep 0.4; python3 $K right >/dev/null; sleep 0.5
+ck '播放 tab changes aspect (panscan saved)' "grep -q '^aspect=panscan' $H/settings.txt"
+# L1/R1 switch tabs: 播放 -> 列表 -> 外观 -> 维护; 查看运行日志 is maintenance row 2.
+python3 $K r r r >/dev/null; sleep 0.6; python3 $K down >/dev/null; sleep 0.3; python3 $K c >/dev/null; sleep 0.8
 python3 $K f >/dev/null; sleep 0.6
 ck 'log viewer switches to launcher.log (Y)' "grep -q 'log source: launcher.log' $H/tern.log"
 python3 $K f >/dev/null; sleep 0.5
 ck 'log viewer switches back to tern.log (Y)' "grep -q 'log source: tern.log' $H/tern.log"
+# x: logs -> settings; x: settings -> menu; x: menu -> list; then quit via menu confirm (safe focus: RIGHT then A).
 python3 $K x >/dev/null; sleep 0.4; python3 $K x >/dev/null; sleep 0.4; python3 $K x >/dev/null; sleep 0.5
 python3 $K q >/dev/null; sleep 0.5; python3 $K down down down down >/dev/null; sleep 0.3; python3 $K c >/dev/null; sleep 0.5; python3 $K right >/dev/null; sleep 0.3; python3 $K c >/dev/null; sleep 2
 killall -9 mpv 2>/dev/null; sleep 1

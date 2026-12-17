@@ -1,19 +1,18 @@
 Baseline: test_audit.py run against .tools/{tv,data,library,bitmap}.orig.lua
 (the code as shipped in tern-tv-beta-20261217.zip, before audit fixes)
-ran=58  passed=6  failed=47  errors=5
+ran=61  passed=4  failed=52  errors=5
 
 PASS on baseline (guard / legacy-compatibility tests):
-  PASS  TestF11ResumeFallback.test_legacy_url_only_resume_file_still_works
   PASS  TestF1CacheInvalidation.test_unchanged_cache_is_still_reused
   PASS  TestF2StreamRecovery.test_error_fails_over_to_next_line
   PASS  TestF2StreamRecovery.test_initial_connection_watchdog_still_fails_over
-  PASS  TestF8RecentsOrderAndFavouriteTarget.test_list_y_uses_current_selection
   PASS  TestU9PlaybackControls.test_a_toggles_pause_without_reloading
 
 FAIL on baseline (regression caught by the audit suite):
   FAIL  TestF10StateDurability.test_log_is_trimmed_at_startup_to_bounded_tail
   FAIL  TestF10StateDurability.test_state_files_written_atomically_through_tmp_and_rename
   FAIL  TestF10StateDurability.test_volume_is_debounced_two_seconds_after_last_change
+  FAIL  TestF11ResumeFallback.test_legacy_url_only_resume_file_still_works
   FAIL  TestF11ResumeFallback.test_resume_falls_back_to_key_and_group_when_url_rotated
   FAIL  TestF11ResumeFallback.test_resume_falls_back_to_key_when_group_renamed
   FAIL  TestF11ResumeFallback.test_resume_file_stores_url_key_and_group
@@ -31,6 +30,7 @@ FAIL on baseline (regression caught by the audit suite):
   FAIL  TestF2StreamRecovery.test_stall_shows_buffering_then_switches_line_after_timeout
   FAIL  TestF2StreamRecovery.test_stall_with_auto_failover_off_shows_failure_dialog
   FAIL  TestF3MalformedPlaylist.test_empty_playlist_file_shows_empty_state_not_black_screen
+  FAIL  TestF4NonBlockingNetwork.test_add_source_bad_download_message
   FAIL  TestF4NonBlockingNetwork.test_add_source_cancel_ignores_late_callback_and_removes_part
   FAIL  TestF4NonBlockingNetwork.test_add_source_curl_failure_falls_back_to_async_wget
   FAIL  TestF4NonBlockingNetwork.test_add_source_uses_async_subprocess_not_blocking_io
@@ -46,16 +46,19 @@ FAIL on baseline (regression caught by the audit suite):
   FAIL  TestF7PlaybackFeedback.test_x_on_single_line_channel_shows_toast_without_leaving_playback
   FAIL  TestF7PlaybackFeedback.test_y_in_playback_keeps_info_card
   FAIL  TestF7PlaybackFeedback.test_y_in_playback_keeps_overlay_and_hint_strip
+  FAIL  TestF8RecentsOrderAndFavouriteTarget.test_list_y_uses_current_selection
   FAIL  TestF8RecentsOrderAndFavouriteTarget.test_y_in_playback_favourites_playing_channel_not_stale_row
   FAIL  TestF8RecentsOrderAndFavouriteTarget.test_zapping_in_recents_uses_frozen_order
-  FAIL  TestU3FirstRunEmptyState.test_a_downloads_recommended_source_on_empty_state
-  FAIL  TestU3FirstRunEmptyState.test_empty_state_copy_and_only_relevant_hints
-  FAIL  TestU3FirstRunEmptyState.test_x_opens_add_source_dialog_on_empty_state
-  FAIL  TestU7ListScrolling.test_line_picker_opens_on_remembered_good_line
+  FAIL  TestU3FirstRunEmptyState.test_a_downloads_recommended_source_and_opens_guovin_api
+  FAIL  TestU3FirstRunEmptyState.test_b_cancels_first_run_update_with_toast
+  FAIL  TestU3FirstRunEmptyState.test_first_run_copy_buttons_and_no_false_hints
+  FAIL  TestU3FirstRunEmptyState.test_left_right_selects_buttons_and_x_opens_add_shortcut
+  FAIL  TestU7ListScrolling.test_line_picker_opens_scrolled_to_remembered_good_line
   FAIL  TestU7ListScrolling.test_line_picker_scrolls_and_selection_stays_on_screen
   FAIL  TestU7ListScrolling.test_source_list_scrolls_and_selection_stays_on_screen
+  FAIL  TestU9PlaybackControls.test_fast_zap_loads_first_press_and_coalesces_burst
   FAIL  TestU9PlaybackControls.test_left_right_switch_lines
-  FAIL  TestU9PlaybackControls.test_select_cycles_hints_then_info_then_off
+  FAIL  TestU9PlaybackControls.test_select_cycles_hints_then_hints_plus_info_then_hidden
   FAIL  TestU9PlaybackControls.test_start_stops_to_list_and_opens_menu_on_list
   FAIL  TestU9PlaybackControls.test_up_down_zap_channels_and_do_not_toggle_info
 

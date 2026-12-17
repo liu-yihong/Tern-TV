@@ -92,6 +92,7 @@ end
 
 local Data = require("data")
 local Library = require("library")
+local U = require("ui")
 local data = Data.new({ log = log, getCwd = function() return HOME end, CACHE_VERSION = 2, SKIP_GROUP_MARK = "更新时间" })
 local lib = Library.new({ log = log, getCwd = function() return HOME end, sanitizeLine = data.sanitizeLine })
 lib.loadFavorites(); lib.loadRecents()
@@ -142,6 +143,8 @@ local state = { tab = tabs[3] and tabs[3].id or (tabs[1] and tabs[1].id), row = 
   buffering = false, bufferSeq = 0, retrySameLine = false, loadError = boot_error,
   lastKey = nil, tabPicker = nil, sourceUpdate = nil, playList = nil, playListIndex = nil,
   bufferTimerSeq = 0, volumeSaveSeq = 0, sourceAddSeq = 0,
+  firstRun = nil, sourceDraft = nil, sourceShortcut = 1, bufferStarted = nil, bufferingVisible = false,
+  zapPending = nil, zapSeq = 0, zapAt = 0, zapBurst = false,
   menu = nil, settings = nil, sourcePicker = nil, about = nil, settingsMsg = nil,
   confirm = nil, fail = nil, splash = false, groups = nil, auto_start = false,
   banner = nil, playMsg = nil, bannerSeq = 0, playMsgSeq = 0,
@@ -201,12 +204,23 @@ local function rgb_bgr(hex)
   return (hex:sub(5, 6) .. hex:sub(3, 4) .. hex:sub(1, 2)):upper()
 end
 local function C(hex) return rgb_bgr(hex) end
-local FOCUS_FG = C(MODERN.focusFg)
+local function rgb_table_bgr(t)
+  return string.format("%02X%02X%02X", t[3] or 0, t[2] or 0, t[1] or 0)
+end
+local function theme_from_pal(name, font, scale)
+  local pal = Bitmap and Bitmap.PAL and Bitmap.PAL[name]
+  if not pal then return nil end
+  return { font = font, scale = scale, bg = rgb_table_bgr(pal.bg), fg = rgb_table_bgr(pal.text),
+    accent = rgb_table_bgr(pal.accent), highlight = rgb_table_bgr(pal.focusBg), warn = rgb_table_bgr(pal.warn),
+    dim = rgb_table_bgr(pal.dim), dim2 = rgb_table_bgr(pal.dim), danger = rgb_table_bgr(pal.danger) }
+end
+
+-- UI-UX.md §7: retro palettes are generated from Bitmap.PAL (one source of truth).
 local THEMES = {
-  dos386 = { font = "Unifont", scale = 0.68, bg = "AA0000", fg = "FFFFFF", accent = "FFFF00", highlight = "00FFFF", warn = "00FFFF", dim = "AAAAAA", dim2 = "AAAAAA", danger = "FF5555" },
-  amber = { font = "Unifont", scale = 0.68, bg = "000912", fg = "40C8FF", accent = "00B0FF", highlight = "A0F0FF", warn = "40C8FF", dim = "40C8FF", dim2 = "40C8FF", danger = "0080FF" },
-  green = { font = "Unifont", scale = 0.68, bg = "001200", fg = "A0FFA0", accent = "55FF55", highlight = "A0FFA0", warn = "55FF55", dim = "55FF55", dim2 = "55FF55", danger = "55FF55" },
-  mono = { font = "Unifont", scale = 0.75, bg = "FFFFFF", fg = "000000", accent = "000000", highlight = "000000", warn = "000000", dim = "404040", dim2 = "404040", danger = "000000" },
+  dos386 = theme_from_pal("dos386", "Unifont", 0.68),
+  amber = theme_from_pal("amber", "Unifont", 0.68),
+  green = theme_from_pal("green", "Unifont", 0.68),
+  mono = theme_from_pal("mono", "Unifont", 0.75),
 }
 local CMAP_KEYS = {
   ["FFFFFF"] = "fg", ["9CD7FF"] = "accent", ["00FFFF"] = "highlight", ["FFFF66"] = "warn",
@@ -269,15 +283,16 @@ if settings.play_info ~= "on" and settings.play_info ~= "off" then settings.play
 if settings.hwdec ~= true then settings.hwdec = false end
 settings.volume = math.max(0, math.min(100, tonumber(settings.volume) or 80))
 local START_MODE_ORDER = { "resume", "auto", "first" }
+local TIMEOUT_VALUES = { 10, 15, 20, 30 }
 local START_MODE_NAMES = { resume = "回到上次频道", auto = "直接播放上次频道", first = "从第一个频道" }
 local VOLUME_SCOPE_ORDER = { "play", "both" }
 local VOLUME_SCOPE_NAMES = { play = "仅播放", both = "播放和列表" }
 local HINT_MODE_ORDER = { "on", "off" }
 local HINT_MODE_NAMES = { on = "开", off = "关" }
 local ASPECT_ORDER = { "keep", "panscan", "stretch" }
-local ASPECT_NAMES = { keep = "原始(黑边)", panscan = "填满裁切", stretch = "拉伸" }
+local ASPECT_NAMES = { keep = "原始（留黑边）", panscan = "填满裁切", stretch = "拉伸" }
 local BITRATE_ORDER = { 1000000, 2500000, 5000000, 0 }
-local BITRATE_NAMES = { [1000000] = "省流 1M", [2500000] = "标准 2.5M", [5000000] = "高 5M", [0] = "最高" }
+local BITRATE_NAMES = { [1000000] = "省流 1M", [2500000] = "标准 2.5M", [5000000] = "高 5M", [0] = "不限" }
 local DECODE_ORDER = { "quality", "smooth" }
 local DECODE_NAMES = { quality = "画质优先", smooth = "流畅优先" }
 local SOURCE_KB_ROWS = {
@@ -305,14 +320,14 @@ local function decoder_label()
   if on then return "硬件解码 (" .. mode .. ")" end
   return "软件解码"
 end
-local function hwdec_setting_label()
+function hwdec_setting_label()
   local on = hw_active()
   if settings.hwdec and on then return "开(已启用)" end
   if settings.hwdec and not on then return "开(需重启)" end
   if (not settings.hwdec) and on then return "关(需重启)" end
   return "关"
 end
-local function playback_settings_items()
+function playback_settings_items()
   return {
     { "自动换线", settings.auto_failover and "开" or "关" },
     { "画面比例", ASPECT_NAMES[settings.aspect] or "原始(黑边)" },
@@ -565,10 +580,11 @@ local function clamp_view(rows)
   local n = #rows
   if n == 0 then state.row = 1; state.top = 1; return end
   if state.row < 1 then state.row = 1 elseif state.row > n then state.row = n end
-  local maxtop = math.max(1, n - SHOW + 1)
+  local show = THEMES[settings.theme] and SHOW or 13
+  local maxtop = math.max(1, n - show + 1)
   if state.top < 1 then state.top = 1 elseif state.top > maxtop then state.top = maxtop end
   if state.row < state.top then state.top = state.row
-  elseif state.row > state.top + SHOW - 1 then state.top = state.row - SHOW + 1 end
+  elseif state.row > state.top + show - 1 then state.top = state.row - show + 1 end
 end
 
 local function read_resume()
@@ -673,7 +689,7 @@ local function draw_bitmap_volume(c)
   c:text(x + w - 8 - c:width(pct), y + 5, pct, "text")
 end
 
-local function draw_bitmap_list()
+function draw_bitmap_list()
   if not Bitmap then return false end
   local ok, err = pcall(function()
     local rows = currentRows(); clamp_view(rows)
@@ -683,27 +699,27 @@ local function draw_bitmap_list()
       while #cs > 0 and c:width(table.concat(cs)) > maxw do table.remove(cs) end
       return table.concat(cs)
     end
-    c:fill(0, 0, 512, 26, "panel2")
-    c:frame(0, 0, 512, 26, "frame")
-    c:text(4, 5, "Tern TV", "title")
-    local tn = THEME_NAMES[settings.theme] or tostring(settings.theme)
-    c:text(508 - c:width(tn), 5, tn, "accent")
-    c:text(66, 5, "│", "dim")
-    c:text(88, 5, string.format("源: %s   %d 个频道   %d 行", fit(sourceName, 80), #channels, #allRows), "text")
+    -- UI-UX.md §7: same content and wording as modern, pixel look retained.
+    local gtabs = ModernUI.group_tabs()
+    local gidx, gtotal = 0, #gtabs
+    for i, t in ipairs(gtabs) do if t.id == state.tab then gidx = i end end
+    local right = (gidx > 0) and string.format("第 %d / %d 组", gidx, gtotal) or (state.tab == "fav" and "收藏" or "最近")
+    local headTitle = sourceName
+    if #channels == 0 then headTitle = state.loadError and "无法读取节目源" or "还没有节目源"; right = "" end
+    c:fill(0, 0, 512, 52, "panel2")
+    c:text(4, 5, fit(headTitle, 300), "title")
+    if right ~= "" then c:text(508 - c:width(right), 5, right, "accent") end
     local idx = 1
     for i, t in ipairs(tabs) do if t.id == state.tab then idx = i; break end end
     if #tabs > 0 then
-      local first = math.max(1, idx - 2); local last = math.min(#tabs, idx + 2)
+      local first = math.max(1, idx - 3); local last = math.min(#tabs, idx + 3)
       local x = 4
       if first > 1 then c:text(x, 30, "<", "accent"); x = x + c:width("<") + 8 end
       for i = first, last do
-        local lab = fit(tabs[i].label, 140)
-        if i == idx then
-          c:fill(x - 2, 27, c:width(lab) + 4, 20, "focusBg")
-          c:text(x, 30, lab, "focusFg")
-        else
-          c:text(x, 30, lab, "accent")
-        end
+        local lab = fit(tabs[i].label, 110)
+        local on = (i == idx)
+        c:text(x, 30, lab, on and "title" or "accent")
+        if on then c:fill(x - 2, 44, c:width(lab) + 4, 3, "accent") end
         x = x + c:width(lab) + 10
       end
       if last < #tabs then c:text(x, 30, ">", "accent") end
@@ -712,15 +728,27 @@ local function draw_bitmap_list()
     c:frame(2, 52, 310, 300, "frame")
     c:frame(316, 52, 194, 300, "frame")
     if #channels == 0 then
-      if state.loadError then
-        c:text(8, 64, fit(state.loadError, 290), "danger")
-        c:text(8, 92, "按 A 下载推荐源，或按 X 添加链接", "text")
-      else
-        c:text(8, 68, "还没有节目源", "title")
-        c:text(8, 96, "按 A 下载推荐源，或按 X 添加链接", "text")
+      local fr = state.firstRun or { index = 1 }; state.firstRun = fr
+      if state.loadError then c:text(8, 64, fit(state.loadError, 290), "danger")
+      else c:text(8, 68, "还没有节目源", "title") end
+      c:text(8, 96, "下载推荐源后就可以开始看电视", "text")
+      local sp = state.sourcePicker
+      if sp and sp.msg and sp.msg ~= "" then c:text(8, 120, fit(sp.msg, 290), "accent") end
+      local labels = { "下载推荐源", "输入链接", "退出" }
+      local bx = 8
+      for i, label in ipairs(labels) do
+        local bw = c:width(label) + 16
+        if i == fr.index then c:fill(bx, 164, bw, 22, "focusBg") else c:frame(bx, 164, bw, 22, "frame") end
+        c:text(bx + 8, 168, label, i == fr.index and "focusFg" or "text")
+        bx = bx + bw + 8
       end
     elseif #rows == 0 then
-      c:text(8, 64, "此标签没有频道", "dim")
+      local msg
+      if gtotal == 0 then msg = "所有分组都已隐藏。按 START，在设置中重新显示。"
+      elseif state.tab == "fav" then msg = "还没有收藏。在频道上按 Y 即可收藏。"
+      elseif state.tab == "recent" then msg = "还没有播放记录。看过的频道会出现在这里。"
+      else msg = "这个分组没有频道。" end
+      c:text(8, 68, fit(msg, 290), "dim")
     else
       local last = math.min(#rows, state.top + SHOW - 1)
       for i = state.top, last do
@@ -729,48 +757,46 @@ local function draw_bitmap_list()
         local sel = (i == state.row)
         if sel then c:fill(3, y - 1, 308, 18, "focusBg") end
         local fg = sel and "focusFg" or "text"
-        local badge = ""
-        if r.count and r.count > 1 then badge = " ▶" .. tostring(r.count) end
-        if lib.isFavorite(r.key) then badge = badge .. " ♦" end
-        if state.lastKey and r.key == state.lastKey then badge = badge .. " ●" end
-        local bw = c:width(badge)
+        local value = ModernUI.row_value(r)
+        local vw = value ~= "" and (c:width(value) + 6) or 0
+        local prefix = ""
+        if state.lastKey and r.key == state.lastKey then prefix = prefix .. "► " end
+        if lib.isFavorite(r.key) then prefix = prefix .. "♥ " end
         local tx = settings.show_numbers and 46 or 6
-        local name = fit(r.name or r.key or "", 300 - tx - bw)
+        local name = fit(prefix .. ModernUI.display_name(r.name or r.key or ""), 306 - tx - vw)
         if settings.show_numbers then
           local ns = tostring(i)
-          c:text(38 - c:width(ns), y, ns, fg)
+          c:text(38 - c:width(ns), y, ns, sel and "focusFg" or "dim")
         end
         c:text(tx, y, name, fg)
-        if badge ~= "" then c:text(306 - bw, y, badge, sel and "focusFg" or "accent") end
+        if value ~= "" then c:text(306 - c:width(value), y, value, sel and "focusFg" or "accent") end
       end
       local r = rows[state.row]
       if r then
-        -- Wrap the full channel name by measured pixel width; the old code cut
-        -- it at 16 characters and also showed a truncated URL (audit U6).
         local nameLines, cur = {}, {}
-        for _, ch in ipairs(utf8chars(r.name or r.key or "")) do
-          if #cur > 0 and c:width(table.concat(cur) .. ch) > 176 then
+        for _, ch in ipairs(utf8chars(ModernUI.display_name(r.name or r.key or ""))) do
+          if #cur > 0 and c:width(table.concat(cur) .. ch) > 178 then
             nameLines[#nameLines + 1] = table.concat(cur); cur = {}
           end
           cur[#cur + 1] = ch
         end
         if #cur > 0 then nameLines[#nameLines + 1] = table.concat(cur) end
         if #nameLines == 0 then nameLines[1] = "" end
-        if #nameLines > 3 then nameLines = { nameLines[1], nameLines[2], fit(nameLines[3] .. "…", 176) } end
+        if #nameLines > 4 then nameLines = { nameLines[1], nameLines[2], nameLines[3], fit(nameLines[4] .. "…", 178) } end
         local dy = 58
-        for _, nl in ipairs(nameLines) do c:text(324, dy, nl, "title"); dy = dy + 24 end
+        for _, nl in ipairs(nameLines) do c:text(324, dy, nl, "title"); dy = dy + 22 end
         dy = dy + 8
-        c:text(324, dy, "分组: " .. fit(r.group or "未分组", 130), "text"); dy = dy + 22
-        c:text(324, dy, "线路: " .. tostring(tonumber(r.count) or 1) .. " 条", "text"); dy = dy + 22
-        c:text(324, dy, string.format("序号: %d / %d", state.row, #rows), "text"); dy = dy + 22
-        c:fill(324, dy - 4, 178, 1, "dim"); dy = dy + 8
+        c:text(324, dy, fit(r.group or "未分组", 176), "accent"); dy = dy + 22
+        local lineinfo = tostring(tonumber(r.count) or 1) .. " 条线路"
         local gi = goodline_index(r)
-        local li = gi or 1
-        c:text(324, dy, string.format("首选线路: 第 %d / %d 条", li, tonumber(r.count) or 1), "accent"); dy = dy + 22
-        c:text(324, dy, "按 A 播放", "text"); dy = dy + 22
-        c:text(324, dy, gi and "● 记忆线路" or "未记忆线路", gi and "warn" or "dim"); dy = dy + 22
-        c:text(324, dy, "收藏: " .. (lib.isFavorite(r.key) and "是" or "否"), "text"); dy = dy + 22
-        c:text(324, dy, "Y 收藏   X 线路选单", "dim")
+        if gi then lineinfo = lineinfo .. "，优先第 " .. tostring(gi) .. " 条" end
+        c:text(324, dy, fit(lineinfo, 176), "text"); dy = dy + 22
+        local rname = tostring(r.name or "")
+        local geo, not24 = rname:find("[Geo-blocked]", 1, true) ~= nil, rname:find("[Not 24/7]", 1, true) ~= nil
+        if geo then c:text(324, dy, "限地区", "danger"); dy = dy + 22 end
+        if not24 then c:text(324, dy, "非全天播出", "text"); dy = dy + 22 end
+        if lib.isFavorite(r.key) then c:text(324, dy, "已收藏", "accent"); dy = dy + 22 end
+        if state.lastKey == r.key then c:text(324, dy, "上次播放", "accent"); dy = dy + 22 end
       end
     end
     c:fill(0, 364, 512, 20, "panel2")
@@ -779,10 +805,12 @@ local function draw_bitmap_list()
       c:text(4, 367, fit(state.toast, 504), "warn")
     else
       local hint
-      if #channels == 0 then hint = "A 下载推荐源   X 添加链接"
+      if #channels == 0 then
+        local sp = state.sourcePicker
+        hint = (sp and sp.busy) and "B 取消更新" or "←→ 选择  A 确定"
       else
-        hint = "↑↓ 选择  A 播放  X 线路  Y 收藏  ←→/SELECT 分组  START 菜单"
-        if c:width(hint) > 504 then hint = "↑↓ 选择   A 播放   X 线路   Y 收藏   ←→ 分组   START 菜单" end
+        hint = "A 播放  X 线路  Y 收藏  ←→ 分组  SELECT 全部  START 菜单"
+        if c:width(hint) > 504 then hint = "A 播放  X 线路  Y 收藏  SELECT 全部  START 菜单" end
       end
       c:text(4, 367, hint, "text")
     end
@@ -798,8 +826,7 @@ local function draw_bitmap_list()
   log("bitmap list render failed: " .. tostring(err))
   return false
 end
-
-local function draw_bitmap_modal()
+function draw_bitmap_modal()
   if not Bitmap then return false end
   local ok, err = pcall(function()
     local c = Bitmap.new(settings.theme, { scanlines = settings.scanlines })
@@ -823,20 +850,19 @@ local function draw_bitmap_modal()
     end
     if state.confirm then
       local cf = state.confirm
-      shell("确认", "←→ 选择   A 确定   B 取消")
-      c:text(16, 44, fit(cf.text, 480), "text")
-      button(30, 80, 90, "取消", cf.index == 1)
-      button(140, 80, 90, "确定", cf.index == 2)
+      shell(cf.title or "确认", "←→ 选择   A 确定   B 取消")
+      if cf.text and cf.text ~= "" then c:text(16, 44, fit(cf.text, 480), "text") end
+      button(30, 90, 110, cf.cancel_label or "取消", cf.index == 1)
+      button(160, 90, 110, cf.ok_label or "确定", cf.index == 2)
     elseif state.fail then
       local f = state.fail
-      shell("播放失败", "←→ 选择   A 确定   B 返回")
-      c:text(16, 42, fit(f.msg, 480), "text")
-      if f.row then
-        c:text(16, 64, "频道: " .. fit(f.row.name or "", 100) .. "   (" .. tostring(tonumber(f.row.count) or 0) .. " 条线路)", "accent")
-      end
-      button(22, 100, 76, "重试", f.index == 1)
-      button(108, 100, 158, "下一个频道", f.index == 2)
-      button(276, 100, 78, "返回", f.index == 3)
+      shell(f.title or "播放失败", "←→ 选择   A 确定   B 返回列表")
+      local fy = 40
+      for _, line in ipairs(f.lines or { f.msg or "播放失败" }) do c:text(16, fy, fit(line, 480), "text"); fy = fy + 22 end
+      if f.hint then c:text(16, fy + 6, fit(f.hint, 480), "dim") end
+      button(16, 150, 110, "重新连接", f.index == 1)
+      button(136, 150, 164, "播放下一个频道", f.index == 2)
+      button(310, 150, 112, "返回列表", f.index == 3)
     elseif state.groups then
       local grp = state.groups
       local hs = hidden_set()
@@ -880,37 +906,30 @@ local function draw_bitmap_modal()
       end
       c:text(16, 300, "更改后立即保存；硬件解码需重启 Tern 才生效", "dim")
     elseif state.settings then
-      local top = math.max(1, math.min(state.settings.index - SETTINGS_SHOW + 1, SETTINGS_COUNT - SETTINGS_SHOW + 1))
-      local last = math.min(SETTINGS_COUNT, top + SETTINGS_SHOW - 1)
-      local title = string.format("设置  %d-%d / %d", top, last, SETTINGS_COUNT)
-      shell(title, "↑↓ 选择   ←→ 修改   A 执行   B 返回")
-      local items = {
-        { "主题", THEME_NAMES[settings.theme] or tostring(settings.theme) },
-        { "连接超时", tostring(settings.timeout) .. " 秒" },
-        { "记忆可用线路", settings.goodlines and "开" or "关" },
-        { "显示序号", settings.show_numbers and "开" or "关" },
-        { "列表模式", settings.row_mode == "line" and "每条线路一行" or "每频道一行" },
-        { "隐藏分组", hidden_count() > 0 and (tostring(hidden_count()) .. " 组") or "无" },
-        { "启动时", START_MODE_NAMES[settings.start_mode] or settings.start_mode },
-        { "频道名牌", settings.channel_banner and "开" or "关" },
-        { "操作提示", HINT_MODE_NAMES[settings.play_hints] or "开" },
-        { "音量显示", VOLUME_SCOPE_NAMES[settings.volume_scope] or "仅播放" },
-        { "播放设置", "进入" },
-        { "扫描线", settings.scanlines and "开" or "关" },
-        { "启动画面", settings.splash and "开" or "关" },
-        { "清除记忆线路", "执行" },
-        { "查看运行日志", "执行" },
-        { "恢复默认设置", "执行" },
-      }
-      for i = top, last do
-        local it = items[i]
-        local y = 38 + (i - top) * 22
-        local sel = (i == state.settings.index)
-        if sel then c:fill(10, y - 2, 492, 18, "focusBg") end
-        c:text(16, y, it[1], sel and "focusFg" or "text")
-        c:text(504 - c:width(it[2]), y, it[2], sel and "focusFg" or "accent")
+      local sc = state.settings
+      local tab = sc.tab or "play"
+      if not SettingsKit.names[tab] then tab = "play"; sc.tab = tab end
+      shell("设置", "↑↓ 选择  ←→ 修改  L1/R1 切换分类  A 执行  B 返回")
+      local tx = 12
+      for i, id in ipairs(SettingsKit.order) do
+        local on = (id == tab)
+        local label = SettingsKit.names[id]
+        c:text(tx, 32, label, on and "title" or "accent")
+        if on then c:fill(tx - 1, 46, c:width(label) + 2, 2, "accent") end
+        tx = tx + c:width(label) + 12
       end
-      if state.settingsMsg then c:text(16, 326, fit(state.settingsMsg, 480), "warn") end
+      local rows = SettingsKit.rows(tab)
+      if sc.index < 1 or sc.index > #rows then sc.index = 1 end
+      for i, row in ipairs(rows) do
+        local y = 56 + (i - 1) * 27
+        local sel = (i == sc.index)
+        if sel then c:fill(10, y - 2, 492, 22, "focusBg") end
+        local val = sel and ("← " .. row.value .. " →") or row.value
+        c:text(16, y, fit(row.label, 300), sel and "focusFg" or "text")
+        c:text(504 - c:width(val), y, val, sel and "focusFg" or "accent")
+      end
+      local desc = state.settingsMsg or (rows[sc.index] and rows[sc.index].desc) or ""
+      c:text(16, 318, fit(desc, 480), state.settingsMsg and "accent" or "dim")
     elseif state.sourceAdd then
       local ad = state.sourceAdd
       shell("添加节目源", "A 输入  X 删除  Y 大小写  SELECT 清空  START 确定  B 返回")
@@ -939,8 +958,8 @@ local function draw_bitmap_modal()
       if ad.error and ad.error ~= "" then c:text(16, 284, fit(ad.error, 480), "warn") end
     elseif state.sourcePicker then
       local sp = state.sourcePicker
-      shell("节目源", "↑↓ 选择  L1/R1 翻页  A 切换  X 添加  Y 更新  B 返回")
       local n = #sp.list
+      shell("节目源   共 " .. tostring(n) .. " 个", "↑↓ 选择  L1/R1 翻页  A 使用  X 添加  Y 全部更新  B 返回")
       local show = 11
       local top = math.max(1, math.min(sp.top or 1, math.max(1, n - show + 1)))
       local last = math.min(n, top + show - 1)
@@ -949,10 +968,10 @@ local function draw_bitmap_modal()
         local y = 42 + (i - top) * 24
         local sel = (i == sp.index)
         if sel then c:fill(10, y - 2, 492, 20, "focusBg") end
-        local label = fit(basename(path), 260) .. ((path == PLAYLIST) and "   ● 当前" or "")
+        local label = ((path == PLAYLIST) and "► " or "") .. fit(basename(path), 260)
         c:text(16, y, fit(label, 478), sel and "focusFg" or "text")
       end
-      if sp.msg and sp.msg ~= "" then c:text(16, 328, fit(sp.msg, 478), "warn") end
+      if sp.msg and sp.msg ~= "" then c:text(16, 340, fit(sp.msg, 478), "warn") end
     elseif state.about then
       shell("关于 Tern TV", "A / B 返回")
       c:text(16, 44, fit("Tern TV — 单进程 mpv 电视界面（Phase 16）", 480), "accent")
@@ -969,22 +988,25 @@ local function draw_bitmap_modal()
       end
     elseif state.tabPicker then
       local tp = state.tabPicker
-      shell("选择分组", "↑↓ 选择  L1/R1 翻页  A 跳转  B 返回")
-      local n = #tabs
+      local gtabs = ModernUI.group_tabs()
+      local counts = ModernUI.group_counts()
+      shell("全部分组   " .. tostring(#gtabs) .. " 组", "↑↓ 选择  L1/R1 翻页  A 打开  B 返回")
       local show = 12
-      local top = math.max(1, math.min(tp.top or 1, math.max(1, n - show + 1)))
-      local last = math.min(n, top + show - 1)
+      local top = math.max(1, math.min(tp.top or 1, math.max(1, #gtabs - show + 1)))
+      local last = math.min(#gtabs, top + show - 1)
       for i = top, last do
-        local t = tabs[i]
+        local t = gtabs[i]
         local y = 38 + (i - top) * 24
         local sel = (i == tp.index)
         if sel then c:fill(10, y - 2, 492, 20, "focusBg") end
-        local label = fit(t.label or t.id, 400) .. ((t.id == state.tab) and "   ● 当前" or "")
-        c:text(16, y, fit(label, 480), sel and "focusFg" or "text")
+        local label = ((t.id == state.tab) and "► " or "") .. fit(t.label or t.id, 300)
+        local val = tostring(counts[t.id] or 0) .. " 个"
+        c:text(16, y, fit(label, 380), sel and "focusFg" or "text")
+        c:text(504 - c:width(val), y, val, sel and "focusFg" or "accent")
       end
     elseif state.picker then
       local pr = state.picker.row
-      shell("线路选择 — " .. fit(pr.name or "", 60), "A 播放   B 返回   ↑↓ 选择  L1/R1 翻页")
+      shell("线路选择 — " .. fit(ModernUI.display_name(pr.name or ""), 60), "A 播放   B 返回   ↑↓ 选择  L1/R1 翻页")
       local gi = goodline_index(pr)
       local n = #pr.lines
       local show = 12
@@ -996,7 +1018,8 @@ local function draw_bitmap_modal()
         local y = 38 + (i - top) * 24
         local sel = (i == state.picker.index)
         if sel then c:fill(10, y - 2, 492, 20, "focusBg") end
-        local text = string.format("%d/%d   %s%s", i, #pr.lines, fit(ch and ch.url or "", 380), (gi == i) and "  ● 记忆" or "")
+        local host = tostring(ch and ch.url or ""):match("^%a[%w+.-]*://([^/:]+)") or tostring(ch and ch.url or "")
+        local text = ((gi == i) and "► " or "") .. "线路 " .. tostring(i) .. "    " .. fit(host, 300)
         c:text(16, y, fit(text, 480), sel and "focusFg" or "text")
       end
     else
@@ -1014,7 +1037,7 @@ local function draw_bitmap_modal()
   return false
 end
 
-local function draw_bitmap_splash()
+function draw_bitmap_splash()
   if not Bitmap then return false end
   local ok, err = pcall(function()
     local c = Bitmap.new(settings.theme, { scanlines = settings.scanlines })
@@ -1041,7 +1064,7 @@ local function draw_bitmap_splash()
   log("bitmap splash render failed: " .. tostring(err)); return false
 end
 
-local function measure_text(s, fs)
+function measure_text(s, fs)
   local w = 0
   for _, ch in ipairs(utf8chars(s)) do
     w = w + ((ch:byte() < 128) and fs * 0.58 or fs)
@@ -1049,7 +1072,7 @@ local function measure_text(s, fs)
   return math.floor(w + 0.5)
 end
 
-local function fit_text(s, fs, maxw)
+function fit_text(s, fs, maxw)
   s = tostring(s or "")
   if measure_text(s, fs) <= maxw then return s end
   local cs = utf8chars(s)
@@ -1063,7 +1086,7 @@ local function fit_text(s, fs, maxw)
   return table.concat(out) .. "…"
 end
 
-local function wrap_text(s, fs, maxw, maxlines)
+function wrap_text(s, fs, maxw, maxlines)
   s = tostring(s or "")
   local cs = utf8chars(s)
   local lines, cur, w = {}, {}, 0
@@ -1087,6 +1110,424 @@ local function wrap_text(s, fs, maxw, maxlines)
   return lines
 end
 
+SettingsKit = (function()
+local SETTINGS_TAB_ORDER = { "play", "list", "appearance", "maint" }
+local SETTINGS_TAB_NAMES = { play = "播放", list = "列表", appearance = "外观", maint = "维护" }
+
+local function settings_cycle(order, current, dir)
+  local idx = 1
+  for i, v in ipairs(order) do if v == current then idx = i; break end end
+  idx = ((idx - 1 + (dir or 1)) % #order) + 1
+  return order[idx]
+end
+
+local function settings_rows(tab)
+  local rows = {}
+  local function add(id, label, value, desc, action)
+    rows[#rows + 1] = { id = id, label = label, value = value, desc = desc, action = action or false }
+  end
+  if tab == "play" then
+    add("auto_failover", "自动换线", settings.auto_failover and "开" or "关", "线路打不开或缓冲超时后，自动尝试下一条线路。")
+    add("timeout", "连接超时", tostring(settings.timeout) .. " 秒", "连接等待超过这个时间会换到下一条线路。")
+    add("aspect", "画面比例", ASPECT_NAMES[settings.aspect] or "原始（留黑边）", "原始保留完整画面；填满裁切会放大到无黑边。")
+    add("bitrate", "清晰度上限", BITRATE_NAMES[tonumber(settings.bitrate) or 0] or "不限", "限制 HLS 的最大码率；不限表示最高清晰度。")
+    add("decode", "解码策略", DECODE_NAMES[settings.decode] or "画质优先", "流畅优先会跳过部分画面运算，适合卡顿的设备。")
+    add("hwdec", "硬件解码（实验）", settings.hwdec and "开" or "关", "降低处理器占用。重新打开 Tern TV 后生效，当前使用：" .. decoder_label() .. "。")
+  elseif tab == "list" then
+    add("row_mode", "列表模式", settings.row_mode == "line" and "每条线路一行" or "每频道一行", "每条线路一行时，同一频道的线路会分别列出。")
+    add("show_numbers", "显示序号", settings.show_numbers and "开" or "关", "在频道前显示当前列表的序号。")
+    add("hide_groups", "隐藏分组", hidden_count() > 0 and (tostring(hidden_count()) .. " 组") or "无", "选择不想在分组切换里看到的分组。", true)
+    add("start_mode", "启动时", START_MODE_NAMES[settings.start_mode] or settings.start_mode, "选择启动后回到上次频道、直接播放，还是从第一个频道开始。")
+    add("goodlines", "记忆可用线路", settings.goodlines and "开" or "关", "播放成功后记住该频道优先使用的线路。")
+  elseif tab == "appearance" then
+    add("theme", "主题", THEME_NAMES[settings.theme] or tostring(settings.theme), "切换现代或复古界面；复古主题使用像素字体。")
+    if THEMES[settings.theme] then
+      add("scanlines", "扫描线", settings.scanlines and "开" or "关", "在复古画面上叠加扫描线效果。")
+    end
+    if THEMES[settings.theme] and settings.theme ~= "mono" then
+      add("splash", "启动画面", settings.splash and "开" or "关", "启动时先显示 Tern TV 画面，按任意键继续。")
+    end
+    add("channel_banner", "频道名牌", settings.channel_banner and "开" or "关", "切换频道时在左上角短暂显示频道名和线路。")
+    add("play_hints", "操作提示", HINT_MODE_NAMES[settings.play_hints] or "开", "播放时在底部显示按钮提示；SELECT 也会控制它。")
+    add("play_info", "播放信息", settings.play_info == "on" and "开" or "关", "播放时显示实时画面、码率和缓冲信息。")
+    add("volume_scope", "音量显示", VOLUME_SCOPE_NAMES[settings.volume_scope] or "仅播放", "选择只在播放时还是列表里也显示音量条。")
+  else
+    add("clear_goodlines", "清除记忆线路", "执行", "下次播放会从第 1 条线路开始。", true)
+    add("view_logs", "查看运行日志", "执行", "查看应用和启动器的最近日志。", true)
+    add("reset_defaults", "恢复默认设置", "执行", "收藏和播放记录会保留。", true)
+  end
+  return rows
+end
+
+local function settings_change(id, dir)
+  local changed = true
+  if id == "auto_failover" then settings.auto_failover = not settings.auto_failover; state.settingsMsg = "自动换线: " .. (settings.auto_failover and "开" or "关")
+  elseif id == "timeout" then settings.timeout = settings_cycle(TIMEOUT_VALUES, settings.timeout, dir); state.settingsMsg = "连接超时: " .. tostring(settings.timeout) .. " 秒"
+  elseif id == "aspect" then settings.aspect = settings_cycle(ASPECT_ORDER, settings.aspect, dir); state.settingsMsg = "画面比例: " .. (ASPECT_NAMES[settings.aspect] or settings.aspect)
+  elseif id == "bitrate" then settings.bitrate = settings_cycle(BITRATE_ORDER, settings.bitrate, dir); state.settingsMsg = "清晰度上限: " .. (BITRATE_NAMES[tonumber(settings.bitrate) or 0] or "不限")
+  elseif id == "decode" then settings.decode = settings_cycle(DECODE_ORDER, settings.decode, dir); state.settingsMsg = "解码策略: " .. (DECODE_NAMES[settings.decode] or settings.decode)
+  elseif id == "hwdec" then settings.hwdec = not settings.hwdec; state.settingsMsg = "硬件解码: " .. (settings.hwdec and "开" or "关") .. "（重新打开 Tern TV 后生效）"; log("hardware decode setting: " .. (settings.hwdec and "on" or "off") .. " (restart required)")
+  elseif id == "row_mode" then settings.row_mode = (settings.row_mode == "line") and "channel" or "line"; rebuild_row_mode(); state.settingsMsg = "列表模式: " .. ((settings.row_mode == "line") and "每条线路一行" or "每频道一行")
+  elseif id == "show_numbers" then settings.show_numbers = not settings.show_numbers; state.settingsMsg = "显示序号: " .. (settings.show_numbers and "开" or "关")
+  elseif id == "start_mode" then settings.start_mode = settings_cycle(START_MODE_ORDER, settings.start_mode, dir); state.settingsMsg = "启动时: " .. tostring(START_MODE_NAMES[settings.start_mode]) .. "（重启生效）"
+  elseif id == "goodlines" then settings.goodlines = not settings.goodlines; state.settingsMsg = "记忆可用线路: " .. (settings.goodlines and "开" or "关")
+  elseif id == "theme" then settings.theme = settings_cycle(THEME_ORDER, settings.theme, dir); state.settingsMsg = "主题: " .. tostring(THEME_NAMES[settings.theme])
+  elseif id == "scanlines" then settings.scanlines = not settings.scanlines; state.settingsMsg = "扫描线: " .. (settings.scanlines and "开" or "关")
+  elseif id == "splash" then settings.splash = not settings.splash; state.settingsMsg = "启动画面: " .. (settings.splash and "开" or "关")
+  elseif id == "channel_banner" then settings.channel_banner = not settings.channel_banner; state.settingsMsg = "频道名牌: " .. (settings.channel_banner and "开" or "关")
+  elseif id == "play_hints" then settings.play_hints = settings_cycle(HINT_MODE_ORDER, settings.play_hints, dir); state.settingsMsg = "操作提示: " .. tostring(HINT_MODE_NAMES[settings.play_hints])
+  elseif id == "play_info" then settings.play_info = (settings.play_info == "on") and "off" or "on"; state.settingsMsg = "播放信息: " .. (settings.play_info == "on" and "开" or "关")
+  elseif id == "volume_scope" then settings.volume_scope = settings_cycle(VOLUME_SCOPE_ORDER, settings.volume_scope, dir); state.settingsMsg = "音量显示: " .. tostring(VOLUME_SCOPE_NAMES[settings.volume_scope])
+  else changed = false end
+  if not changed then return false end
+  save_settings(); log("setting changed"); return true
+end
+
+
+return { order = SETTINGS_TAB_ORDER, names = SETTINGS_TAB_NAMES, rows = settings_rows, change = settings_change }
+end)()
+
+local MENU_ITEMS = { "节目源", "重新读取当前源", "设置", "关于", "退出" }
+ModernUI = (function()
+local MODERN_LIST_SHOW = 13
+local function m_panel(out, x, y, w, h, fill, line)
+  U.box(out, x, y, w, h, fill or U.T.panel, line or U.T.line)
+end
+local function m_title(out, title, right)
+  U.text(out, 24, 38, U.fit(title or "", 36, 760), 36, U.T.text, 4, true)
+  if right and right ~= "" then U.text(out, 1000, 38, right, 26, U.T.dim, 6, false) end
+end
+local function m_tabs(out, labels, active, x, y)
+  local cx = x or 24; y = y or 86
+  for i, label in ipairs(labels) do
+    local on = (i == active)
+    U.text(out, cx, y, label, 30, on and U.T.text or U.T.dim, 4, on)
+    local tw = U.width(label, 30)
+    if on then U.rect(out, cx - 2, y + 19, math.floor(tw) + 4, 4, U.T.accent) end
+    cx = cx + tw + 32
+  end
+end
+local function m_footer(out, hints)
+  U.hints(out, 24, 732, 976, hints, false)
+end
+local function m_message_box(out, msg)
+  if not msg or msg == "" then return end
+  local text = U.fit(tostring(msg), 30, 900)
+  local w = math.min(920, math.max(260, math.floor(U.width(text, 30) + 64)))
+  local x = math.floor((1024 - w) / 2)
+  U.box(out, x, 628, w, 60, U.T.panel, U.T.line)
+  U.text(out, 512, 658, text, 30, U.T.text, 5, true)
+end
+local function display_name(name)
+  local s = tostring(name or "")
+  s = s:gsub("%s*%[Geo%-blocked%]", ""):gsub("%s*%[Not 24/7%]", "")
+  s = s:gsub("%s*%[非全天%]", ""):gsub("%s*%[限地区%]", "")
+  return s
+end
+local function row_flags(r)
+  local name = tostring(r and r.name or "")
+  return name:find("[Geo-blocked]", 1, true) ~= nil or name:find("限地区", 1, true) ~= nil,
+    name:find("[Not 24/7]", 1, true) ~= nil or name:find("非全天", 1, true) ~= nil
+end
+local function row_value(r)
+  local geo, not24 = row_flags(r)
+  if geo and not24 then return "限地区 · 非全天" end
+  if geo then return "限地区" end
+  if not24 then return "非全天" end
+  if (tonumber(r.count) or 1) > 1 then return tostring(r.count) .. " 线路" end
+  return ""
+end
+local SOURCE_COUNT_CACHE = {}
+local function source_channel_count(path)
+  local sf = source_file(path)
+  local key = path .. ":" .. tostring(sf.mtime) .. ":" .. tostring(sf.size)
+  if SOURCE_COUNT_CACHE[key] ~= nil then return SOURCE_COUNT_CACHE[key] end
+  local cached = nil
+  local ok, got = pcall(data.loadCache, sf)
+  if ok and got then cached = #got end
+  if not cached then
+    local f = io.open(path, "r")
+    if f then
+      local content = f:read("*a") or ""; f:close()
+      local ok2, parsed = pcall(data.parsePlaylist, content)
+      if ok2 and type(parsed) == "table" then cached = #parsed end
+    end
+  end
+  SOURCE_COUNT_CACHE[key] = cached or false
+  return cached
+end
+local function url_host(url)
+  local s = tostring(url or "")
+  return s:match("^%a[%w+.-]*://([^/:]+)") or s
+end
+local function content_group_tabs()
+  local out = {}
+  for _, t in ipairs(tabs) do if not t.virtual then out[#out + 1] = t end end
+  return out
+end
+local function group_counts()
+  local counts = {}
+  for _, c in ipairs(channels) do
+    local g = c.group or "未分组"
+    counts[g] = (counts[g] or 0) + 1
+  end
+  return counts
+end
+local function active_tab_index()
+  for i, t in ipairs(tabs) do if t.id == state.tab then return i end end
+  return 1
+end
+local function render_tab_strip(out)
+  local idx = active_tab_index()
+  local first = math.max(1, idx - 3); local last = math.min(#tabs, idx + 3)
+  local cx = 24; local y = 86
+  if first > 1 then U.text(out, cx, y, "<", 30, U.T.dim, 4, false); cx = cx + U.width("<", 30) + 20 end
+  for i = first, last do
+    local label = tabs[i].label or tabs[i].id
+    local on = (i == idx)
+    U.text(out, cx, y, label, 30, on and U.T.text or U.T.dim, 4, on)
+    local tw = U.width(label, 30)
+    if on then U.rect(out, cx - 2, y + 19, math.floor(tw) + 4, 4, U.T.accent) end
+    cx = cx + tw + 28
+  end
+  if last < #tabs then U.text(out, cx, y, ">", 30, U.T.dim, 4, false) end
+end
+
+local function render_firstrun(out)
+  local T = U.T
+  local fr = state.firstRun or { index = 1 }
+  state.firstRun = fr
+  if not fr.index or fr.index < 1 or fr.index > 3 then fr.index = 1 end
+  m_title(out, state.loadError and "无法读取节目源" or "还没有节目源")
+  m_panel(out, 24, 80, 976, 360)
+  U.text(out, 48, 124, state.loadError or "下载推荐源后就可以开始看电视，需要联网。", 30, T.text, 4, false)
+  U.text(out, 48, 170, "也可以把 .m3u 文件放到 /storage/roms/TV/，再重新打开。", 26, T.dim, 4, false)
+  local sp = state.sourcePicker
+  if sp and sp.msg and sp.msg ~= "" then
+    local msg = sp.msg or "正在准备更新…"
+    U.text(out, 48, 224, U.fit(msg, 30, 900), 30, T.accent, 4, true)
+  end
+  U.buttons(out, 48, 320, { "下载推荐源", "输入链接", "退出" }, fr.index)
+  if sp and sp.busy then m_footer(out, { { "B", "取消更新" } })
+  else m_footer(out, { { "←→", "选择" }, { "A", "确定" } }) end
+  if state.toast then m_message_box(out, state.toast) end
+end
+
+local function render_modern()
+  bitmap_remove()
+  local T = U.T
+  local out = {}
+  if state.confirm then
+    local cf = state.confirm
+    m_title(out, cf.title or "确认")
+    m_panel(out, 24, 80, 976, 360)
+    local ty = 124
+    if cf.text and cf.text ~= "" then
+      for _, line in ipairs(U.wrap(cf.text, 30, 920, 2)) do U.text(out, 48, ty, line, 30, T.text, 4, false); ty = ty + 44 end
+    end
+    U.buttons(out, 48, 320, { cf.cancel_label or "取消", cf.ok_label or "确定" }, cf.index or 1)
+    m_footer(out, { { "←→", "选择" }, { "A", "确定" }, { "B", "取消" } })
+  elseif state.fail then
+    local f = state.fail
+    m_title(out, f.title or "播放失败")
+    m_panel(out, 24, 80, 976, 358)
+    local ty = 126
+    local lines = f.lines or { f.msg or "播放失败" }
+    for _, line in ipairs(lines) do
+      for _, part in ipairs(U.wrap(line, 30, 920, 2)) do U.text(out, 48, ty, part, 30, T.text, 4, false); ty = ty + 42 end
+    end
+    if f.hint then U.text(out, 48, ty + 4, U.fit(f.hint, 26, 920), 26, T.dim, 4, false) end
+    U.buttons(out, 48, 318, { "重新连接", "播放下一个频道", "返回列表" }, f.index or 1)
+    m_footer(out, { { "←→", "选择" }, { "A", "确定" }, { "B", "返回列表" } })
+  elseif state.groups then
+    local grp = state.groups
+    local hs = hidden_set()
+    m_title(out, "隐藏分组", string.format("已隐藏 %d 组", hidden_count()))
+    m_panel(out, 24, 80, 976, 618)
+    local items = {}
+    for i, g in ipairs(grp.list) do items[i] = { label = g, value = hs[g] and "已隐藏" or "显示" } end
+    grp.top = U.list(out, 24, 88, 976, 44, 12, items, grp.index, grp.top or 1, {})
+    m_footer(out, { { "↑↓", "选择" }, { "A", "隐藏/显示" }, { "B", "返回" } })
+  elseif state.logView then
+    local lv = state.logView
+    local sourceLabel = (lv.source == "launcher.log") and "启动器" or "应用"
+    m_title(out, "运行日志 · " .. sourceLabel, tostring(#lv.lines) .. " 行")
+    m_panel(out, 24, 80, 976, 618)
+    local items = {}
+    for i, row in ipairs(lv.lines) do items[i] = { label = row.msg, value = row.time } end
+    lv.top = U.list(out, 24, 84, 976, 40, 14, items, 0, lv.top or 1, {})
+    if #lv.lines == 0 then U.text(out, 48, 130, "暂无运行日志", 30, T.dim, 4, false) end
+    m_footer(out, { { "↑↓", "滚动" }, { "L1/R1", "翻页" }, { "Y", "切换" }, { "A", "刷新" }, { "B", "返回" } })
+  elseif state.sourceAdd then
+    local ad = state.sourceAdd
+    m_title(out, "添加节目源")
+    m_panel(out, 24, 80, 976, 618)
+    U.box(out, 48, 96, 928, 58, T.raised, T.line)
+    local shown = ad.text ~= "" and ad.text or "https://"
+    local chars = utf8chars(shown)
+    while #chars > 1 and U.width(table.concat(chars), 30) > 900 do table.remove(chars, 1) end
+    U.text(out, 64, 125, table.concat(chars), 30, ad.text ~= "" and T.text or T.dim, 4, false)
+    local shortcuts = { "https://", "www.", ".m3u", ".m3u8", "/storage/roms/TV/" }
+    U.text(out, 48, 176, "快捷词", 24, T.dim, 4, false)
+    local sx = 164
+    for _, s in ipairs(shortcuts) do
+      local w = math.floor(U.width(s, 24)) + 28
+      U.box(out, sx, 156, w, 40, T.raised, T.line)
+      U.text(out, sx + w / 2, 176, s, 24, T.text, 5, false)
+      sx = sx + w + 10
+    end
+    local x0, y0, kw, kh, gap = 48, 210, 88, 48, 8
+    for r, row in ipairs(SOURCE_KB_ROWS) do
+      for col, key in ipairs(row) do
+        local ch = ad.shift and key:upper() or key
+        local x = x0 + (col - 1) * (kw + gap)
+        local y = y0 + (r - 1) * (kh + gap)
+        local sel = (r == ad.row and col == ad.col)
+        if sel then U.rect(out, x, y, kw, kh, T.focusBg)
+        else U.box(out, x, y, kw, kh, T.raised, T.line) end
+        U.text(out, x + kw / 2, y + kh / 2, ch, 28, sel and T.focusFg or T.text, 5, sel)
+      end
+    end
+    if ad.msg and ad.msg ~= "" then U.text(out, 48, 516, U.fit(ad.msg, 28, 900), 28, T.accent, 4, true)
+    elseif ad.error and ad.error ~= "" then U.text(out, 48, 516, U.fit(ad.error, 26, 900), 26, T.danger, 4, false)
+    else U.text(out, 48, 516, "输入本地 .m3u/.m3u8/.txt 路径，或 http(s) 链接。", 26, T.dim, 4, false) end
+    if ad.shift then U.text(out, 1000, 516, "大写", 26, T.accent, 6, false) end
+    m_footer(out, { { "方向", "选择" }, { "A", "输入" }, { "X", "删除" }, { "Y", "大小写" }, { "L1/R1", "快捷词" }, { "SELECT", "清空" }, { "START", "确定" }, { "B", "返回" } })
+  elseif state.settings then
+    local sc = state.settings
+    local tab = sc.tab or "play"
+    if not SettingsKit.names[tab] then tab = "play"; sc.tab = tab end
+    local labels, active = {}, 1
+    for i, id in ipairs(SettingsKit.order) do labels[i] = SettingsKit.names[id]; if id == tab then active = i end end
+    m_title(out, "设置")
+    m_tabs(out, labels, active)
+    m_panel(out, 24, 114, 976, 584)
+    local rows = SettingsKit.rows(tab)
+    if sc.index < 1 or sc.index > #rows then sc.index = 1 end
+    local items = {}
+    for i, r in ipairs(rows) do items[i] = { label = r.label, value = r.value } end
+    sc.top = U.list(out, 24, 118, 976, 52, #rows, items, sc.index, sc.top or 1, { arrows = true })
+    U.rect(out, 26, 636, 972, 2, T.line)
+    local desc = state.settingsMsg or (rows[sc.index] and rows[sc.index].desc) or ""
+    U.text(out, 34, 668, U.fit(desc, 26, 936), 26, state.settingsMsg and T.accent or T.dim, 4, false)
+    m_footer(out, { { "↑↓", "选择" }, { "←→", "修改" }, { "L1/R1", "切换分类" }, { "A", "执行" }, { "B", "返回" } })
+  elseif state.sourcePicker and state.sourcePicker.firstRun and #channels == 0 then
+    render_firstrun(out)
+  elseif state.sourcePicker then
+    local sp = state.sourcePicker
+    local n = #sp.list
+    m_title(out, "节目源", string.format("共 %d 个", n))
+    m_panel(out, 24, 80, 976, 618)
+    local items = {}
+    for i, path in ipairs(sp.list) do
+      local cnt = source_channel_count(path)
+      items[i] = { label = basename(path), value = cnt and (tostring(cnt) .. " 个频道") or "无法读取", mark = (path == PLAYLIST) and "playing" or nil }
+    end
+    if sp.index < 1 or sp.index > math.max(1, n) then sp.index = 1 end
+    sp.top = U.list(out, 24, 80, 976, 46, 13, items, sp.index, sp.top or 1, {})
+    if sp.msg and sp.msg ~= "" then m_message_box(out, sp.msg) end
+    m_footer(out, { { "A", "使用" }, { "X", "添加" }, { "Y", "全部更新" }, { "L1/R1", "翻页" }, { "B", "返回" } })
+  elseif state.about then
+    m_title(out, "关于 Tern TV")
+    m_panel(out, 24, 80, 976, 420)
+    local mpvver = nil; pcall(function() mpvver = mp.get_property("mpv-version") end)
+    mpvver = tostring(mpvver or "mpv"):gsub("^mpv%s*", "")
+    if mpvver == "" then mpvver = "mpv" end
+    local lines = {
+      "Tern TV — 单进程 mpv 电视界面（Phase 16）",
+      mpvver .. " · Lua UI · 1024×768",
+      "当前解码: " .. decoder_label(),
+      "请求设置: " .. (settings.hwdec and "硬件解码" or "软件解码"),
+      "数据目录: " .. HOME,
+    }
+    local ay = 122
+    for i, line in ipairs(lines) do U.text(out, 48, ay, U.fit(line, i == 1 and 30 or 28, 920), i == 1 and 30 or 28, i == 1 and T.accent or T.text, 4, i == 1); ay = ay + 48 end
+    m_footer(out, { { "A / B", "返回" } })
+  elseif state.menu then
+    m_title(out, "Tern TV 菜单")
+    m_panel(out, 24, 80, 976, 430)
+    local items = {}
+    for i, label in ipairs(MENU_ITEMS) do items[i] = { label = label, value = "" } end
+    U.list(out, 24, 80, 976, 52, #items, items, state.menu.index, 1, {})
+    m_footer(out, { { "↑↓", "选择" }, { "A", "确定" }, { "B", "返回" } })
+  elseif state.tabPicker then
+    local tp = state.tabPicker
+    local gtabs = content_group_tabs()
+    local counts = group_counts()
+    m_title(out, "全部分组", tostring(#gtabs) .. " 组")
+    m_panel(out, 24, 80, 976, 618)
+    local items = {}
+    for i, t in ipairs(gtabs) do items[i] = { label = t.label or t.id, value = tostring(counts[t.id] or 0) .. " 个", mark = (t.id == state.tab) and "playing" or nil } end
+    if #gtabs == 0 then U.text(out, 48, 130, "没有可选分组", 30, T.dim, 4, false)
+    else tp.top = U.list(out, 24, 80, 976, 46, 12, items, tp.index, tp.top or 1, {}) end
+    m_footer(out, { { "↑↓", "选择" }, { "L1/R1", "翻页" }, { "A", "打开" }, { "B", "返回" } })
+  elseif state.picker then
+    local pr = state.picker.row
+    local p = state.picker
+    m_title(out, "线路选择 — " .. U.fit(ModernUI.display_name(pr.name or pr.key or ""), 36, 720), tostring(#pr.lines) .. " 条线路")
+    m_panel(out, 24, 80, 976, 618)
+    local gi = goodline_index(pr)
+    local items = {}
+    for i, ci in ipairs(pr.lines) do
+      local ch = channels[ci]
+      items[i] = { label = "线路 " .. tostring(i), value = url_host(ch and ch.url or ""), mark = (i == gi) and "playing" or nil }
+    end
+    p.top = U.list(out, 24, 80, 976, 44, 13, items, p.index, p.top or 1, {})
+    m_footer(out, { { "↑↓", "选择" }, { "L1/R1", "翻页" }, { "A", "播放此线路" }, { "B", "返回" } })
+  elseif #channels == 0 then
+    render_firstrun(out)
+  else
+    local rows = currentRows()
+    local gidx, gtotal = 0, 0
+    for i, t in ipairs(tabs) do if not t.virtual then gtotal = gtotal + 1; if t.id == state.tab then gidx = gtotal end end end
+    local right = (gtotal > 0 and gidx > 0) and string.format("第 %d / %d 组", gidx, gtotal) or (state.tab == "fav" and "收藏" or "最近")
+    m_title(out, sourceName, right)
+    render_tab_strip(out)
+    m_panel(out, 24, 114, 646, 584)
+    m_panel(out, 682, 114, 318, 584)
+    if #rows == 0 then
+      local msg
+      if gtotal == 0 then msg = "所有分组都已隐藏。按 START，在设置中重新显示。"
+      elseif state.tab == "fav" then msg = "还没有收藏。在频道上按 Y 即可收藏。"
+      elseif state.tab == "recent" then msg = "还没有播放记录。看过的频道会出现在这里。"
+      else msg = "这个分组没有频道。" end
+      -- UI-UX.md §5.6/§6: each empty state is one line; size to fit the list pane.
+      U.text(out, 48, 200, U.fit(msg, 26, 600), 26, T.dim, 4, false)
+    else
+      local items = {}
+      for i, r in ipairs(rows) do
+        items[i] = { label = ModernUI.display_name(r.name or r.key or ""), value = row_value(r), mark = (state.lastKey and r.key == state.lastKey) and "playing" or nil, fav = lib.isFavorite(r.key) }
+      end
+      state.top = U.list(out, 24, 114, 646, 44, MODERN_LIST_SHOW, items, state.row, state.top or 1, { numbers = settings.show_numbers })
+      local sel = rows[state.row]
+      if sel then
+        local sx, sy = 700, 146
+        local name = ModernUI.display_name(sel.name or sel.key or "")
+        for _, line in ipairs(U.wrap(name, 36, 282, 4)) do U.text(out, sx, sy, line, 36, T.text, 4, true); sy = sy + 44 end
+        sy = sy + 12
+        U.text(out, sx, sy, U.fit(sel.group or "未分组", 26, 282), 26, T.accent, 4, false); sy = sy + 38
+        local gi = goodline_index(sel)
+        local li = gi or 1
+        local lineinfo = tostring(tonumber(sel.count) or 1) .. " 条线路"
+        if gi then lineinfo = lineinfo .. "，优先第 " .. tostring(li) .. " 条" end
+        U.text(out, sx, sy, U.fit(lineinfo, 26, 282), 26, T.text, 4, false); sy = sy + 38
+        local geo, not24 = row_flags(sel)
+        if geo then U.text(out, sx, sy, "限地区", 26, T.danger, 4, false); sy = sy + 38 end
+        if not24 then U.text(out, sx, sy, "非全天播出", 26, T.text, 4, false); sy = sy + 38 end
+        if lib.isFavorite(sel.key) then U.text(out, sx, sy, "已收藏", 26, T.accent, 4, false); sy = sy + 38 end
+        if state.lastKey and sel.key == state.lastKey then U.text(out, sx, sy, "上次播放", 26, T.accent, 4, false); sy = sy + 38 end
+      end
+    end
+    if state.toast then m_message_box(out, state.toast) end
+    m_footer(out, { { "A", "播放" }, { "X", "线路" }, { "Y", "收藏" }, { "←→", "分组" }, { "L1/R1", "翻页" }, { "SELECT", "全部分组" }, { "START", "菜单" } })
+  end
+  ov.data = table.concat(out, "\n")
+  local ok, err = pcall(function() ov:update() end)
+  if not ok then log("overlay update error: " .. tostring(err)) end
+end
+
+  return { render = render_modern, display_name = display_name, message_box = m_message_box, group_tabs = content_group_tabs, row_value = row_value, group_counts = group_counts, active_tab_index = active_tab_index }
+end)()
 render = function()
   if state.playing then
     bitmap_remove()
@@ -1103,6 +1544,7 @@ render = function()
       return
     end
   end
+  if not THEMES[settings.theme] then ModernUI.render(); return end
   bitmap_remove()
   if state.confirm then
     local cf = state.confirm
@@ -1110,8 +1552,8 @@ render = function()
     out[#out + 1] = [[{\an7\pos(36,18)\fs38\b1\c&HFFFFFF&}确认]]
     out[#out + 1] = string.format([[{\an7\pos(36,90)\fs35\c&HFFFFFF&}%s]], esc(cf.text))
     if cf.index == 1 then focus_bar(out, 42, 176, 190, 58) else focus_bar(out, 392, 176, 190, 58) end
-    out[#out + 1] = string.format([[{\an7\pos(60,190)\fs35\c&H%s&\b%s}取消]], cf.index == 1 and FOCUS_FG or C(MODERN.fg), cf.index == 1 and "1" or "0")
-    out[#out + 1] = string.format([[{\an7\pos(420,190)\fs35\c&H%s&\b%s}确定]], cf.index == 2 and FOCUS_FG or C(MODERN.fg), cf.index == 2 and "1" or "0")
+    out[#out + 1] = string.format([[{\an7\pos(60,190)\fs35\c&H%s&\b%s}取消]], cf.index == 1 and C(MODERN.focusFg) or C(MODERN.fg), cf.index == 1 and "1" or "0")
+    out[#out + 1] = string.format([[{\an7\pos(420,190)\fs35\c&H%s&\b%s}确定]], cf.index == 2 and C(MODERN.focusFg) or C(MODERN.fg), cf.index == 2 and "1" or "0")
     out[#out + 1] = [[{\an7\pos(36,716)\fs28\c&HCCCCCC&}←→ 选择   A 确定   B 取消]]
     ov.data = themed_data(out); pcall(function() ov:update() end); return
   end
@@ -1126,9 +1568,9 @@ render = function()
     if f.index == 1 then focus_bar(out, 42, 214, 176, 62)
     elseif f.index == 2 then focus_bar(out, 270, 214, 286, 62)
     else focus_bar(out, 716, 214, 176, 62) end
-    out[#out + 1] = string.format([[{\an7\pos(70,230)\fs35\c&H%s&\b%s}重试]], f.index == 1 and FOCUS_FG or C(MODERN.fg), f.index == 1 and "1" or "0")
-    out[#out + 1] = string.format([[{\an7\pos(300,230)\fs35\c&H%s&\b%s}下一个频道]], f.index == 2 and FOCUS_FG or C(MODERN.fg), f.index == 2 and "1" or "0")
-    out[#out + 1] = string.format([[{\an7\pos(760,230)\fs35\c&H%s&\b%s}返回]], f.index == 3 and FOCUS_FG or C(MODERN.fg), f.index == 3 and "1" or "0")
+    out[#out + 1] = string.format([[{\an7\pos(70,230)\fs35\c&H%s&\b%s}重试]], f.index == 1 and C(MODERN.focusFg) or C(MODERN.fg), f.index == 1 and "1" or "0")
+    out[#out + 1] = string.format([[{\an7\pos(300,230)\fs35\c&H%s&\b%s}下一个频道]], f.index == 2 and C(MODERN.focusFg) or C(MODERN.fg), f.index == 2 and "1" or "0")
+    out[#out + 1] = string.format([[{\an7\pos(760,230)\fs35\c&H%s&\b%s}返回]], f.index == 3 and C(MODERN.focusFg) or C(MODERN.fg), f.index == 3 and "1" or "0")
     out[#out + 1] = [[{\an7\pos(36,716)\fs28\c&HCCCCCC&}←→ 选择   A 确定   B 返回]]
     ov.data = themed_data(out); pcall(function() ov:update() end); return
   end
@@ -1143,7 +1585,7 @@ render = function()
       local y = 100 + (i - top) * 40
       local sel = (i == grp.index)
       if sel then focus_bar(out, 28, y - 4, 960, 40) end
-      local style = sel and ([[{\an7\pos(34,%d)\fs32\b1\c&H]] .. FOCUS_FG .. [[&}]]) or [[{\an7\pos(34,%d)\fs32\c&HFFFFFF&}]]
+      local style = sel and ([[{\an7\pos(34,%d)\fs32\b1\c&H]] .. C(MODERN.focusFg) .. [[&}]]) or [[{\an7\pos(34,%d)\fs32\c&HFFFFFF&}]]
       local mark = hs[grp.list[i]] and "[x]" or "[ ]"
       out[#out + 1] = string.format(style, y) .. esc(mark .. " " .. tostring(grp.list[i]))
     end
@@ -1184,9 +1626,9 @@ render = function()
       local y = 120 + (i - 1) * 52
       local sel = (i == state.playSettings.index)
       if sel then focus_bar(out, 28, y - 4, 960, 46) end
-      local style = sel and ([[{\an7\pos(34,%d)\fs33\b1\c&H]] .. FOCUS_FG .. [[&}]]) or [[{\an7\pos(34,%d)\fs33\c&HFFFFFF&}]]
+      local style = sel and ([[{\an7\pos(34,%d)\fs33\b1\c&H]] .. C(MODERN.focusFg) .. [[&}]]) or [[{\an7\pos(34,%d)\fs33\c&HFFFFFF&}]]
       out[#out + 1] = string.format(style, y) .. it[1]
-      out[#out + 1] = string.format([[{\an7\pos(690,%d)\fs32\c&H%s&}%s]], y, sel and FOCUS_FG or C(MODERN.accent), it[2])
+      out[#out + 1] = string.format([[{\an7\pos(690,%d)\fs32\c&H%s&}%s]], y, sel and C(MODERN.focusFg) or C(MODERN.accent), it[2])
     end
     out[#out + 1] = [[{\an7\pos(36,510)\fs28\c&HCCCCCC&}更改后立即保存；画面/清晰度/解码在下次播放生效。]]
     out[#out + 1] = [[{\an7\pos(36,552)\fs28\c&HCCCCCC&}硬件解码需重启 Tern 才生效。]]
@@ -1222,9 +1664,9 @@ render = function()
       local y = 84 + (i - top) * 42
       local sel = (i == state.settings.index)
       if sel then focus_bar(out, 28, y - 5, 960, 42) end
-      local style = sel and ([[{\an7\pos(34,%d)\fs33\b1\c&H]] .. FOCUS_FG .. [[&}]]) or [[{\an7\pos(34,%d)\fs33\c&HFFFFFF&}]]
+      local style = sel and ([[{\an7\pos(34,%d)\fs33\b1\c&H]] .. C(MODERN.focusFg) .. [[&}]]) or [[{\an7\pos(34,%d)\fs33\c&HFFFFFF&}]]
       out[#out + 1] = string.format(style, y) .. it[1]
-      out[#out + 1] = string.format([[{\an7\pos(700,%d)\fs33\c&H%s&}%s]], y, sel and FOCUS_FG or C(MODERN.accent), it[2])
+      out[#out + 1] = string.format([[{\an7\pos(700,%d)\fs33\c&H%s&}%s]], y, sel and C(MODERN.focusFg) or C(MODERN.accent), it[2])
     end
     if state.settingsMsg then
       out[#out + 1] = string.format([[{\an7\pos(36,650)\fs30\c&HFFFF66&}%s]], esc(state.settingsMsg))
@@ -1261,7 +1703,7 @@ render = function()
           chrome_rect(out, x, y, kw, kh, C(MODERN.keyBg))
           chrome_frame(out, x, y, kw, kh, C(MODERN.keyBorder), 2)
         end
-        local tcol = sel and FOCUS_FG or C(MODERN.fg)
+        local tcol = sel and C(MODERN.focusFg) or C(MODERN.fg)
         out[#out + 1] = string.format([[{\an5\pos(%d,%d)\fs28\b1\bord0\shad0\c&H%s&}%s]], x + math.floor(kw / 2), y + math.floor(kh / 2), tcol, esc(ch))
       end
     end
@@ -1285,7 +1727,7 @@ render = function()
       local y = 110 + (i - top) * 36
       local sel = (i == sp.index)
       if sel then focus_bar(out, 28, y - 5, 960, 40) end
-      local style = sel and ([[{\an7\pos(34,%d)\fs33\b1\c&H]] .. FOCUS_FG .. [[&}]]) or [[{\an7\pos(34,%d)\fs33\c&HFFFFFF&}]]
+      local style = sel and ([[{\an7\pos(34,%d)\fs33\b1\c&H]] .. C(MODERN.focusFg) .. [[&}]]) or [[{\an7\pos(34,%d)\fs33\c&HFFFFFF&}]]
       local suffix = (path == PLAYLIST) and "   ● 当前" or ""
       out[#out + 1] = string.format(style, y) .. esc(basename(path)) .. suffix
     end
@@ -1314,7 +1756,7 @@ render = function()
       local y = 120 + (i - 1) * 52
       local sel = (i == state.menu.index)
       if sel then focus_bar(out, 28, y - 6, 960, 48) end
-      local style = sel and ([[{\an7\pos(36,%d)\fs38\b1\c&H]] .. FOCUS_FG .. [[&}]]) or [[{\an7\pos(36,%d)\fs38\c&HFFFFFF&}]]
+      local style = sel and ([[{\an7\pos(36,%d)\fs38\b1\c&H]] .. C(MODERN.focusFg) .. [[&}]]) or [[{\an7\pos(36,%d)\fs38\c&HFFFFFF&}]]
       out[#out + 1] = string.format(style, y) .. label
     end
     out[#out + 1] = [[{\an7\pos(36,716)\fs28\c&HCCCCCC&}↑↓ 选择   A 确定   B 返回]]
@@ -1333,7 +1775,7 @@ render = function()
       local y = 100 + (i - top) * 42
       local sel = (i == tp.index)
       if sel then focus_bar(out, 28, y - 5, 960, 44) end
-      local style = sel and ([[{\an7\pos(34,%d)\fs33\b1\c&H]] .. FOCUS_FG .. [[&}]]) or [[{\an7\pos(34,%d)\fs33\c&HFFFFFF&}]]
+      local style = sel and ([[{\an7\pos(34,%d)\fs33\b1\c&H]] .. C(MODERN.focusFg) .. [[&}]]) or [[{\an7\pos(34,%d)\fs33\c&HFFFFFF&}]]
       local suffix = (t.id == state.tab) and "   ● 当前" or ""
       out[#out + 1] = string.format(style, y) .. esc(t.label or t.id) .. suffix
     end
@@ -1352,7 +1794,7 @@ render = function()
       local y = 100 + (i - top) * 36
       local sel = (i == state.picker.index)
       if sel then focus_bar(out, 28, y - 5, 960, 40) end
-      local style = sel and ([[{\an7\pos(34,%d)\fs30\b1\c&H]] .. FOCUS_FG .. [[&}]]) or [[{\an7\pos(34,%d)\fs30\c&HFFFFFF&}]]
+      local style = sel and ([[{\an7\pos(34,%d)\fs30\b1\c&H]] .. C(MODERN.focusFg) .. [[&}]]) or [[{\an7\pos(34,%d)\fs30\c&HFFFFFF&}]]
       local tag = ((goodline_index(pr) == i) and "   ● 记忆" or "")
       out[#out + 1] = string.format(style, y) .. string.format("%d/%d   %s%s", i, #pr.lines, esc(uth(ch and ch.url or "", 70)), tag)
     end
@@ -1381,7 +1823,7 @@ render = function()
       local r = rows[i]
       local y = 132 + (i - state.top) * 36
       local sel = (i == state.row)
-      local col = sel and FOCUS_FG or C(MODERN.fg)
+      local col = sel and C(MODERN.focusFg) or C(MODERN.fg)
       local wt = sel and "\\b1" or ""
       local badge = ""
       if r.count and r.count > 1 then badge = "  ▶" .. tostring(r.count) end
@@ -1454,7 +1896,7 @@ local function ass_text_units(s, fs)
   return math.floor(w + 0.5)
 end
 
-local function overlay_style()
+function overlay_style()
   local th = THEMES[settings.theme]
   if th then
     return { bg = th.bg, border = th.accent or th.fg, fg = th.fg,
@@ -1466,14 +1908,14 @@ local function overlay_style()
     empty = C(MODERN.empty), font = MODERN.font }
 end
 
-local function add_overlay_box(lines, x, y, w, h, st)
+function add_overlay_box(lines, x, y, w, h, st)
   local sh = {}
   chrome_rect(sh, x, y, w, h, st.bg)
   chrome_frame(sh, x, y, w, h, st.border, 2)
   for _, l in ipairs(sh) do lines[#lines + 1] = l end
 end
 
-local function play_help_text(st)
+function play_help_text(st)
   local groups = {
     { "A", "暂停" }, { "B/START", "返回" }, { "↑↓", "换台" }, { "←→", "换线" },
     { "L2/R2", "音量" }, { "Y", "收藏" }, { "SELECT", "提示/信息" },
@@ -1541,11 +1983,25 @@ local function sample_play_stats()
   elseif ac ~= "" then d.audio = ac
   elseif abtxt ~= "" then d.audio = abtxt
   else d.audio = "-" end
+  local vbcompact = "-"
+  if vb >= 1000000 then vbcompact = string.format("%.1fM", vb / 1000000)
+  elseif vb >= 1000 then vbcompact = string.format("%.0fk", vb / 1000)
+  elseif vb > 0 then vbcompact = string.format("%db", vb) end
+  local abcompact = "-"
+  if ab >= 1000000 then abcompact = string.format("%.1fM", ab / 1000000)
+  elseif ab >= 1000 then abcompact = string.format("%.0fk", ab / 1000)
+  elseif ab > 0 then abcompact = string.format("%db", ab) end
+  local fpsi = fps
+  d.resline = (d.res ~= "-") and ((fpsi > 0) and string.format("%s %d 帧", d.res, math.floor(fpsi + 0.5)) or d.res) or "-"
+  d.videoline = ((vc ~= "") and vc or "-") .. " " .. dec .. ((vbcompact ~= "-") and (" " .. vbcompact) or "")
+  d.audioline = ((ac ~= "") and ac or "-") .. ((abcompact ~= "-") and (" " .. abcompact) or "")
+  d.bufline = (buf and buf >= 0) and string.format("%.1f 秒", buf) or "-"
   local drops = pnum("drop-frame-count")
   if not drops then drops = (pnum("frame-drop-count") or 0) + (pnum("decoder-frame-drop-count") or 0) end
   d.drops = string.format("%d", math.floor(drops + 0.5))
   local av = pnum("avsync")
   d.sync = av and string.format("%+.3f s", av) or "-"
+  d.syncline = av and string.format("%+.3f 秒", av) or "-"
   local r = state.playRow
   if r then
     d.line = uth(r.name or r.key or "", 10) .. " · " .. tostring(state.lineIdx or 1) .. "/" .. tostring(tonumber(r.count) or 1)
@@ -1554,7 +2010,7 @@ local function sample_play_stats()
   end
   state.statsData = d
 end
-local function draw_play_stats(lines, st)
+function draw_play_stats(lines, st)
   local d = state.statsData or {}
   local x, y, w, h = 642, 24, 356, 352
   add_overlay_box(lines, x, y, w, h, st)
@@ -1574,8 +2030,92 @@ local function draw_play_stats(lines, st)
   end
 end
 
-local function draw_play_overlay()
+function draw_modern_overlay()
+  local T = U.T
+  local out = {}
+  local connecting_shown = state.connecting and state.connecting.visible
+  if state.stats and state.loaded and not connecting_shown then
+    local d = state.statsData or {}
+    local x, y, w, h = 598, 24, 402, 326
+    U.box(out, x, y, w, h, T.panel, T.line)
+    U.text(out, x + 18, y + 24, "播放信息", 30, T.text, 4, true)
+    local rows = {
+      { "画面", d.resline or "-" }, { "视频", d.videoline or "-" }, { "音频", d.audioline or "-" },
+      { "网速", d.net or "-" }, { "缓冲", d.bufline or "-" }, { "丢帧", d.drops or "-" }, { "音画同步", d.syncline or "-" },
+    }
+    local ry = y + 62
+    for _, r in ipairs(rows) do
+      U.text(out, x + 18, ry, r[1], 26, T.text, 4, false)
+      U.text(out, x + w - 18, ry, r[2], 26, T.accent, 6, false)
+      ry = ry + 31
+    end
+  end
+  if state.banner and settings.channel_banner then
+    local bx, by, bw, bh = 24, 24, 400, 58
+    U.box(out, bx, by, bw, bh, T.panel, T.line)
+    U.text(out, bx + 18, by + 29, U.fit(ModernUI.display_name(state.banner.name or ""), 28, 236), 28, T.text, 4, true)
+    U.text(out, bx + bw - 18, by + 29, string.format("线路 %d/%d", tonumber(state.banner.line) or 1, tonumber(state.banner.count) or 1), 24, T.accent, 6, false)
+  end
+  if connecting_shown then
+    local c = state.connecting
+    local elapsed = math.max(0, math.floor((uptime_ms() - (c.started or uptime_ms())) / 1000))
+    local count = tonumber(c.count) or 1
+    local w, h = 620, 148
+    local x, y = math.floor((1024 - w) / 2), 286
+    U.box(out, x, y, w, h, T.panel, T.line)
+    U.text(out, 512, y + 34, "正在连接 " .. U.fit(c.name or "", 30, 520), 30, T.text, 5, true)
+    U.text(out, 512, y + 78, string.format("线路 %d/%d，已等待 %d 秒（最多 %d 秒）", tonumber(c.li) or 1, count, elapsed, tonumber(settings.timeout) or 20), 26, T.dim, 5, false)
+    local hints = { { "B", "取消" } }
+    if count > 1 then hints[#hints + 1] = { "→", "换下一条线路" } end
+    U.hints(out, x + 60, y + 118, w - 120, hints, true)
+  end
+  local buffering_shown = state.buffering and state.bufferingVisible and not connecting_shown
+  if buffering_shown then
+    local r = state.playRow
+    local count = r and #(r.lines or {}) or 0
+    local nextli = ((tonumber(state.lineIdx) or 1) % math.max(1, count)) + 1
+    local can = settings.auto_failover and count > 1
+    local w, h = 620, 148
+    local x, y = math.floor((1024 - w) / 2), 286
+    U.box(out, x, y, w, h, T.panel, T.line)
+    U.text(out, 512, y + 34, "网络较慢，正在缓冲", 30, T.text, 5, true)
+    local detail
+    if can then
+      local elapsed = math.max(0, (uptime_ms() - (state.bufferStarted or uptime_ms())) / 1000)
+      local remain = math.max(0, math.ceil(BUFFER_SWITCH_SECONDS - elapsed))
+      detail = string.format("%d 秒后自动换到线路 %d", remain, nextli)
+    else detail = "正在等待信号恢复" end
+    U.text(out, 512, y + 78, detail, 26, T.dim, 5, false)
+    local hints = { { "B", "返回" } }
+    if can then hints[#hints + 1] = { "→", "现在换线" } end
+    U.hints(out, x + 80, y + 118, w - 160, hints, true)
+  end
+  if state.paused and not connecting_shown and not buffering_shown then
+    local w, h = 460, 112
+    local x, y = math.floor((1024 - w) / 2), 286
+    U.box(out, x, y, w, h, T.panel, T.line)
+    U.text(out, 512, y + 36, "已暂停", 30, T.text, 5, true)
+    U.hints(out, x + 100, y + 78, w - 200, { { "A", "继续" }, { "B", "返回" } }, true)
+  end
+  if state.playMsg then ModernUI.message_box(out, state.playMsg) end
+  if state.help then
+    local hints = {
+      { "↑↓", "换台" }, { "←→", "换线" }, { "A", state.paused and "继续" or "暂停" },
+      { "Y", "收藏" }, { "B", "返回" }, { "SELECT", state.stats and "隐藏" or "信息" },
+      { "L1/R1", "换台" }, { "X", "换线" }, { "L2/R2", "音量" },
+    }
+    U.hints(out, 24, 732, 976, hints, false)
+  end
+  if #out == 0 then pcall(function() ov:remove() end)
+  else
+    ov.data = table.concat(out, "\n")
+    pcall(function() ov:update() end)
+  end
+end
+
+function draw_play_overlay()
   if not state.playing then return end
+  if not THEMES[settings.theme] then return draw_modern_overlay() end
   local lines = {}
   local st = overlay_style()
   if state.stats and not state.connecting then draw_play_stats(lines, st) end
@@ -1630,13 +2170,13 @@ local function draw_play_overlay()
   end
 end
 mp.add_periodic_timer(1.0, function()
-  if state.playing and state.stats then
-    sample_play_stats()
-    if not state.connecting then draw_play_overlay() end
+  if state.playing then
+    if state.stats then sample_play_stats() end
+    draw_play_overlay()
   end
 end)
 
-local function toggle_play_info()
+function toggle_play_info()
   local on = not state.stats
   state.stats = on
   settings.play_info = on and "on" or "off"
@@ -1645,7 +2185,7 @@ local function toggle_play_info()
   log("play info: " .. settings.play_info)
   draw_play_overlay()
 end
-local function show_channel_banner()
+function show_channel_banner()
   if not settings.channel_banner then state.banner = nil; draw_play_overlay(); return end
   local r = state.playRow
   if not r then return end
@@ -1663,6 +2203,9 @@ end
 
 show_play_message = function(msg)
   if not state.playing then toast_render(msg); return end
+  -- Lower-centre zone is shared by volume and short messages: newest wins.
+  state.volumeOsd = nil; state.volumeSeq = state.volumeSeq + 1
+  pcall(function() vol_ov:remove() end)
   state.playMsg = msg
   state.playMsgSeq = state.playMsgSeq + 1
   local seq = state.playMsgSeq
@@ -1685,7 +2228,7 @@ local function show_play_help()
   draw_play_overlay()
 end
 
-local function toggle_play_help()
+function toggle_play_help()
   state.help_pending = false
   local on = not state.help
   state.help = on
@@ -1696,30 +2239,51 @@ local function toggle_play_help()
 end
 
 local function arm_play_help()
-  if settings.play_hints == "on" and not state.stats then state.help_pending = true end
+  if settings.play_hints == "on" then state.help_pending = true end
 end
 
--- SELECT in playback cycles hints -> info -> off (audit U9).
+-- SELECT in playback cycles hints -> hints + info -> hidden (UI-UX.md §4/§5.3).
 local function cycle_play_overlay()
   if not state.playing then return end
   state.help_pending = false
-  if state.help then
-    state.help = false; state.stats = true
-    settings.play_hints = "off"; settings.play_info = "on"
+  if state.help and not state.stats then
+    state.help = true; state.stats = true
+    settings.play_hints = "on"; settings.play_info = "on"
     sample_play_stats()
   elseif state.stats then
-    state.stats = false; state.statsData = nil
+    state.help = false; state.stats = false; state.statsData = nil
     settings.play_info = "off"; settings.play_hints = "off"
   else
     state.help = true; state.stats = false; state.statsData = nil
     settings.play_hints = "on"; settings.play_info = "off"
   end
   save_settings()
-  log("play overlay: " .. (state.help and "hints" or (state.stats and "info" or "off")))
+  local mode = (state.help and state.stats) and "both" or (state.help and "hints" or (state.stats and "info" or "off"))
+  log("play overlay: " .. mode)
   draw_play_overlay()
 end
 
+function draw_modern_volume_osd()
+  if not state.volumeOsd then pcall(function() vol_ov:remove() end); return end
+  local T = U.T
+  local out = {}
+  local v = math.max(0, math.min(100, math.floor(state.volumeOsd + 0.5)))
+  local w, h = 420, 60
+  local x, y = math.floor((1024 - w) / 2), 628
+  U.box(out, x, y, w, h, T.panel, T.line)
+  U.text(out, x + 22, y + 30, "音量", 26, T.text, 4, false)
+  local blocks, bw, gap, bx, by, bh = 20, 10, 2, x + 90, y + 21, 18
+  local fill = math.min(blocks, math.floor((v + 2.5) / 5))
+  for i = 1, blocks do
+    U.rect(out, bx + (i - 1) * (bw + gap), by, bw, bh, (i <= fill) and T.accent or T.line)
+  end
+  U.text(out, x + w - 22, y + 30, tostring(v), 30, T.text, 6, true)
+  vol_ov.data = table.concat(out, "\n")
+  pcall(function() vol_ov:update() end)
+end
+
 local function draw_volume_osd()
+  if not THEMES[settings.theme] then return draw_modern_volume_osd() end
   if not state.volumeOsd then
     pcall(function() vol_ov:remove() end)
     return
@@ -1747,8 +2311,11 @@ local function draw_volume_osd()
   pcall(function() vol_ov:update() end)
 end
 
-local function show_volume_osd(v)
+function show_volume_osd(v)
+  state.playMsg = nil; state.playMsgSeq = state.playMsgSeq + 1
+  state.toast = nil
   state.volumeOsd = v
+  log(string.format("play message: 音量 %d%%", math.max(0, math.min(100, math.floor(v + 0.5)))))
   state.volumeSeq = state.volumeSeq + 1
   local seq = state.volumeSeq
   draw_volume_osd()
@@ -1772,7 +2339,8 @@ end
 local function page_move(dir)
   local rows = currentRows(); local n = #rows
   if n == 0 then return end
-  state.row = math.max(1, math.min(n, state.row + dir * SHOW))
+  local show = THEMES[settings.theme] and SHOW or MODERN_LIST_SHOW
+  state.row = math.max(1, math.min(n, state.row + dir * show))
   clamp_view(rows); render()
 end
 
@@ -1787,12 +2355,12 @@ local function switch_tab(dir)
   render()
 end
 
-local function toggle_fav()
+function toggle_fav()
   local r
   if state.playing then r = state.playRow else r = currentRows()[state.row] end
   if not r then return end
   local now = lib.toggleFavorite(r.key)
-  local msg = (now and "已收藏: " or "已取消收藏: ") .. (r.name or r.key)
+  local msg = (now and "已收藏 " or "已取消收藏 ") .. ModernUI.display_name(r.name or r.key or "")
   if state.playing then show_play_message(msg); return end
   local rows2 = currentRows(); clamp_view(rows2); render()
   toast_render(msg)
@@ -1838,8 +2406,12 @@ local function failure_reason_text(reason)
 end
 
 local function failover_message(reason, prev, li, total)
-  local why = ({ timeout = "无响应", eof = "直播中断", stall = "缓冲超时", error = "连接失败" })[reason] or "播放失败"
-  return string.format("线路 %d %s，正在尝试 %d/%d", tonumber(prev) or 1, why, li, total)
+  local from = tonumber(prev) or 1
+  if reason == "timeout" then return string.format("线路 %d 没有响应，正在换到线路 %d", from, li) end
+  if reason == "error" then return string.format("线路 %d 无法打开，正在换到线路 %d", from, li) end
+  if reason == "stall" then return string.format("线路 %d 缓冲超时，正在换到线路 %d", from, li) end
+  if reason == "eof" then return string.format("线路 %d 播放中断，正在换到线路 %d", from, li) end
+  return string.format("线路 %d 播放失败，正在换到线路 %d", from, li)
 end
 
 local function fail_list(msg, reason)
@@ -1848,10 +2420,25 @@ local function fail_list(msg, reason)
   state.playRow = nil; state.tried = nil; state.watchSeq = state.watchSeq + 1
   state.entryId = nil
   state.connecting = nil; state.paused = false; state.connectingSeq = state.connectingSeq + 1
-  state.buffering = false; state.bufferSeq = state.bufferSeq + 1
+  state.buffering = false; state.bufferingVisible = false; state.bufferStarted = nil; state.bufferSeq = state.bufferSeq + 1
   state.banner = nil; state.playMsg = nil; state.bannerSeq = state.bannerSeq + 1; state.playMsgSeq = state.playMsgSeq + 1
   state.help = false; state.help_pending = false
-  state.fail = { row = row, msg = msg or "播放失败", reason = reason, index = 1 }
+  local name = row and (ModernUI.display_name(row.name or row.key or "") ) or "频道"
+  local n = row and #(row.lines or {}) or 0
+  local title = name .. " 暂时无法播放"
+  local lines, hint = {}, "如果多个频道都打不开，请到“节目源”更新。"
+  local why_ok = (reason == "timeout" or reason == "error" or reason == "stall")
+  local why = (reason == "timeout" and "没有响应") or (reason == "error" and "无法打开") or (reason == "stall" and "缓冲超时") or "没有响应"
+  if n <= 0 then
+    lines = { "没有可用的线路。" }
+  elseif not settings.auto_failover then
+    lines = { string.format("线路 %d %s。", tonumber(state.lineIdx) or 1, why), "自动换线已关闭。" }
+  elseif n == 1 then
+    lines = { string.format("这一条线路%s。", why), "可能是网络不稳定，或这个节目源已失效。" }
+  else
+    lines = { string.format("%d 条线路%s。", n, (reason == "error" and "都无法打开" or "都没有响应")), "可能是网络不稳定，或这个节目源已失效。" }
+  end
+  state.fail = { row = row, msg = msg or "播放失败", title = title, lines = lines, hint = hint, reason = reason, index = 1 }
   render()
 end
 
@@ -1888,6 +2475,7 @@ end
 play_line = function(row, li, isSameLineRetry)
   local ci = row.lines[li]; local ch = ci and channels[ci]
   if not ch then fail_list("没有可用线路", "error"); return end
+  local was_playing = state.playing
   state.lineIdx = li; state.playRow = row
   state.playing = true; state.stopping = false; state.loaded = false
   state.retrySameLine = isSameLineRetry and true or false
@@ -1898,12 +2486,14 @@ play_line = function(row, li, isSameLineRetry)
   state.entryId = nil
   state.banner = nil; state.playMsg = nil
   state.bannerSeq = state.bannerSeq + 1; state.playMsgSeq = state.playMsgSeq + 1
-  state.buffering = false; state.bufferSeq = state.bufferSeq + 1
-  state.stats = (settings.play_info == "on"); state.statsData = nil
+  state.buffering = false; state.bufferingVisible = false; state.bufferStarted = nil; state.bufferSeq = state.bufferSeq + 1
+  if not was_playing then state.stats = (settings.play_info == "on") end
+  state.statsData = nil
   state.paused = false
   state.connectingSeq = state.connectingSeq + 1
   local cseq = state.connectingSeq
-  state.connecting = { name = row.name or row.key or "", tick = 0, seq = cseq }
+  state.connecting = { name = ModernUI.display_name(row.name or row.key or ""), tick = 0, seq = cseq, started = uptime_ms(), visible = false, li = li, count = #row.lines }
+  state.zapPending = nil
   mp.set_property_bool("pause", false)
   state.bench_play = uptime_ms()
   log("play " .. tostring(row.name) .. " line " .. tostring(li) .. "/" .. tostring(row.count) .. " " .. tostring(ch.url))
@@ -1920,14 +2510,21 @@ play_line = function(row, li, isSameLineRetry)
   end)
   render()
   draw_play_overlay()
+  -- UI-UX.md §5.4: don't flash the connecting card for channels that open fast.
+  mp.add_timeout(0.3, function()
+    if state.playing and not state.stopping and state.connecting and state.connecting.seq == cseq then
+      state.connecting.visible = true
+      draw_play_overlay()
+    end
+  end)
   local function tick_connect()
     if state.playing and state.connecting and state.connecting.seq == cseq then
       state.connecting.tick = state.connecting.tick + 1
       draw_play_overlay()
-      mp.add_timeout(0.4, tick_connect)
+      mp.add_timeout(1.0, tick_connect)
     end
   end
-  mp.add_timeout(0.4, tick_connect)
+  mp.add_timeout(1.0, tick_connect)
 end
 
 local function play_row(row, idx, keepList, forcedLi)
@@ -1980,7 +2577,8 @@ local function finish_stop()
   state.playing = false; state.stopping = false; state.loaded = false
   state.playRow = nil; state.tried = nil; state.entryId = nil
   state.connecting = nil; state.paused = false; state.connectingSeq = state.connectingSeq + 1
-  state.buffering = false; state.bufferSeq = state.bufferSeq + 1
+  state.buffering = false; state.bufferingVisible = false; state.bufferStarted = nil; state.bufferSeq = state.bufferSeq + 1
+  state.zapSeq = state.zapSeq + 1; state.zapPending = nil; state.zapBurst = false
   state.banner = nil; state.playMsg = nil
   state.bannerSeq = state.bannerSeq + 1; state.playMsgSeq = state.playMsgSeq + 1
   state.help = false; state.help_pending = false
@@ -2005,7 +2603,8 @@ local function stop_playback()
     state.banner = nil; state.playMsg = nil
     state.bannerSeq = state.bannerSeq + 1; state.playMsgSeq = state.playMsgSeq + 1
     state.connecting = nil; state.paused = false; state.connectingSeq = state.connectingSeq + 1
-    state.buffering = false; state.bufferSeq = state.bufferSeq + 1
+    state.buffering = false; state.bufferingVisible = false; state.bufferStarted = nil; state.bufferSeq = state.bufferSeq + 1
+    state.zapSeq = state.zapSeq + 1; state.zapPending = nil
     state.help = false; state.help_pending = false
     log("stop requested")
     mp.command("stop")
@@ -2029,12 +2628,12 @@ local function switch_line(dir)
   local r = state.playRow
   if not r then return end
   local count = #r.lines
-  if count <= 1 then toast_render("此频道仅 1 条线路"); return end
+  if count <= 1 then toast_render("这个频道只有 1 条线路"); return end
   dir = dir or 1
   local li = ((state.lineIdx - 1 + dir) % count) + 1
   state.tried = { [li] = true }
   play_line(r, li)
-  show_play_message("线路 " .. tostring(li) .. " / " .. tostring(count))
+  show_play_message("线路 " .. tostring(li) .. "/" .. tostring(count))
 end
 
 local function zap(dir)
@@ -2042,10 +2641,44 @@ local function zap(dir)
   if n <= 1 then toast_render("仅 1 个频道"); return end
   local cur = state.playListIndex or state.row
   local idx = ((cur - 1 + dir) % n) + 1
+  local now = uptime_ms()
   state.row = idx
   state.playListIndex = idx
   if not state.playList then clamp_view(rows) end
+  -- UI-UX.md §4 fast zapping: first press loads at once; further presses in
+  -- the same 0.5 s burst only update the name and load the last one.
+  if state.zapBurst and (now - state.zapAt) <= 500 then
+    local r = rows[idx]
+    state.zapPending = { idx = idx, row = r }
+    if settings.channel_banner and r then
+      local lr = (settings.row_mode == "line" and lib.logicalRow) and (lib.logicalRow(allRows, r) or r) or r
+      state.banner = { name = ModernUI.display_name(lr.name or lr.key or ""), line = 1, count = #(lr.lines or { 1 }) }
+      state.bannerSeq = state.bannerSeq + 1
+      local bseq = state.bannerSeq
+      draw_play_overlay()
+      mp.add_timeout(3.0, function()
+        if state.bannerSeq == bseq then state.banner = nil; if state.playing then draw_play_overlay() end end
+      end)
+    end
+    return
+  end
+  state.zapAt = now
+  state.zapBurst = true
+  state.zapSeq = state.zapSeq + 1
+  local zseq = state.zapSeq
+  state.zapPending = nil
   play_row(rows[idx], idx, state.playList ~= nil)
+  mp.add_timeout(0.5, function()
+    if state.zapSeq == zseq then
+      state.zapBurst = false
+      if state.playing and not state.stopping and state.zapPending then
+        local p = state.zapPending; state.zapPending = nil
+        local rows2 = state.playList or currentRows()
+        local target = rows2[p.idx] or p.row
+        if target then play_row(target, p.idx, state.playList ~= nil) end
+      end
+    end
+  end)
 end
 
 local function change_volume(delta)
@@ -2077,11 +2710,11 @@ local function open_picker()
   if not r then return end
   local logical = (settings.row_mode == "line" and lib.logicalRow) and (lib.logicalRow(allRows, r) or r) or r
   local count = #logical.lines
-  if count <= 1 then toast_render("此频道仅 1 条线路"); return end
+  if count <= 1 then toast_render("这个频道只有 1 条线路"); return end
   local idx = goodline_index(logical)
   if not idx and logical.key == state.lastKey and state.lineIdx and state.lineIdx <= count then idx = state.lineIdx end
   idx = idx or 1
-  local show = (settings.theme == "modern") and 14 or 12
+  local show = (settings.theme == "modern") and 13 or 12
   local top = math.max(1, math.min(idx - math.floor(show / 2), math.max(1, count - show + 1)))
   state.picker = { row = logical, sourceRow = r, index = idx, top = top }
   render()
@@ -2091,7 +2724,7 @@ local function picker_key(k)
   local p = state.picker; local n = #p.row.lines
   local function move(d)
     p.index = math.max(1, math.min(n, p.index + d))
-    local show = (settings.theme == "modern") and 14 or 12
+    local show = (settings.theme == "modern") and 13 or 12
     local top = p.top or 1
     if p.index < top then top = p.index end
     if p.index > top + show - 1 then top = p.index - show + 1 end
@@ -2100,8 +2733,8 @@ local function picker_key(k)
   end
   if k == "UP" then move(-1)
   elseif k == "DOWN" then move(1)
-  elseif k == "l" then move(-12)
-  elseif k == "r" then move(12)
+  elseif k == "l" then move(-13)
+  elseif k == "r" then move(13)
   elseif k == "c" or k == "ENTER" then
     local li = p.index; local row = p.sourceRow or p.row
     state.picker = nil
@@ -2129,8 +2762,6 @@ local function on_play_key(k)
   if k == "b" then change_volume(5); return true end
   return false
 end
-
-local TIMEOUT_VALUES = { 10, 15, 20, 30 }
 
 local function log_units(s)
   local u = 0
@@ -2177,7 +2808,7 @@ local function launcher_stamp(line)
   return nil
 end
 
-local function build_log_view(source)
+function build_log_view(source)
   source = source or "tern.log"
   local records = {}
   local f = io.open(HOME .. "/" .. source, "r")
@@ -2247,7 +2878,7 @@ local function log_key(k)
   render()
 end
 
-local function play_settings_key(k)
+function play_settings_key(k)
   local ps = state.playSettings
   if k == "UP" then ps.index = ((ps.index - 2) % #playback_settings_items()) + 1; render(); return end
   if k == "DOWN" then ps.index = (ps.index % #playback_settings_items()) + 1; render(); return end
@@ -2281,102 +2912,61 @@ local function play_settings_key(k)
   end
 end
 
+local function new_settings_state(tab)
+  state.settings = { tab = tab or "play", index = 1, top = 1 }
+  state.settingsMsg = nil
+end
+
 local function settings_key(k)
   local sc = state.settings
-  if k == "UP" then sc.index = ((sc.index - 2) % SETTINGS_COUNT) + 1; render(); return end
-  if k == "DOWN" then sc.index = (sc.index % SETTINGS_COUNT) + 1; render(); return end
+  local tab = sc.tab or "play"
+  if k == "l" or k == "r" then
+    local idx = 1
+    for i, id in ipairs(SettingsKit.order) do if id == tab then idx = i; break end end
+    local dir = (k == "r") and 1 or -1
+    idx = ((idx - 1 + dir) % #SettingsKit.order) + 1
+    sc.tab = SettingsKit.order[idx]
+    sc.index = 1; sc.top = 1; state.settingsMsg = nil
+    render(); return
+  end
+  local rows = SettingsKit.rows(tab)
+  local n = #rows
+  if n == 0 then state.settings = nil; render(); return end
+  if sc.index < 1 or sc.index > n then sc.index = 1 end
+  if k == "UP" then sc.index = ((sc.index - 2) % n) + 1; state.settingsMsg = nil; render(); return end
+  if k == "DOWN" then sc.index = (sc.index % n) + 1; state.settingsMsg = nil; render(); return end
+  local row = rows[sc.index]
   if k == "LEFT" or k == "RIGHT" then
-    local dir = (k == "RIGHT") and 1 or -1
-    if sc.index == 1 then
-      local idx = 1
-      for i, n in ipairs(THEME_ORDER) do if n == settings.theme then idx = i; break end end
-      idx = ((idx - 1 + dir) % #THEME_ORDER) + 1
-      settings.theme = THEME_ORDER[idx]
-      state.settingsMsg = "主题: " .. tostring(THEME_NAMES[settings.theme])
-    elseif sc.index == 2 then
-      local idx = 1
-      for i, v in ipairs(TIMEOUT_VALUES) do if v == settings.timeout then idx = i; break end end
-      idx = ((idx - 1 + dir) % #TIMEOUT_VALUES) + 1
-      settings.timeout = TIMEOUT_VALUES[idx]
-      state.settingsMsg = "连接超时: " .. tostring(settings.timeout) .. " 秒"
-    elseif sc.index == 3 then
-      settings.goodlines = not settings.goodlines
-      state.settingsMsg = "记忆可用线路: " .. (settings.goodlines and "开" or "关")
-    elseif sc.index == 4 then
-      settings.show_numbers = not settings.show_numbers
-      state.settingsMsg = "显示序号: " .. (settings.show_numbers and "开" or "关")
-    elseif sc.index == 5 then
-      settings.row_mode = (settings.row_mode == "line") and "channel" or "line"
-      rebuild_row_mode()
-      state.settingsMsg = "列表模式: " .. ((settings.row_mode == "line") and "每条线路一行" or "每频道一行")
-    elseif sc.index == 6 then
-      local names = group_names()
-      if #names == 0 then state.settingsMsg = "没有可选分组"; render()
-      else state.groups = { index = 1, top = 1, list = names }; render() end
-      return
-    elseif sc.index == 7 then
-      local idx = 1
-      for i, n in ipairs(START_MODE_ORDER) do if n == settings.start_mode then idx = i; break end end
-      idx = ((idx - 1 + dir) % #START_MODE_ORDER) + 1
-      settings.start_mode = START_MODE_ORDER[idx]
-      state.settingsMsg = "启动时: " .. tostring(START_MODE_NAMES[settings.start_mode]) .. "（重启生效）"
-    elseif sc.index == 8 then
-      settings.channel_banner = not settings.channel_banner
-      state.settingsMsg = "频道名牌: " .. (settings.channel_banner and "开" or "关")
-    elseif sc.index == 9 then
-      local idx = 1
-      for i, n in ipairs(HINT_MODE_ORDER) do if n == settings.play_hints then idx = i; break end end
-      idx = ((idx - 1 + dir) % #HINT_MODE_ORDER) + 1
-      settings.play_hints = HINT_MODE_ORDER[idx]
-      state.settingsMsg = "操作提示: " .. tostring(HINT_MODE_NAMES[settings.play_hints])
-    elseif sc.index == 10 then
-      local idx = 1
-      for i, n in ipairs(VOLUME_SCOPE_ORDER) do if n == settings.volume_scope then idx = i; break end end
-      idx = ((idx - 1 + dir) % #VOLUME_SCOPE_ORDER) + 1
-      settings.volume_scope = VOLUME_SCOPE_ORDER[idx]
-      state.settingsMsg = "音量显示: " .. tostring(VOLUME_SCOPE_NAMES[settings.volume_scope])
-    elseif sc.index == 11 then
-      state.playSettings = { index = 1 }
-      render()
-      return
-    elseif sc.index == 12 then
-      if not THEMES[settings.theme] then state.settingsMsg = "扫描线仅适用于复古主题"; render(); return end
-      settings.scanlines = not settings.scanlines
-      state.settingsMsg = "扫描线: " .. (settings.scanlines and "开" or "关")
-    elseif sc.index == 13 then
-      if not THEMES[settings.theme] then state.settingsMsg = "启动画面仅适用于复古主题"; render(); return end
-      settings.splash = not settings.splash
-      state.settingsMsg = "启动画面: " .. (settings.splash and "开" or "关")
-    else
-      return
-    end
-    save_settings(); log("setting changed"); render(); return
+    if row.action then return end
+    SettingsKit.change(row.id, k == "RIGHT" and 1 or -1)
+    render(); return
   end
   if k == "c" or k == "ENTER" then
-    if sc.index == 6 then
+    if row.id == "hide_groups" then
       local names = group_names()
       if #names == 0 then state.settingsMsg = "没有可选分组"; render()
       else state.groups = { index = 1, top = 1, list = names }; render() end
-    elseif sc.index == 11 then
-      state.playSettings = { index = 1 }
-      render()
-    elseif sc.index == 14 then
-      state.confirm = { text = "确定清除记忆线路？", index = 1, on_ok = function()
+    elseif row.id == "clear_goodlines" then
+      state.confirm = { title = "清除所有记忆线路？", text = "下次播放会从第 1 条线路开始。", cancel_label = "保留", ok_label = "清除", index = 1, on_ok = function()
         goodlines = {}; save_goodlines(); state.settingsMsg = "已清除记忆线路"; log("goodlines cleared")
       end }
       render()
-    elseif sc.index == 15 then
+    elseif row.id == "view_logs" then
       state.settingsMsg = nil
       state.logView = build_log_view()
       render()
-    elseif sc.index == 16 then
-      state.confirm = { text = "确定恢复默认设置？", index = 1, on_ok = function()
+    elseif row.id == "reset_defaults" then
+      state.confirm = { title = "恢复默认设置？", text = "收藏和播放记录会保留。", cancel_label = "取消", ok_label = "恢复默认", index = 1, on_ok = function()
         settings.theme = "modern"; settings.timeout = 20; settings.goodlines = true; settings.show_numbers = true; settings.row_mode = "channel"; settings.scanlines = false; settings.splash = true
         settings.hide_groups = ""; settings.start_mode = "resume"; settings.channel_banner = true; settings.play_hints = "on"; settings.volume_scope = "play"
         settings.auto_failover = true; settings.aspect = "keep"; settings.bitrate = 0; settings.decode = "quality"; settings.play_info = "off"; settings.hwdec = false
         state.help = false; state.help_pending = false; state.stats = false; state.statsData = nil
         rebuild_row_mode(); save_settings(); apply_playback_options(); state.settingsMsg = "已恢复默认设置"; log("settings reset")
+        if state.settings then state.settings.tab = "play"; state.settings.index = 1; state.settings.top = 1 end
       end }
+      render()
+    else
+      SettingsKit.change(row.id, 1)
       render()
     end
     return
@@ -2392,7 +2982,6 @@ local function refresh_current_source()
   return true
 end
 
-local MENU_ITEMS = { "节目源", "重新读取当前源", "设置", "关于", "退出" }
 local function menu_key(k)
   local m = state.menu
   if k == "UP" then m.index = ((m.index - 2) % #MENU_ITEMS) + 1; render(); return end
@@ -2404,11 +2993,11 @@ local function menu_key(k)
       state.menu = nil
       if refresh_current_source() then toast_render("已重新读取当前源（" .. #channels .. " 个频道）") else toast_render("重新读取失败：无法读取节目源") end
     elseif m.index == 3 then
-      state.settings = { index = 1 }; state.settingsMsg = nil; render()
+      new_settings_state("play"); render()
     elseif m.index == 4 then
       state.about = true; render()
     elseif m.index == 5 then
-      state.confirm = { text = "确定退出 Tern TV？", index = 1, on_ok = function() log("quit from menu"); mp.command("quit") end }
+      state.confirm = { title = "退出 Tern TV？", text = "", cancel_label = "继续看", ok_label = "退出", index = 1, on_ok = function() log("quit from menu"); save_settings(); mp.command("quit") end }
       render()
     end
     return
@@ -2494,6 +3083,14 @@ end
 
 local function source_add_finish(dest)
   state.sourceAdd = nil
+  state.sourceDraft = nil
+  if state.firstRun and #channels == 0 then
+    if load_source(dest) then
+      state.sourcePicker = nil; state.firstRun = nil
+      log("source added: " .. tostring(dest))
+      render(); return
+    end
+  end
   local sp = state.sourcePicker or { index = 1 }
   sp.list = list_sources(); sp.index = 1; sp.top = 1; sp.busy = false
   for i, p in ipairs(sp.list) do if p == dest then sp.index = i; break end end
@@ -2503,7 +3100,7 @@ local function source_add_finish(dest)
   render()
 end
 
-local function source_add_submit()
+function source_add_submit()
   local ad = state.sourceAdd
   if not ad or ad.busy then return end
   local txt = tostring(ad.text or "")
@@ -2544,7 +3141,7 @@ local function source_add_submit()
       ad.msg = "正在下载节目源（备用方式）…"; render()
       run_subprocess_async({ "wget", "-q", "-T", "20", "-O", part, txt }, function(ok)
         if not is_current() then os.remove(part); return end
-        if not ok then fail("链接下载失败，请检查地址"); return end
+        if not ok then fail("没有下载成功。请检查网络和地址，再按 START 重试。"); return end
         finish_download()
       end)
     end
@@ -2579,10 +3176,14 @@ local function source_add_submit()
   end)
 end
 
+local SOURCE_SHORTCUTS = { "https://", "www.", ".m3u", ".m3u8", "/storage/roms/TV/" }
+
 local function source_add_key(k)
   local ad = state.sourceAdd
   if not ad then return end
   if k == "x" then
+    state.sourceDraft = ad.text or ""
+    state.sourceShortcut = ad.shortcut or 1
     if ad.busy then
       ad.cancelled = true; ad.seq = (ad.seq or 0) + 1
       if state.sourcePicker then state.sourcePicker.msg = "已取消添加" end
@@ -2594,6 +3195,14 @@ local function source_add_key(k)
   if k == "DOWN" then ad.row = (ad.row % #SOURCE_KB_ROWS) + 1; render(); return end
   if k == "LEFT" then ad.col = ((ad.col - 2) % 10) + 1; render(); return end
   if k == "RIGHT" then ad.col = (ad.col % 10) + 1; render(); return end
+  if k == "l" or k == "r" then
+    local n = #SOURCE_SHORTCUTS
+    ad.shortcut = ((ad.shortcut or 1) - 1 + (k == "r" and 1 or -1)) % n + 1
+    state.sourceShortcut = ad.shortcut
+    local sc = SOURCE_SHORTCUTS[ad.shortcut]
+    if #(ad.text or "") < 220 then ad.text = (ad.text or "") .. sc end
+    ad.error = ""; render(); return
+  end
   if k == "f" then ad.shift = not ad.shift; render(); return end
   if k == "p" then
     local cs = utf8chars(ad.text or ""); table.remove(cs); ad.text = table.concat(cs); ad.error = ""; render(); return
@@ -2619,7 +3228,7 @@ local function cancel_source_update()
   sp.msg = "正在取消更新…"; render()
 end
 
-local function update_all_sources()
+function update_all_sources()
   local sp = state.sourcePicker
   if not sp then return end
   if sp.busy then return end
@@ -2641,14 +3250,14 @@ local function update_all_sources()
       local i, total, rest = line:match("PROGRESS%s+(%d+)%s+(%d+)%s*(.-)%s*$")
       if i then
         if rest == "starting" then
-          sp.msg = "正在连接更新源…"
+          sp.msg = "正在准备更新…"
         else
           local name, status = (rest or ""):match("^(.-)%s+(%a+)%s*$")
           if name and (status == "ok" or status == "fail") then
-            sp.msg = string.format(status == "ok" and "已完成 %s/%s %s" or "下载失败 %s/%s %s", i, total, name)
+            sp.msg = string.format("正在更新 %s/%s：%s", i, total, name)
           else
             name = rest or ""
-            sp.msg = string.format("正在下载 %s/%s %s", i, total, name)
+            sp.msg = string.format("正在更新 %s/%s：%s", i, total, name)
           end
         end
         render()
@@ -2675,7 +3284,7 @@ local function update_all_sources()
     if not failn then
       log("source update: failed (no summary from updater)" .. (err and (" error=" .. tostring(err)) or ""))
       sp.cancelRequested = false
-      sp.msg = "更新失败：脚本或网络错误（原节目源已保留）"
+      sp.msg = "更新失败：无法获取新列表。原节目源仍可使用"
       render(); return
     end
     log(string.format("source update: ok=%d fail=%d cancelled=%s", okn, failn, tostring(cancelled)))
@@ -2693,32 +3302,45 @@ local function update_all_sources()
     if sp.index > stp + 12 then stp = sp.index - 12 end
     sp.top = math.max(1, math.min(stp, math.max(1, #sp.list - 12)))
     local keepi = sp.index
+    local first_run = sp.firstRun and #channels == 0
     if refreshed then
       load_source(PLAYLIST, true)
       state.sourcePicker = sp
       sp.index = math.min(keepi, math.max(1, #sp.list))
-    elseif #channels == 0 and okn > 0 then
-      -- First run: after the recommended download, open the first usable file.
+    elseif first_run and okn > 0 then
+      -- First run: after the recommended download, open guovin_api specifically.
+      local pick, pick_i = nil, nil
       for i, path in ipairs(sp.list) do
-        if path ~= PLAYLIST and source_file_exists(path) then
-          if load_source(path) then sp.index = i; state.sourcePicker = sp; break end
+        if basename(path) == "guovin_api" and source_file_exists(path) then pick, pick_i = path, i; break end
+      end
+      if not pick then
+        for i, path in ipairs(sp.list) do
+          if path ~= PLAYLIST and source_file_exists(path) then pick, pick_i = path, i; break end
         end
       end
+      if pick and load_source(pick) then
+        sp.index = pick_i; state.sourcePicker = nil; state.firstRun = nil
+        if state.toast == nil then state.toast = nil end
+      else state.sourcePicker = sp end
     end
     sp.cancelRequested = false
     if cancelled then
-      if okn > 0 then sp.msg = string.format("已取消更新（已更新 %d 个，%d 个失败）", okn, failn)
+      if first_run then state.sourcePicker = nil; state.toast = "已取消更新"
+      elseif okn > 0 then sp.msg = string.format("已取消更新（已更新 %d 个，%d 个失败）", okn, failn)
       else sp.msg = "已取消更新（原节目源已保留）" end
     elseif failn == 0 then
-      sp.msg = string.format("已更新 %d 个节目源", okn)
+      if not first_run then sp.msg = string.format("已更新 %d 个节目源", okn) end
     elseif okn > 0 then
-      sp.msg = string.format("已更新 %d 个，%d 个失败（原文件保留）", okn, failn)
+      sp.msg = string.format("已更新 %d 个节目源，%d 个未更新（保留原内容）", okn, failn)
     else
-      sp.msg = "更新失败：不可用或网络错误（原节目源已保留）"
+      sp.msg = "更新失败：无法获取新列表。原节目源仍可使用"
     end
+    if state.sourcePicker ~= sp and state.settings == nil and state.sourceAdd == nil then state.sourcePicker = nil end
     render()
   end)
 end
+
+local open_add_source
 
 local function source_key(k)
   local sp = state.sourcePicker
@@ -2729,8 +3351,7 @@ local function source_key(k)
   end
   if k == "f" then update_all_sources(); return end
   if k == "p" then
-    state.sourceAdd = { text = os.getenv("TERN_SOURCE_ADD_PREFILL") or "", row = 1, col = 1, shift = false, error = "" }
-    render(); return
+    open_add_source(); return
   end
   if n == 0 then state.sourcePicker = nil; render(); return end
   local show = (settings.theme == "modern") and 13 or 11
@@ -2778,7 +3399,7 @@ local function fail_key(k)
     local idx = f.index; local row = f.row
     state.fail = nil
     if idx == 1 and row then
-      local li = goodline_index(row) or 1
+      local li = 1  -- UI-UX.md §5.5: 重新连接 retries from the first line
       state.playRow = row; state.tried = { [li] = true }; state.retrySameLine = false
       arm_play_help()
       play_line(row, li)
@@ -2800,11 +3421,12 @@ local function fail_key(k)
 end
 
 local function open_tab_picker()
-  if #tabs == 0 then return end
+  local gtabs = ModernUI.group_tabs()
+  if #gtabs == 0 then return end
   local idx = 1
-  for i, t in ipairs(tabs) do if t.id == state.tab then idx = i; break end end
+  for i, t in ipairs(gtabs) do if t.id == state.tab then idx = i; break end end
   local show = 12
-  local top = math.max(1, math.min(idx - math.floor(show / 2), math.max(1, #tabs - show + 1)))
+  local top = math.max(1, math.min(idx - math.floor(show / 2), math.max(1, #gtabs - show + 1)))
   state.tabPicker = { index = idx, top = top }
   render()
 end
@@ -2812,7 +3434,8 @@ end
 local function tab_picker_key(k)
   local tp = state.tabPicker
   if not tp then return end
-  local n = #tabs
+  local gtabs = ModernUI.group_tabs()
+  local n = #gtabs
   if n == 0 then state.tabPicker = nil; render(); return end
   local show = 12
   local function keep_visible()
@@ -2826,7 +3449,7 @@ local function tab_picker_key(k)
   elseif k == "l" then tp.index = math.max(1, tp.index - show); keep_visible(); render()
   elseif k == "r" then tp.index = math.min(n, tp.index + show); keep_visible(); render()
   elseif k == "c" or k == "ENTER" then
-    state.tab = tabs[tp.index].id
+    state.tab = gtabs[tp.index].id
     state.row = 1; state.top = 1
     state.tabPicker = nil
     log("tab " .. tostring(state.tab))
@@ -2837,15 +3460,18 @@ local function tab_picker_key(k)
 end
 
 local function start_recommended_download()
-  local sp = { index = 1, top = 1, list = list_sources() }
+  local sp = { index = 1, top = 1, list = list_sources(), firstRun = true }
   state.sourcePicker = sp
+  state.firstRun = state.firstRun or { index = 1 }
   state.menu = nil
   render()
   update_all_sources()
 end
 
-local function open_add_source()
-  state.sourceAdd = { text = os.getenv("TERN_SOURCE_ADD_PREFILL") or "", row = 1, col = 1, shift = false, error = "" }
+open_add_source = function()
+  local draft = state.sourceDraft
+  if draft == nil or draft == "" then draft = os.getenv("TERN_SOURCE_ADD_PREFILL") or "https://" end
+  state.sourceAdd = { text = draft, row = 1, col = 1, shift = false, error = "", shortcut = state.sourceShortcut or 1 }
   render()
 end
 
@@ -2878,24 +3504,33 @@ local function key_handler(k)
     if on_play_key(k) then return end
     return
   end
+  if #channels == 0 then
+    local fr = state.firstRun or { index = 1 }
+    state.firstRun = fr
+    if k == "LEFT" or k == "UP" then fr.index = ((fr.index - 2) % 3) + 1; render()
+    elseif k == "RIGHT" or k == "DOWN" then fr.index = (fr.index % 3) + 1; render()
+    elseif k == "c" or k == "ENTER" then
+      if fr.index == 1 then start_recommended_download()
+      elseif fr.index == 2 then open_add_source()
+      else state.confirm = { title = "退出 Tern TV？", text = "", cancel_label = "继续看", ok_label = "退出", index = 1, on_ok = function() log("quit from menu"); save_settings(); mp.command("quit") end }; render() end
+    elseif k == "p" then open_add_source()
+    end
+    return
+  end
   if k == "UP" then move_row(-1)
   elseif k == "DOWN" then move_row(1)
   elseif k == "LEFT" then switch_tab(-1)
   elseif k == "RIGHT" then switch_tab(1)
-  elseif k == "c" or k == "ENTER" then
-    if #channels == 0 then start_recommended_download()
-    else arm_play_help(); play_selected() end
+  elseif k == "c" or k == "ENTER" then arm_play_help(); play_selected()
   elseif k == "f" then toggle_fav()
   elseif k == "l" then page_move(-1)
   elseif k == "r" then page_move(1)
-  elseif k == "p" then
-    if #channels == 0 then open_add_source() else open_picker() end
+  elseif k == "p" then open_picker()
   elseif k == "v" then change_volume(-5)
   elseif k == "b" then change_volume(5)
   elseif k == "q" then state.menu = { index = 1 }; log("menu open"); render()
   elseif k == "z" then open_tab_picker()
-  elseif k == "x" then
-    -- B on the root list: no-op.  (X / raw 'p' adds a source on first run.)
+  elseif k == "x" then -- B on the root list: no-op
   end
 end
 
@@ -2915,7 +3550,7 @@ end
 local function handle_stream_failure(reason)
   if not state.playing or state.stopping then return end
   state.loaded = false
-  state.buffering = false; state.bufferSeq = state.bufferSeq + 1
+  state.buffering = false; state.bufferingVisible = false; state.bufferStarted = nil; state.bufferSeq = state.bufferSeq + 1
   state.connecting = nil; state.connectingSeq = state.connectingSeq + 1
   state.paused = false
   local row = state.playRow
@@ -2981,10 +3616,18 @@ mp.observe_property("paused-for-cache", "bool", function(_, val)
   if val then
     if state.buffering then return end
     state.buffering = true
+    state.bufferingVisible = false
+    state.bufferStarted = uptime_ms()
     state.bufferSeq = state.bufferSeq + 1
     local bseq = state.bufferSeq
     log("buffer stall line " .. tostring(state.lineIdx) .. " after playback started")
-    draw_play_overlay()
+    -- UI-UX.md §5.4: show the buffering card after 1 s without data.
+    mp.add_timeout(1.0, function()
+      if state.playing and not state.stopping and state.loaded and state.buffering and state.bufferSeq == bseq and state.watchSeq == seq then
+        state.bufferingVisible = true
+        draw_play_overlay()
+      end
+    end)
     mp.add_timeout(BUFFER_SWITCH_SECONDS, function()
       if state.playing and not state.stopping and state.loaded and state.buffering and state.bufferSeq == bseq and state.watchSeq == seq then
         log("buffer timeout after " .. tostring(BUFFER_SWITCH_SECONDS) .. "s; trying next line")
@@ -2993,7 +3636,7 @@ mp.observe_property("paused-for-cache", "bool", function(_, val)
       end
     end)
   elseif state.buffering then
-    state.buffering = false; state.bufferSeq = state.bufferSeq + 1
+    state.buffering = false; state.bufferingVisible = false; state.bufferStarted = nil; state.bufferSeq = state.bufferSeq + 1
     log("buffer recovered")
     draw_play_overlay()
   end

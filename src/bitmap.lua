@@ -23,9 +23,10 @@ local W, H = 1024, 768
 local VW, VH = 512, 384
 
 local PAL = {
-  dos386 = { bg={0,0,170}, panel={0,0,170}, panel2={0,0,140}, frame={170,170,170}, text={255,255,255}, dim={170,170,170}, accent={0,170,170}, title={255,255,85}, focusBg={0,170,170}, focusFg={0,0,0}, warn={255,255,85}, danger={255,85,85}, ok={85,255,85} },
-  amber = { bg={18,9,0}, panel={24,12,0}, panel2={36,18,0}, frame={255,176,0}, text={255,200,64}, dim={150,95,0}, accent={255,176,0}, title={255,214,100}, focusBg={255,176,0}, focusFg={24,12,0}, warn={255,214,100}, danger={255,120,60}, ok={255,200,64} },
-  green = { bg={0,12,0}, panel={0,20,0}, panel2={0,32,0}, frame={85,255,85}, text={160,255,160}, dim={50,140,50}, accent={85,255,85}, title={200,255,200}, focusBg={85,255,85}, focusFg={0,20,0}, warn={220,255,140}, danger={255,120,120}, ok={140,255,140} },
+  -- UI-UX.md §7: raised weak colours (DOS danger FFAAAA, amber dim C88200, green dim 6EC86E).
+  dos386 = { bg={0,0,170}, panel={0,0,170}, panel2={0,0,140}, frame={170,170,170}, text={255,255,255}, dim={170,170,170}, accent={0,170,170}, title={255,255,85}, focusBg={0,170,170}, focusFg={0,0,0}, warn={255,255,85}, danger={255,170,170}, ok={85,255,85} },
+  amber = { bg={18,9,0}, panel={24,12,0}, panel2={36,18,0}, frame={255,176,0}, text={255,200,64}, dim={200,130,0}, accent={255,176,0}, title={255,214,100}, focusBg={255,176,0}, focusFg={24,12,0}, warn={255,214,100}, danger={255,120,60}, ok={255,200,64} },
+  green = { bg={0,12,0}, panel={0,20,0}, panel2={0,32,0}, frame={85,255,85}, text={160,255,160}, dim={110,200,110}, accent={85,255,85}, title={200,255,200}, focusBg={85,255,85}, focusFg={0,20,0}, warn={220,255,140}, danger={255,120,120}, ok={140,255,140} },
   mono = { bg={255,255,255}, panel={255,255,255}, panel2={255,255,255}, frame={0,0,0}, text={0,0,0}, dim={64,64,64}, accent={0,0,0}, title={0,0,0}, focusBg={0,0,0}, focusFg={255,255,255}, warn={0,0,0}, danger={0,0,0}, ok={0,0,0} },
 }
 

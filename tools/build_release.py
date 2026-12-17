@@ -12,7 +12,7 @@ Audit F22 / F14 fixes:
     probe / smoke / test-video script are excluded from the payload; the
     bundle's SHA256SUMS is filtered to match the shipped files.
   * fallback.conf, THIRD_PARTY.md (root and app dir), GPL-2.0.txt for gptokeyb,
-    Noto Sans SC and all other fonts / licence texts are shipped. manifest.json
+    and all bundled fonts / licence texts are shipped. manifest.json
     and manifest.sha256 cover every payload file.
 
 Usage:
@@ -54,8 +54,6 @@ REQUIRED_ARCS = (
     "ports/tern-tv/THIRD_PARTY.md",
     "THIRD_PARTY.md",
     "ports/tern-tv/licenses/GPL-2.0.txt",
-    "ports/tern-tv/licenses/NotoSansSC-OFL.txt",
-    "ports/tern-tv/fonts/NotoSansSC-Regular.ttf",
     "ports/tern-tv/update_sources.sh",
     "ports/tern-tv/tern.gptk",
     "ports/tern-tv/bin/gptokeyb",

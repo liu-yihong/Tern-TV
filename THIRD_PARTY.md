@@ -23,7 +23,7 @@ compliance inventory, not legal advice.
 | libdrm | `gate3a-mpv/lib/libdrm.so.2` | 2.4.123 | MIT | not copied into the bundle — see §2.6 |
 | libdisplay-info | `gate3a-mpv/lib/libdisplay-info.so.1` | 0.1.1 | MIT | not copied into the bundle — see §2.6 |
 | SDL2 | **not bundled** | device SDL 2.28.5 (`SDL-release-2.28.5-0-g15ead9a40`) | zlib (system) | n/a — provided by the device firmware |
-| Fonts ×5 | `ports/tern-tv/fonts/` | see §3 | SIL OFL 1.1 ×4, Apache-2.0 ×1 | `ports/tern-tv/licenses/` (five texts) |
+| Fonts ×4 | `ports/tern-tv/fonts/` | see §3 | SIL OFL 1.1 ×3, Apache-2.0 ×1 | `ports/tern-tv/licenses/` (four texts) |
 | Other runtime libraries | `gate3a-mpv/lib/` | ldd closure from the Ubuntu 22.04 build host | per-library upstream licences | not all copied — see §2.6 |
 
 ## 1. gptokeyb (modified) — GPL-2.0-or-later
@@ -302,9 +302,8 @@ The `gate3a-mpv.tar.gz` archive itself is not part of the release zip.
 | `DroidSansFallbackFull.ttf` | Droid Sans Fallback | Apache License 2.0 | © 2008 The Android Open Source Project | `Apache-2.0.txt` |
 | `unifont-18.0.02.otf` | GNU Unifont 18.0.02 | SIL Open Font License 1.1 (as shipped) | GNU Unifont project; https://unifoundry.com/unifont/ | `Unifont-OFL-1.1.txt` |
 | `fusion-pixel-12px-proportional-zh_hans.ttf` | Fusion Pixel Font, 12 px proportional, zh_hans | SIL Open Font License 1.1 | © 2022 TakWolf; https://github.com/TakWolf/fusion-pixel-font | `FusionPixel-OFL-1.1.txt` |
-| `NotoSansSC-Regular.ttf` | Noto Sans SC Regular (modern theme UI) | SIL Open Font License 1.1 | licence text: © 2014–2021 Adobe, Reserved Font Name 'Source' (Noto CJK family, as supplied with the font) | `NotoSansSC-OFL.txt` |
 
-`fonts.conf` points fontconfig at the Tern TV `fonts/` directory. The five
+`fonts.conf` points fontconfig at the Tern TV `fonts/` directory. The four
 licence texts are copied verbatim from `assets/licenses/` by the release
 build; the font binary files are copied from `assets/fonts/`.
 

@@ -126,6 +126,11 @@ end
 -- ------------------------------ filesystem ------------------------------
 io.open = function(path, mode, ...)
   H.opens[#H.opens + 1] = { path = tostring(path), mode = tostring(mode or "r") }
+  -- Feed /proc/uptime from the deterministic timer clock so the connecting /
+  -- buffering cards can show real elapsed seconds and a decreasing countdown.
+  if path == "/proc/uptime" then
+    return H.reader(string.format("%.2f 0.00\n", H.now))
+  end
   return real_open(map_path(path), mode, ...)
 end
 

@@ -16,6 +16,7 @@ or simply python tern-tv/tests/test_audit.py -- the harness adds
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
 import unittest
@@ -133,6 +134,21 @@ def lua_to_py(value, _depth=0):
     if isinstance(value, bytes):
         return value.decode("utf-8", "replace")
     return value
+
+
+_ASS_TAG_RE = re.compile(r"\{[^}]*\}")
+
+
+def plain_overlay(screen):
+    """Visible overlay text with ASS tags stripped (U.text splits Latin/CJK runs into tags)."""
+    out = []
+    for raw in str(screen or "").splitlines():
+        text = _ASS_TAG_RE.sub("", raw).strip()
+        if text.startswith("m "):
+            continue
+        if text:
+            out.append(text)
+    return "\n".join(out)
 
 
 class HarnessError(RuntimeError):
@@ -648,23 +664,30 @@ class HarnessTestCase(unittest.TestCase):
 
     # -- shared convenience predicates -------------------------------------
     def assertOnList(self, h, msg=None):
+        """The modern channel list: title=source name and the SELECT 全部分组 hint."""
         screen = h.screen
         self.assertTrue(h.screen_visible, f"expected list overlay to be visible; screen={screen!r} {msg or ''}")
-        self.assertNotIn("正在连接", screen, msg)
-        self.assertNotIn("播放失败", screen, msg)
-        self.assertTrue(("按 A 播放" in screen) or ("Tern TV" in screen and "↑↓" in screen),
-                        f"expected channel list overlay, got: {screen[:200]!r} {msg or ''}")
+        text = plain_overlay(screen)
+        self.assertNotIn("正在连接", text, msg)
+        self.assertNotIn("网络较慢，正在缓冲", text, msg)
+        self.assertNotIn("暂时无法播放", text, msg)
+        self.assertTrue(("全部分组" in text) or ("按 A 播放" in text),
+                        f"expected channel list overlay, got: {text[:200]!r} {msg or ''}")
+
+    def assertNotOnList(self, h, msg=None):
+        text = plain_overlay(h.screen)
+        self.assertNotIn("全部分组", text, f"channel list footer should not be visible {msg or ''}")
+        self.assertNotIn("按 A 播放", text, msg)
 
     def assertPlaying(self, h, msg=None):
-        screen = h.screen
-        self.assertFalse(("按 A 播放" in screen), f"list overlay should not be visible while playing {msg or ''}")
-        self.assertNotIn("↑↓ 选择   A 播放   X 线路", screen, msg)
+        self.assertNotOnList(h, msg)
 
     def assertPlayMessage(self, h, *needles, msg=None):
         screen = h.screen
+        text = plain_overlay(screen)
         self.assertTrue(h.screen_visible, f"expected a visible playback toast; screen empty {msg or ''}")
         for needle in needles:
-            self.assertIn(needle, screen, f"expected playback feedback {needle!r} in overlay {msg or ''}")
+            self.assertIn(needle, text, f"expected playback feedback {needle!r} in overlay {msg or ''}")
         # It must not have replaced the player with the channel list.
-        self.assertNotIn("按 A 播放", screen, f"playback toast must not switch to the list screen {msg or ''}")
-        self.assertNotIn("↑↓ 选择   A 播放   X 线路", screen, msg)
+        self.assertNotIn("全部分组", text, f"playback feedback must not replace playback with the channel list {msg or ''}")
+        self.assertNotIn("按 A 播放", text, msg)

@@ -152,7 +152,7 @@ class TestF1CacheInvalidation(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST, tv_files={"other.m3u": old_other}, playlist_in_tv=True)
         h.press("START"); h.press("A")  # source picker
         h.press("DOWN"); h.press("A")   # other.m3u
-        self.assertIn("Other-旧", h.screen)
+        self.assertIn("Other-旧", plain(h.screen))
         # change the other source on disk (mtime + size change)
         other = h.tv_dir / "other.m3u"
         old_mtime = int(os.stat(other).st_mtime)
@@ -163,8 +163,8 @@ class TestF1CacheInvalidation(AuditTestCase):
         h.press("START"); h.press("A"); h.press("A")            # index 1 = main.m3u
         self.assertIn("CCTV-2", h.screen)
         h.press("START"); h.press("A"); h.press("DOWN"); h.press("A")  # other.m3u again
-        self.assertIn("Other-新", h.screen, "source opened earlier kept stale cached channels")
-        self.assertNotIn("Other-旧", h.screen)
+        self.assertIn("Other-新", plain(h.screen), "source opened earlier kept stale cached channels")
+        self.assertNotIn("Other-旧", plain(h.screen))
 
 
 # ============================================================ F2 recovery ===
@@ -206,25 +206,40 @@ class TestF2StreamRecovery(AuditTestCase):
         h = self.boot(MULTILINE_PLAYLIST, settings=FAST)
         eid = self._play(h)
         h.advance(3.2)  # let banner expire; help strip stays
-        self.assertNotIn("缓冲中", h.screen)
+        self.assertNotIn("网络较慢，正在缓冲", h.screen)
         h.set_prop("paused-for-cache", True)
-        self.assertIn("缓冲中", h.screen, "stalled stream must show 缓冲中 immediately")
+        self.assertNotIn("网络较慢，正在缓冲", h.screen, "buffering card must wait ~1 s before showing")
+        h.advance(0.95)
+        self.assertNotIn("网络较慢，正在缓冲", h.screen)
+        h.advance(0.1)
+        self.assertIn("网络较慢，正在缓冲", h.screen, "stalled stream must show the buffering card after ~1 s")
+        self.assertNotIn("缓冲中", h.screen, "old buffering wording should be gone")
+        m = re.search(r"(\d+) 秒后自动换到线路 2", plain(h.screen))
+        self.assertTrue(m, "buffering card should show the countdown to the next line: %r" % plain(h.screen)[:400])
+        first = int(m.group(1))
         self.assertEqual(h.loads(), [ALPHA[0]])
-        h.advance(11.5)
+        h.advance(1.8)  # countdown should tick down while the stall continues
+        m = re.search(r"(\d+) 秒后自动换到线路 2", plain(h.screen))
+        self.assertTrue(m)
+        self.assertLess(int(m.group(1)), first, "countdown did not decrease")
+        h.advance(9.1)
         self.assertEqual(h.loads(), [ALPHA[0]], "must wait ~12 s before switching away from a stalled line")
-        h.advance(0.8)
+        h.advance(0.2)
         self.assertEqual(h.loads()[-1], ALPHA[1], "stall must fail over to the next line after the buffer timeout")
-        self.assertNotIn("缓冲中", h.screen)
+        self.assertNotIn("网络较慢，正在缓冲", h.screen)
 
     def test_stall_recovery_clears_buffering_and_keeps_same_line(self):
         h = self.boot(MULTILINE_PLAYLIST, settings=FAST)
         self._play(h)
         h.advance(3.2)
         h.set_prop("paused-for-cache", True)
-        self.assertIn("缓冲中", h.screen)
+        h.advance(0.95)
+        self.assertNotIn("网络较慢，正在缓冲", h.screen)
+        h.advance(0.1)
+        self.assertIn("网络较慢，正在缓冲", h.screen)
         h.advance(5.0)
         h.set_prop("paused-for-cache", False)
-        self.assertNotIn("缓冲中", h.screen)
+        self.assertNotIn("网络较慢，正在缓冲", h.screen)
         h.advance(10.0)
         self.assertEqual(h.loads(), [ALPHA[0]], "a recovered stall must not switch lines later")
 
@@ -235,8 +250,11 @@ class TestF2StreamRecovery(AuditTestCase):
         h.advance(3.2)
         h.set_prop("paused-for-cache", True)
         h.advance(12.2)
-        self.assertIn("播放失败", h.screen)
-        self.assertNotIn("缓冲中", h.screen)
+        self.assertIn("Alpha 暂时无法播放", plain(h.screen))
+        self.assertNotIn("网络较慢，正在缓冲", h.screen)
+        for label in ("重新连接", "播放下一个频道", "返回列表"):
+            self.assertIn(label, h.screen)
+        self.assertIn("自动换线已关闭", h.screen)
         self.assertEqual(h.loads(), [ALPHA[0]])
 
     def test_initial_connection_watchdog_still_fails_over(self):
@@ -257,8 +275,8 @@ class TestF3MalformedPlaylist(AuditTestCase):
                     b'http://example.test/good.m3u8\n')
         h = self.boot(playlist)
         self.assertVisible(h)
-        self.assertIn("2 个频道", h.screen)
         self.assertIn("坏频道", h.screen)
+        self.assertIn("Good", h.screen)
         # keys were bound: the list is usable
         h.press("DOWN")
         h.press("A")
@@ -287,13 +305,14 @@ class TestF3MalformedPlaylist(AuditTestCase):
         ])
         h = self.boot(DEFAULT_PLAYLIST, preload_script=preload)
         self.assertVisible(h)
+        self.assertIn("无法读取节目源", h.screen)
         self.assertIn("节目源解析失败", h.screen)
-        self.assertIn("A 下载推荐源", h.screen)
         # keys are bound and dialogs work despite the load-time parse error
-        h.press("START")
-        self.assertIn("Tern TV 菜单", h.screen)
+        h.press("X")
+        self.assertIn("添加节目源", h.screen)
         h.press("B")
-        h.press("DOWN")
+        self.assertIn("无法读取节目源", h.screen)
+        h.press("DOWN")  # cycles first-run button, no crash
         self.assertVisible(h)
 
     def test_empty_playlist_file_shows_empty_state_not_black_screen(self):
@@ -368,6 +387,19 @@ class TestF4NonBlockingNetwork(AuditTestCase):
         self.assertNotIn("添加节目源", h.screen)
         self.assertIn("extra", plain(h.screen))
 
+    def test_add_source_bad_download_message(self):
+        h = self.boot(DEFAULT_PLAYLIST)
+        self._open_add(h)
+        h.press("START")
+        self.assertEqual(len(h.async_calls), 1)
+        self.assertTrue(h.complete_subprocess(status=7, stderr="curl: (7) Failed to connect"))
+        calls = h.async_calls
+        self.assertEqual(len(calls), 2, "curl failure should fall back to wget")
+        self.assertTrue(h.complete_subprocess(status=7, stderr="wget: unable to resolve host"))
+        self.assertFalse((h.tv_dir / "extra.m3u").exists(), "a failed download must not become a source")
+        self.assertIn("添加节目源", h.screen, "the add dialog should stay open for a retry")
+        self.assertIn("没有下载成功。请检查网络和地址，再按 START 重试。", plain(h.screen))
+
     def test_add_source_rejects_html_download(self):
         h = self.boot(DEFAULT_PLAYLIST)
         self._open_add(h, "http://example.test/badpage.m3u")
@@ -420,19 +452,19 @@ class TestF4NonBlockingNetwork(AuditTestCase):
         prog = h.home / ".update_progress"
         prog.write_text("PROGRESS 1 8 extra.m3u\n", encoding="utf-8")
         h.advance(0.3)
-        self.assertIn("正在下载 1/8 extra.m3u", h.screen)
+        self.assertIn("正在更新 1/8：extra.m3u", plain(h.screen))
         prog.write_text("PROGRESS 2 8 other.m3u\n", encoding="utf-8")
         h.advance(0.26)
-        self.assertIn("正在下载 2/8 other.m3u", h.screen)
+        self.assertIn("正在更新 2/8：other.m3u", plain(h.screen))
 
         # completion: updater reports main.m3u updated; current source must be re-read
         new_main = DEFAULT_PLAYLIST + '#EXTINF:-1 tvg-name="新频道" group-title="央视",新频道\nhttp://example.test/live/new.m3u8\n'
         h.write_playlist(new_main)
         h.refresh_sources()
         self.assertTrue(h.complete_subprocess(status=0, stdout="OK main.m3u\nSUMMARY ok=1 fail=0\n"))
-        self.assertIn("已更新 1 个节目源", h.screen)
+        self.assertIn("已更新 1 个节目源", plain(h.screen))
         h.press("B")  # close source picker -> returns to the menu that opened it
-        self.assertIn("Tern TV 菜单", h.screen)
+        self.assertIn("Tern TV 菜单", plain(h.screen))
         h.press("B")  # close menu -> list, re-read from the updated source
         self.assertIn("新频道", h.screen)
 
@@ -481,6 +513,8 @@ class TestF5StaleEvents(AuditTestCase):
         eid2 = h.entry_id()
         self.assertNotEqual(eid1, eid2)
         h.emit_start_file(eid2)
+        h.advance(0.3)  # the connecting card is delayed by 0.3 s
+        self.assertIn("正在连接", h.screen, "line 2 should show its connecting card while waiting for playback")
         # stale "loaded" event for line 1 arrives while line 2 is still connecting
         h.emit_file_loaded(eid1)
         self.assertIn("正在连接", h.screen, "stale file-loaded must not hide line 2's connecting state")
@@ -522,6 +556,7 @@ class TestF5StaleEvents(AuditTestCase):
         eid2 = h.entry_id()
         self.assertEqual(h.last_load, BETA[0])
         h.emit_start_file(eid2)
+        h.advance(0.3)  # the connecting card is delayed by 0.3 s
         h.emit_playback_restart(eid1)  # stale Alpha "playing" event
         self.assertIn("正在连接", h.screen, "stale playback-restart hid the new stream's connecting state")
         self.assertNotIn(BETA[0], h.read_home("goodlines.txt") or "")
@@ -538,6 +573,7 @@ class TestF6PlaybackRestart(AuditTestCase):
         h.press("A")
         eid = h.emit_start_file()
         h.emit_file_loaded(eid)
+        h.advance(0.3)  # the connecting card is delayed by 0.3 s
         self.assertIn("正在连接", h.screen, "file-loaded alone must keep the connecting state")
         self.assertNotIn(CCTV[1], h.read_home("goodlines.txt") or "",
                          "opened-but-not-decoded stream must not be saved as a good line")
@@ -564,6 +600,7 @@ class TestF6PlaybackRestart(AuditTestCase):
         h.press("A")
         eid = h.emit_start_file()
         h.emit_playback_restart(eid + 99)
+        h.advance(0.3)  # the connecting card is delayed by 0.3 s
         self.assertIn("正在连接", h.screen)
         self.assertNotIn(CCTV[0], h.read_home("goodlines.txt") or "")
         h.emit_playback_restart(eid)
@@ -580,22 +617,22 @@ class TestF7PlaybackFeedback(AuditTestCase):
         h.finish_load()
         h.advance(3.2)  # banner expires; hint strip remains
         self.assertVisible(h)
-        self.assertIn("B/START", h.screen)
+        self.assertIn("换台", h.screen, "playback should start with the hint strip")
 
     def test_y_in_playback_keeps_overlay_and_hint_strip(self):
         h = self.boot(MULTILINE_PLAYLIST)
         self._playing(h)
         h.press("Y")
-        self.assertPlayMessage(h, "已收藏: Alpha", "B/START")
+        self.assertPlayMessage(h, "已收藏 Alpha", "换台")
         self.assertIn("Alpha", h.read_home("favorites.txt") or "")
         h.advance(2.6)  # play-message timer expires
         self.assertVisible(h, "toast timer wiped the playback overlay")
-        self.assertIn("B/START", h.screen)
+        self.assertIn("换台", h.screen, "hint strip should remain after the message expires")
         self.assertNotIn("已收藏", h.screen)
-        self.assertNotIn("按 A 播放", h.screen)
+        self.assertNotOnList(h, "playback feedback should not switch to the list screen")
         # second Y removes the favourite and still gives feedback
         h.press("Y")
-        self.assertPlayMessage(h, "已取消收藏: Alpha", "B/START")
+        self.assertPlayMessage(h, "已取消收藏 Alpha", "换台")
         self.assertEqual((h.read_home("favorites.txt") or "").strip(), "")
 
     def test_x_on_single_line_channel_shows_toast_without_leaving_playback(self):
@@ -603,24 +640,27 @@ class TestF7PlaybackFeedback(AuditTestCase):
         self._playing(h, row_presses=("DOWN", "DOWN"))  # Gamma: one line
         self.assertEqual(h.last_load, GAMMA[0])
         h.press("X")
-        self.assertPlayMessage(h, "仅 1 条线路", "B/START")
+        self.assertPlayMessage(h, "这个频道只有 1 条线路", "换台")
         self.assertEqual(h.last_load, GAMMA[0], "single-line X must not reload or leave playback")
         h.advance(2.6)
         self.assertVisible(h, "toast timer erased the playback overlay")
-        self.assertIn("B/START", h.screen)
-        self.assertNotIn("仅 1 条线路", h.screen)
-        self.assertNotIn("按 A 播放", h.screen)
+        self.assertIn("换台", h.screen)
+        self.assertNotIn("这个频道只有 1 条线路", plain(h.screen))
+        self.assertNotOnList(h, "single-line X should keep playback, not show the list")
 
     def test_y_in_playback_keeps_info_card(self):
         h = self.boot(MULTILINE_PLAYLIST)
         self._playing(h)
-        h.press("SELECT")  # hints -> info
-        self.assertIn("实时信息", h.screen)
+        h.press("SELECT")  # hints -> hints + info
+        self.assertIn("播放信息", h.screen, "first SELECT should add the info card; its title is 播放信息")
+        self.assertIn("换台", h.screen, "hints stay visible in hints + info mode")
         h.press("Y")
-        self.assertIn("已收藏: Alpha", h.screen)
-        self.assertIn("实时信息", h.screen)
+        self.assertIn("已收藏 Alpha", plain(h.screen))
+        self.assertIn("播放信息", h.screen)
+        self.assertIn("换台", h.screen)
         h.advance(2.6)
-        self.assertIn("实时信息", h.screen)
+        self.assertIn("播放信息", h.screen)
+        self.assertIn("换台", h.screen)
         self.assertVisible(h)
 
 
@@ -642,7 +682,7 @@ class TestF8RecentsOrderAndFavouriteTarget(AuditTestCase):
         h.press("Y")
         favourites = [ln for ln in (h.read_home("favorites.txt") or "").splitlines() if ln]
         self.assertEqual(favourites, ["CCTV-3"], "Y during playback must favourite the playing channel")
-        self.assertIn("CCTV-3", h.screen)
+        self.assertIn("已收藏 CCTV-3", plain(h.screen))
 
     def test_zapping_in_recents_uses_frozen_order(self):
         h = self.boot(DEFAULT_PLAYLIST, recents=["CCTV-1", "CCTV-2", "CCTV-3", "CCTV-4"])
@@ -655,13 +695,14 @@ class TestF8RecentsOrderAndFavouriteTarget(AuditTestCase):
         for want in expected:
             h.press("L1")
             self.assertEqual(h.last_load, want, "recents order changed under the zapping cursor; loads=%r" % h.loads())
+            h.advance(0.55)  # let the fast-zap window close before the next press
 
     def test_list_y_uses_current_selection(self):
         h = self.boot(DEFAULT_PLAYLIST, recents=["CCTV-1", "CCTV-2", "CCTV-3", "CCTV-4"])
         self._recent_tab(h)
         h.press("DOWN")  # row 2 = CCTV-2
         h.press("Y")
-        self.assertIn("已收藏: CCTV-2", h.screen)
+        self.assertIn("已收藏 CCTV-2", plain(h.screen))
         favourites = [ln for ln in (h.read_home("favorites.txt") or "").splitlines() if ln]
         self.assertEqual(favourites, ["CCTV-2"])
 
@@ -669,14 +710,14 @@ class TestF8RecentsOrderAndFavouriteTarget(AuditTestCase):
 # ============================================================ F10 durability ===
 class TestF10StateDurability(AuditTestCase):
     def test_state_files_written_atomically_through_tmp_and_rename(self):
-        h = self.boot(DEFAULT_PLAYLIST, settings=dict(FAST))
+        h = self.boot(DEFAULT_PLAYLIST)  # default timeout 20 s
         h.reset_io_log()
         h.press("Y")                 # favourites.txt
         h.press("A"); h.finish_load()  # recents/goodlines/resume
         h.press("B")                 # stop -> list
         h.press("START"); h.press("DOWN"); h.press("DOWN"); h.press("A")  # menu -> 设置
-        h.press("DOWN"); h.press("RIGHT")  # timeout 20 -> 30
-        self.assertIn("timeout=15", h.read_home("settings.txt") or "")
+        h.press("DOWN"); h.press("RIGHT")  # 连接超时 20 -> 30
+        self.assertIn("timeout=30", h.read_home("settings.txt") or "")
         for name in ("settings.txt", "favorites.txt", "recents.txt", "goodlines.txt", "resume.txt"):
             self.assertEqual(h.direct_writes(name), [],
                              "%s was opened for truncating write in place" % name)
@@ -748,8 +789,8 @@ class TestF11ResumeFallback(AuditTestCase):
         h2 = h.restart(playlist=rotated)
         self.addCleanup(h2.cleanup)
         self.assertIn("CCTV-2", h2.screen)
-        self.assertIn("4 / 4", h2.screen, "resume should select the rotated channel by key+group")
-        self.assertIn("●", h2.screen, "last-played channel should be marked")
+        self.assertIn("上次播放", h2.screen, "resume should select the rotated channel by key+group")
+        self.assertIn("►", h2.screen, "last-played channel should be marked")
         h2.press("A")
         self.assertEqual(h2.last_load, "http://new.test/live/cctv2.m3u8",
                          "resume did not fall back to key/group after URL rotation")
@@ -772,7 +813,7 @@ class TestF11ResumeFallback(AuditTestCase):
     def test_legacy_url_only_resume_file_still_works(self):
         h = self.boot(DEFAULT_PLAYLIST, resume=CCTV[2] + "\n")
         self.assertIn("CCTV-3", h.screen)
-        self.assertIn("3 / 4", h.screen)
+        self.assertIn("上次播放", h.screen)
         h.press("A")
         self.assertEqual(h.last_load, CCTV[2])
 
@@ -827,11 +868,19 @@ def _as_channel_list(result):
 class TestF13UrlSchemeAllowlist(AuditTestCase):
     def test_isAllowedURL_exports(self):
         h = self.boot(DEFAULT_PLAYLIST)
-        allowed = _data_parser(h, "isAllowedURL")
+        allowed = h.eval("require('data').isAllowedURL")  # module-level export
         for url in SAFE_URLS:
             self.assertTrue(allowed(url), "should allow %s" % url)
         for url in UNSAFE_URLS:
             self.assertFalse(allowed(url), "should reject %s" % url)
+        schemes = lua_to_py(h.eval("require('data').URL_SCHEMES"))
+        self.assertIsInstance(schemes, dict)
+        for name in ("http", "https", "rtmp", "rtsp", "rtp", "udp"):
+            self.assertTrue(schemes.get(name), "URL_SCHEMES should include %s" % name)
+        for name in ("file", "av", "edl", "concat", "pipe", "fd", "data"):
+            self.assertFalse(schemes.get(name), "URL_SCHEMES must not include %s" % name)
+        # the per-instance export kept for data.new() callers still exists too
+        self.assertTrue(_data_parser(h, "isAllowedURL")("http://example.test/a.m3u8"))
 
     def test_m3u_rejects_unsafe_schemes(self):
         h = self.boot(DEFAULT_PLAYLIST)
@@ -861,7 +910,8 @@ class TestF13UrlSchemeAllowlist(AuditTestCase):
             ("Safe-2", "G", "rtmp://example.test/live/rtmp"),
         ])
         h = self.boot(playlist)
-        self.assertIn("2 个频道", h.screen)
+        self.assertIn("Safe-1", h.screen)
+        self.assertIn("Safe-2", h.screen)
         self.assertNotIn("Evil-file", h.screen)
         self.assertNotIn("file://", h.screen)
         h.press("A")
@@ -879,9 +929,12 @@ class TestF13UrlSchemeAllowlist(AuditTestCase):
 class TestF16F17LineGroupingAndFailover(AuditTestCase):
     def test_f17_interleaved_lines_form_one_row_and_fail_over(self):
         h = self.boot(INTERLEAVED_PLAYLIST, settings=FAST)
-        self.assertIn("3 行", h.screen, "same-key non-adjacent lines must collapse into one row")
-        self.assertIn("线路: 2 条", h.screen)
-        self.assertIn("1 / 3", h.screen)
+        labels = [l["text"] for l in ass_lines(h.screen) if l["pos"] and l["pos"][0] == 102]
+        self.assertEqual(labels, ["Alpha", "Beta", "Gamma"],
+                         "same-key non-adjacent lines must collapse into one row, first-seen order")
+        self.assertEqual(sum(1 for l in ass_lines(h.screen) if l["text"] == "2 线路"), 2,
+                         "the merged Alpha/Beta rows should show the 2 线路 value")
+        self.assertIn("2 条线路", plain(h.screen), "side panel should show the merged line count")
         h.press("A")
         self.assertEqual(h.last_load, "http://example.test/alpha/1.m3u8")
         eid = h.finish_load()
@@ -901,9 +954,9 @@ class TestF16F17LineGroupingAndFailover(AuditTestCase):
     def test_f16_per_line_mode_lists_each_line_but_fails_over_logically(self):
         settings = dict(FAST, row_mode="line")
         h = self.boot(INTERLEAVED_PLAYLIST, settings=settings)
-        self.assertIn("5 行", h.screen, "per-line mode should list one row per line")
-        self.assertIn("Alpha (1/2)", h.screen)
-        self.assertIn("Alpha (2/2)", h.screen)
+        labels = [l["text"] for l in ass_lines(h.screen) if l["pos"] and l["pos"][0] == 102]
+        self.assertEqual(labels, ["Alpha (1/2)", "Beta (1/2)", "Alpha (2/2)", "Gamma", "Beta (2/2)"],
+                         "per-line mode should list one row per line")
         h.press("A")  # Alpha (1/2)
         self.assertEqual(h.last_load, "http://example.test/alpha/1.m3u8")
         eid = h.finish_load()
@@ -914,7 +967,7 @@ class TestF16F17LineGroupingAndFailover(AuditTestCase):
     def test_f16_per_line_mode_plays_selected_line_then_fails_over_to_sibling(self):
         settings = dict(FAST, row_mode="line")
         h = self.boot(INTERLEAVED_PLAYLIST, settings=settings)
-        # rows: Alpha(1/2), Beta(1/2), Alpha(2/2), Gamma, Beta(2/2)
+        # rows: Alpha (1/2), Beta (1/2), Alpha (2/2), Gamma, Beta (2/2)
         h.press("DOWN"); h.press("DOWN")
         h.press("A")
         self.assertEqual(h.last_load, "http://example.test/alpha/2.m3u8",
@@ -927,31 +980,52 @@ class TestF16F17LineGroupingAndFailover(AuditTestCase):
 
 # ============================================================ U3 first run ====
 class TestU3FirstRunEmptyState(AuditTestCase):
-    def test_empty_state_copy_and_only_relevant_hints(self):
+    def _focus_texts(self, h):
+        return [l["text"] for l in ass_lines(h.screen) if "1c&H1F1810&" in l["raw"]]
+
+    def test_first_run_copy_buttons_and_no_false_hints(self):
         h = self.boot(None)  # no playlist file at all
         self.assertVisible(h)
         screen = h.screen
         text = plain(screen)
+        lines = self.plainLines(h)
         self.assertIn("还没有节目源", text)
-        self.assertIn("A 下载推荐源", text)
-        self.assertIn("X 添加链接", text)
+        self.assertIn("下载推荐源后就可以开始看电视，需要联网。", text)
+        for label in ("下载推荐源", "输入链接", "退出"):
+            self.assertIn(label, lines)
+        for hint in ("←→", "选择", "A", "确定"):
+            self.assertIn(hint, lines, "first-run footer should show the button hints")
         self.assertNotIn("未找到直播源", text, "old dead-end copy should be replaced")
-        self.assertNotIn("未找到直播源", screen)
-        footer = [l["text"] for l in ass_lines(screen) if "下载推荐源" in l["text"]]
-        self.assertTrue(footer, "footer should show the two first-run hints")
-        for line in footer:
-            self.assertNotIn("Y 收藏", line)
-            self.assertNotIn("L1/R1", line)
-            self.assertNotIn("A 播放", line)
-            self.assertNotIn("↑↓", line)
-        self.assertIn("0 个频道", text)
+        self.assertNotIn("A 下载推荐源", text)
+        self.assertNotIn("X 添加链接", text)
+        for dead in ("Y 收藏", "L1/R1", "全部分组", "START", "收藏", "翻页"):
+            self.assertNotIn(dead, text, "first-run screen must not show hints for buttons that do nothing")
+        # default focus is the download button, and it is the only focused button
+        self.assertIn("下载推荐源", self._focus_texts(h))
+        self.assertNotIn("输入链接", self._focus_texts(h))
+        self.assertNotIn("退出", self._focus_texts(h))
 
-    def test_x_opens_add_source_dialog_on_empty_state(self):
+    def test_left_right_selects_buttons_and_x_opens_add_shortcut(self):
         h = self.boot(None)
-        h.press("X")  # raw p, the X button in tern.gptk
-        self.assertIn("添加节目源", h.screen, "X on the empty state should open the add-source dialog")
+        h.press("RIGHT")
+        self.assertEqual(self._focus_texts(h), ["输入链接"])
+        h.press("A")
+        self.assertIn("添加节目源", h.screen)
+        h.press("B")  # keeps the draft, returns to the first-run card
+        self.assertIn("还没有节目源", h.screen)
+        self.assertEqual(self._focus_texts(h), ["输入链接"], "first-run focus should be remembered")
+        h.press("RIGHT")
+        self.assertEqual(self._focus_texts(h), ["退出"])
+        h.press("A")
+        self.assertIn("退出 Tern TV？", plain(h.screen))
+        self.assertIn("继续看", plain(h.screen))
+        self.assertEqual(self._focus_texts(h), ["继续看"], "the safe choice (继续看) should be focused")
+        h.press("B")
+        self.assertIn("还没有节目源", h.screen)
+        h.press("X")  # shortcut: X always opens the add dialog, independent of focus
+        self.assertIn("添加节目源", h.screen)
 
-    def test_a_downloads_recommended_source_on_empty_state(self):
+    def test_a_downloads_recommended_source_and_opens_guovin_api(self):
         h = self.boot(None)
         h.press("A")
         calls = h.async_calls
@@ -959,19 +1033,28 @@ class TestU3FirstRunEmptyState(AuditTestCase):
         argv = calls[0]["args"].get("args") or []
         self.assertTrue(any("update_sources.sh" in str(a) for a in argv), argv)
         self.assertVisible(h)
-        # progress feedback while downloading
-        (h.home / ".update_progress").write_text("PROGRESS 1 8 firstrun.m3u\n", encoding="utf-8")
+        self.assertIn("正在准备更新", h.screen)
+        # progress feedback in the first-run card
+        (h.home / ".update_progress").write_text("PROGRESS 1 8 guovin_api\n", encoding="utf-8")
         h.advance(0.3)
-        self.assertIn("正在下载 1/8 firstrun.m3u", h.screen)
-        # the updater writes a usable playlist; completion should load it
+        self.assertIn("正在更新 1/8：guovin_api", plain(h.screen))
+        # the updater writes a usable playlist; completion opens guovin_api and returns to the list
         first = m3u([("FirstRun-1", "推荐", "http://example.test/firstrun/1.m3u8")])
-        h.write_tv_file("firstrun.m3u", first)
+        h.write_tv_file("guovin_api.m3u", first)
         h.refresh_sources()
-        self.assertTrue(h.complete_subprocess(status=0, stdout="OK firstrun.m3u\nSUMMARY ok=1 fail=0\n"))
-        self.assertIn("已更新 1 个节目源", h.screen)
-        h.press("B")  # close the source picker
-        self.assertIn("FirstRun-1", h.screen, "first-run download should load the downloaded playlist")
+        self.assertTrue(h.complete_subprocess(status=0, stdout="OK guovin_api.m3u\nSUMMARY ok=1 fail=0\n"))
+        self.assertIn("FirstRun-1", h.screen, "first-run download should open guovin_api and return to the list")
         self.assertNotIn("还没有节目源", h.screen)
+        self.assertOnList(h)
+
+    def test_b_cancels_first_run_update_with_toast(self):
+        h = self.boot(None)
+        h.press("A")
+        h.press("B")  # cancel while the updater is busy
+        self.assertIn("正在取消更新", plain(h.screen))
+        self.assertTrue(h.complete_subprocess(status=0, stdout="CANCELLED ok=0 fail=1\n"))
+        self.assertIn("已取消更新", plain(h.screen))
+        self.assertIn("还没有节目源", h.screen)
 
 
 # ============================================================ U7 scrolling ====
@@ -981,17 +1064,19 @@ class TestU7ListScrolling(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST, tv_files=tv_files)
         h.press("START"); h.press("A")  # source picker: src01..src19 + main (20 entries)
         lines = self.plainLines(h)
-        self.assertIn("节目源", lines[0])
-        self.assertIn("src01", lines)
-        self.assertIn("src13", lines)
+        self.assertEqual(lines[0], "节目源")
+        self.assertIn("共 20 个", lines)
+        for name in ("src01", "src13"):
+            self.assertIn(name, lines)
         self.assertNotIn("src14", lines, "off-screen rows should not be drawn past the viewport")
         h.press("DOWN", 19)  # -> last entry: main (index 20)
         lines = self.plainLines(h)
-        self.assertIn("src08", lines)
-        self.assertIn("src19", lines)
-        self.assertIn("main", [ln.split()[0] for ln in lines], "source list did not scroll its window")
+        for name in ("src08", "src19"):
+            self.assertIn(name, lines)
+        self.assertIn("main", lines, "source list did not scroll its window")
         self.assertNotIn("src07", lines, "source list did not scroll its window")
         self.assertNotIn("src01", lines)
+        self.assertIn("6 个频道", lines, "current source row should show its channel count")
         row = self.lineStarting(h, "main")
         self.assertIsNotNone(row["pos"])
         self.assertLessEqual(row["pos"][1], 700, "selected source row runs off the screen")
@@ -1005,45 +1090,56 @@ class TestU7ListScrolling(AuditTestCase):
         row = self.lineStarting(h, "src07")
         self.assertLessEqual(row["pos"][1], 700)
         self.assertIn(r"\b1", row["raw"])
-        self.assertNotIn("main", [ln.split()[0] for ln in lines])
+        self.assertNotIn("main", lines)
 
     def test_line_picker_scrolls_and_selection_stays_on_screen(self):
         playlist = m3u([("Multi", "测试", channel_urls("Multi", 20))])
         h = self.boot(playlist)
         h.press("X")  # open line picker
         lines = self.plainLines(h)
-        self.assertTrue(lines[0].startswith("线路选择"))
-        self.assertTrue(any(ln.startswith("1/20 ") for ln in lines))
+        self.assertEqual(lines[0], "线路选择 — Multi")
+        self.assertIn("20 条线路", lines)
+        self.assertIn("线路 1", lines)
+        self.assertIn("线路 13", lines)
+        self.assertNotIn("线路 14", lines, "line picker should draw a 13-row window")
+        self.assertIn("example.test", lines, "line rows should show the host name")
+        self.assertNotIn("http://example.test", h.screen, "line picker should not print full URLs")
         h.press("DOWN", 19)  # -> line 20
         lines = self.plainLines(h)
-        self.assertTrue(any(ln.startswith("20/20 ") for ln in lines))
-        self.assertTrue(any(ln.startswith("7/20 ") for ln in lines))
-        self.assertFalse(any(ln.startswith("1/20 ") for ln in lines), "line picker did not scroll its window")
-        row = self.lineStarting(h, "20/20")
+        self.assertIn("线路 20", lines)
+        self.assertIn("线路 8", lines)
+        self.assertNotIn("线路 7", lines, "line picker did not scroll its window")
+        self.assertNotIn("线路 1", lines)
+        row = self.lineStarting(h, "线路 20")
         self.assertIsNotNone(row["pos"])
         self.assertLessEqual(row["pos"][1], 700, "selected line row runs off the screen")
         self.assertIn(r"\b1", row["raw"], "line 20 should be the focused row")
-        rows = [ln for ln in ass_lines(h.screen) if ln["pos"] and re.match(r"^\d+/20\b", ln["text"])]
-        self.assertEqual(len(rows), 14, "modern line picker should draw 14 rows")
+        rows = [l for l in ass_lines(h.screen) if l["pos"] and re.match(r"^线路 \d+$", l["text"])]
+        self.assertEqual(len(rows), 13, "modern line picker should draw 13 rows")
         for line in rows:
             self.assertLessEqual(line["pos"][1], 700, "a line row is below the footer: %r" % line["text"])
-        # L1 pages back 12 rows: line 8 must be selected and visible
+        # L1 pages back 13 rows: line 7 must be selected and visible
         h.press("L1")
         lines = self.plainLines(h)
-        row = self.lineStarting(h, "8/20")
+        row = self.lineStarting(h, "线路 7")
         self.assertLessEqual(row["pos"][1], 700)
         self.assertIn(r"\b1", row["raw"])
-        self.assertTrue(any(ln.startswith("20/20 ") for ln in lines))
+        self.assertIn("线路 19", lines)
+        self.assertNotIn("线路 20", lines)
 
-    def test_line_picker_opens_on_remembered_good_line(self):
+    def test_line_picker_opens_scrolled_to_remembered_good_line(self):
         playlist = m3u([("Multi", "测试", channel_urls("Multi", 20))])
-        h = self.boot(playlist, goodlines={"Multi": "http://example.test/multi/multi/2.m3u8"})
+        h = self.boot(playlist, goodlines={"Multi": "http://example.test/multi/multi/15.m3u8"})
         h.press("X")
-        self.assertIn("线路选择", h.screen)
-        row = self.lineStarting(h, "2/20")
+        lines = self.plainLines(h)
+        self.assertIn("线路选择 — Multi", lines)
+        row = self.lineStarting(h, "线路 15")
         self.assertIn(r"\b1", row["raw"], "line picker should open focused on the remembered line")
+        self.assertIn("►", lines, "remembered line should carry the ► mark")
+        self.assertNotIn("线路 7", lines, "line picker should open scrolled to the remembered line")
+        self.assertIn("线路 8", lines)
         h.press("A")
-        self.assertEqual(h.last_load, "http://example.test/multi/multi/2.m3u8")
+        self.assertEqual(h.last_load, "http://example.test/multi/multi/15.m3u8")
 
 
 # ============================================================ U9 controls =====
@@ -1060,10 +1156,25 @@ class TestU9PlaybackControls(AuditTestCase):
         self._play_alpha(h)
         h.press("DOWN")
         self.assertEqual(h.last_load, BETA[0], "DOWN during playback should go to the next channel")
-        self.assertNotIn("实时信息", h.screen, "DOWN must no longer toggle the info card")
+        self.assertNotIn("播放信息", h.screen, "DOWN must no longer toggle the info card")
+        h.advance(0.55)  # leave the fast-zap window before pressing again
         h.press("UP")
         self.assertEqual(h.last_load, ALPHA[0], "UP during playback should go to the previous channel")
-        self.assertNotIn("实时信息", h.screen, "UP must no longer toggle the info card")
+        self.assertNotIn("播放信息", h.screen, "UP must no longer toggle the info card")
+
+    def test_fast_zap_loads_first_press_and_coalesces_burst(self):
+        h = self.boot(MULTILINE_PLAYLIST)
+        self._play_alpha(h)
+        self.assertEqual(h.loads(), [ALPHA[0]])
+        h.press("DOWN")  # first press: Beta loads at once
+        self.assertEqual(h.last_load, BETA[0])
+        h.press("DOWN"); h.press("DOWN")  # Gamma, Alpha within 0.5 s -> coalesced
+        self.assertEqual(h.last_load, BETA[0], "intermediate presses in a burst must not load a stream")
+        self.assertEqual(h.loads(), [ALPHA[0], BETA[0]])
+        self.assertIn("Alpha", plain(h.screen), "the pending channel name should already be shown")
+        h.advance(0.55)
+        self.assertEqual(h.last_load, ALPHA[0], "only the last channel of the burst should load after 0.5 s")
+        self.assertEqual(h.loads(), [ALPHA[0], BETA[0], ALPHA[0]])
 
     def test_left_right_switch_lines(self):
         h = self.boot(MULTILINE_PLAYLIST)
@@ -1075,19 +1186,20 @@ class TestU9PlaybackControls(AuditTestCase):
         h.press("X")  # compatibility: X still cycles to the next line
         self.assertEqual(h.last_load, ALPHA[1])
 
-    def test_select_cycles_hints_then_info_then_off(self):
+    def test_select_cycles_hints_then_hints_plus_info_then_hidden(self):
         h = self.boot(MULTILINE_PLAYLIST)
         self._play_alpha(h)
-        self.assertIn("B/START", h.screen, "playback should start with the hint strip")
+        self.assertIn("换台", h.screen, "playback should start with the hint strip")
         h.press("SELECT")
-        self.assertIn("实时信息", h.screen, "first SELECT should switch from hints to the info card")
-        self.assertNotIn("B/START", h.screen)
+        self.assertIn("播放信息", h.screen, "first SELECT should add the info card (title 播放信息)")
+        self.assertIn("换台", h.screen, "first SELECT should keep the hint strip (hints + info)")
         h.press("SELECT")
-        self.assertNotIn("实时信息", h.screen, "second SELECT should turn info off")
-        self.assertNotIn("B/START", h.screen)
+        self.assertNotIn("播放信息", h.screen, "second SELECT should hide info")
+        self.assertNotIn("换台", h.screen, "second SELECT should hide hints")
         self.assertFalse(h.screen_visible, "with hints and info off the playback overlay should be hidden")
         h.press("SELECT")
-        self.assertIn("B/START", h.screen, "third SELECT should cycle back to hints")
+        self.assertIn("换台", h.screen, "third SELECT should cycle back to hints")
+        self.assertNotIn("播放信息", h.screen)
 
     def test_start_stops_to_list_and_opens_menu_on_list(self):
         h = self.boot(MULTILINE_PLAYLIST)
@@ -1095,7 +1207,7 @@ class TestU9PlaybackControls(AuditTestCase):
         h.press("START")
         self.assertOnList(h, "START during playback should return to the channel list")
         h.press("START")
-        self.assertIn("Tern TV 菜单", h.screen, "START on the list should open the menu")
+        self.assertIn("Tern TV 菜单", plain(h.screen), "START on the list should open the menu")
         h.press("B")
         self.assertOnList(h)
 

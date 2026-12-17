@@ -24,13 +24,16 @@ sleep 4
 ck 'modern startup 633 channels / 301 rows' "grep -q 'channels=633 rows=301 tabs=37' $H/tern.log"
 # settings -> row mode (index 5) -> line
 python3 $K q; sleep 0.5; python3 $K down down c; sleep 0.7
-python3 $K down down down down; sleep 0.4; python3 $K right; sleep 0.6
+# UI-UX: settings are tabs. R1 -> 列表 tab, A toggles 列表模式 (row_mode index 1).
+python3 $K r; sleep 0.4; python3 $K c; sleep 0.6
 ck 'row_mode=line saved after toggle' "grep -q '^row_mode=line' $H/settings.txt"
 timeout 15 ffmpeg -hide_banner -loglevel error -f kmsgrab -i - -frames:v 1 -vf 'hwdownload,format=bgr0' -y $H/p4b_01_settings_line.png 2>&1
 python3 $K x; sleep 0.4; python3 $K x; sleep 0.5
 timeout 15 ffmpeg -hide_banner -loglevel error -f kmsgrab -i - -frames:v 1 -vf 'hwdownload,format=bgr0' -y $H/p4b_02_line_list.png 2>&1
 # settings -> theme right -> dos386
-python3 $K q; sleep 0.5; python3 $K down down c; sleep 0.7; python3 $K right; sleep 0.7
+python3 $K q; sleep 0.5; python3 $K down down c; sleep 0.7
+# UI-UX: 外观 is the third settings tab; theme is its first row (A cycles to dos386).
+python3 $K r r; sleep 0.4; python3 $K c; sleep 0.7
 ck 'theme=dos386 saved' "grep -q '^theme=dos386' $H/settings.txt"
 python3 $K x; sleep 0.4; python3 $K x; sleep 0.5
 timeout 15 ffmpeg -hide_banner -loglevel error -f kmsgrab -i - -frames:v 1 -vf 'hwdownload,format=bgr0' -y $H/p4b_03_dos_list.png 2>&1
@@ -67,7 +70,7 @@ sleep 4; python3 $K c
 i=0; while [ $i -lt 30 ] && ! grep -q 'file-loaded' $H/tern.log; do sleep 1; i=$((i+1)); done; sleep 1
 ck 'failover error -> next line' "grep -q 'failover next line 2 reason=error' $H/tern.log"
 ck 'file-loaded after failover' "grep -q 'file-loaded' $H/tern.log"
-ck 'resume saved after file-loaded' "grep -q 'resume saved: FailoverTest' $H/tern.log"
+ck 'resume saved after playback-restart' "grep -q 'playback-restart' $H/tern.log && grep -q 'resume saved: FailoverTest' $H/tern.log"
 timeout 15 ffmpeg -hide_banner -loglevel error -f kmsgrab -i - -frames:v 1 -vf 'hwdownload,format=bgr0' -y $H/p4b_05_failover_playing.png 2>&1
 python3 $K b; sleep 0.5
 ck 'volume 85 saved during playback' "grep -q '^volume=85' $H/settings.txt"

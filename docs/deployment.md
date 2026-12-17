@@ -45,8 +45,9 @@ Files were uploaded via the dev helper (`work/tv_migration/bin/dev.py`) to the p
 
 - The launcher now starts mpv with `--network-timeout=15`, `--input-conf="$GAMEDIR/fallback.conf"` (`q quit` when the Lua script is dead before binding keys), and `--demuxer-max-bytes=32MiB --demuxer-max-back-bytes=0`. The gptokeyb supervisor backs off 0.3 s → 30 s and resets after 10 s of stable uptime.
 - `tern.gptk` adds `= repeat` for the physical D-pad; both analog sticks use dedicated one-shot keys `i/k/j/m` (up/down/left/right). `tv.lua` treats those as arrows on the list only and ignores them during playback, so drift cannot change channel/line or write state.
-- The installed tree also needs `fallback.conf`, `THIRD_PARTY.md`, `assets/fonts/NotoSansSC-Regular.ttf`, `assets/licenses/NotoSansSC-OFL.txt` and `assets/licenses/GPL-2.0.txt` — all included in the audit release zip. `update_sources.sh` accepts optional progress/cancel paths and is driven asynchronously by the UI.
-- Off-device verification: `tests/run_tests.py` (95 tests). The audit's four device checks (hold-↓ repeat, Wi-Fi-off stall, buffer soak, broken-playlist START fallback) still need the handheld. See `docs/audit-remediation.md`.
+- The installed tree also needs `fallback.conf`, `THIRD_PARTY.md`, `assets/` fonts and `assets/licenses/GPL-2.0.txt` — included in the release zip. `update_sources.sh` accepts optional progress/cancel paths and is driven asynchronously by the UI.
+- UI/UX revision: `src/ui.lua` is now part of the app source; modern settings are four tabs (L1/R1); playback SELECT cycles hints → hints+info → hidden; analog sticks use dedicated `i/k/j/m` keys; the release ships no extra font file (Liberation Sans + Droid Sans Fallback are used at 1.2× by `U.text`).
+- Off-device verification: `tests/run_tests.py` (see README for the final count). The audit's device checks (hold-↓ repeat, Wi-Fi-off stall, buffer soak, broken-playlist START fallback) and the UI/UX §9 checks still need the handheld. See `docs/audit-remediation.md` and `docs/ui-ux-remediation.md`.
 - Release build: `python tools/build_release.py --build-id <unique-id>`; it refuses to overwrite an existing zip, excludes `gate3a-mpv/samples` and probe scripts, and writes a sidecar `.sha256`. The audit build is `release/tern-tv-beta-20261217-audit.zip`.
 
 ## Hardware decode option (Gate 3b, 2026-12-17)
