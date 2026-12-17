@@ -1459,10 +1459,11 @@ local function overlay_style()
   if th then
     return { bg = th.bg, border = th.accent or th.fg, fg = th.fg,
       accent = th.highlight or th.accent or th.fg, dim = th.dim or th.fg,
-      empty = th.dim or th.fg, font = th.font or "Unifont" }
+      key = th.accent or th.highlight or th.fg, empty = th.dim or th.fg, font = th.font or "Unifont" }
   end
   return { bg = C(MODERN.bg), border = C(MODERN.border), fg = C(MODERN.fg),
-    accent = C(MODERN.highlight), dim = C(MODERN.dim), empty = C(MODERN.empty), font = MODERN.font }
+    accent = C(MODERN.highlight), key = C(MODERN.focusBg), dim = C(MODERN.dim),
+    empty = C(MODERN.empty), font = MODERN.font }
 end
 
 local function add_overlay_box(lines, x, y, w, h, st)
@@ -1479,7 +1480,7 @@ local function play_help_text(st)
   }
   local parts = {}
   for _, kv in ipairs(groups) do
-    parts[#parts + 1] = string.format("{\\c&H%s&}%s{\\c&H%s&}%s", st.accent, kv[1], st.fg, kv[2])
+    parts[#parts + 1] = string.format("{\\c&H%s&}%s{\\c&H%s&}%s", st.key or st.accent, kv[1], st.fg, kv[2])
   end
   return table.concat(parts, "  ")
 end

@@ -50,6 +50,7 @@ This maps every finding in [AUDIT.md](../AUDIT.md) to what was changed and how i
 
 ## Cross-cutting
 
+- **`UI-UX.md` design spec:** the audit U1–U13 dispositions above are implemented, and the spec's palette/yellow focus bar/analog-safety were adopted. The spec's wider redesign (settings tabs, fast-zapping, 13-row layout, exact mockup wording) is not fully built and remains design work; `ui-ux-mockups/` are references, not current screenshots.
 - **PortMaster compatibility** was not attempted: it is explicitly conditional on publishing through PortMaster and needs device work (640×480, portable paths, control.txt, packaging).
 - **Evidence:** `tests/baseline_results.txt` records 6 passed / 47 failed / 5 errors for the original code under the audit suite, versus 58/58 now.
 - **Not verified on hardware:** all audio/video timing, real Wi-Fi-off, hardware decode label, gptokeyb repeat feel, focus/contrast on the actual panel, real Noto font rendering. See README device checklist.

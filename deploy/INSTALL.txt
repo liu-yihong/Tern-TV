@@ -102,9 +102,10 @@ DEV DEPLOY (same machine, existing work/tv_migration/bin/dev.py):
   $env:TV_SSH_PW='<device password>'
   python tern-tv/tools/deploy_to_device.py
   (uploads src/fonts/launcher; does not overwrite state files; restarts emustation)
-  Note: deploy_to_device.py does not yet upload fallback.conf, THIRD_PARTY.md,
-  GPL-2.0.txt or Noto Sans SC; copy those from the release zip or build one for
-  a dev/device test so the new launcher's --input-conf path exists.
+  Note: deploy_to_device.py uploads src/, all fonts/licences (including Noto
+  Sans SC and GPL-2.0.txt), fallback.conf, THIRD_PARTY.md and the launcher.
+  It does not upload the optional gate3a-mpv bundle; take that from the release
+  zip for a fresh dev install (it is already present on the existing unit).
 
 BUILD ON A PC
   python tools/build_release.py --dry-run      # validate payload, show id/path

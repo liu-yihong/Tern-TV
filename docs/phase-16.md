@@ -57,6 +57,7 @@ See [audit-remediation.md](audit-remediation.md) for the per-finding evidence ta
 ## Known limits / deferred
 
 - F24: `tv.lua` still renders modern and retro layouts in separate branches (though shared focus/chrome helpers were added). The full single-render refactor is deferred; off-device tests and this README remove two parts of that finding.
+- `UI-UX.md` is a separate, wider design spec. Its modern token palette, yellow focus bar, and separate analog-stick keys were adopted here; its larger redesign (four settings tabs instead of one list, fast-zapping coalescing, row-count/layout changes and a full wording pass) is **not fully built**. The audit's U1–U13 requirements are addressed, but the mockups should not be treated as implemented screenshots.
 - PortMaster packaging (port.json, 640×480 layout, portable paths, control.txt) is a separate wider-release track and was not attempted.
 - Legal review of streaming-list rights in F14 is the maintainer's decision; `THIRD_PARTY.md` is a factual notice, not legal advice.
 - F12's buffer-size soak and F2's real Wi-Fi-off behaviour are still device checks.

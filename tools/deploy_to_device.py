@@ -25,6 +25,8 @@ def main():
         (ROOT / 'assets' / 'bin' / 'gptokeyb', TARGET + '/bin/gptokeyb'),
         (ROOT / 'fonts.conf', TARGET + '/fonts.conf'),
         (ROOT / 'deploy' / 'tern.gptk', TARGET + '/tern.gptk'),
+        (ROOT / 'deploy' / 'fallback.conf', TARGET + '/fallback.conf'),
+        (ROOT / 'THIRD_PARTY.md', TARGET + '/THIRD_PARTY.md'),
         (ROOT / 'deploy' / 'update_sources.sh', TARGET + '/update_sources.sh'),
         (ROOT / 'deploy' / 'tern-tv.sh', '/storage/roms/ports_scripts/tern-tv.sh'),
         (ROOT / 'deploy' / 'tern-tv.png', '/storage/roms/ports_scripts/images/tern-tv.png'),
