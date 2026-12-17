@@ -1,0 +1,197 @@
+#!/bin/sh
+# Tern TV — IPTV source updater.
+# Fetches the managed playlists into /storage/roms/TV atomically.
+# Any failed download/validation leaves the existing target file untouched.
+#
+# Usage: update_sources.sh [progress_file] [cancel_file] [pid_file]
+#   Positional args override the env vars TERN_UPDATE_PROGRESS_FILE,
+#   TERN_UPDATE_CANCEL_FILE and TERN_UPDATE_PID_FILE. An explicit empty
+#   positional arg disables that channel.
+#
+# stdout: OK <name> <bytes> bytes
+#         FAIL <name> <reason> (kept existing)
+#         SUMMARY ok=<n> fail=<m>      normal completion; exit = fail count (0..8)
+#         CANCELLED ok=<n> fail=<m>    cancel file or INT/TERM/HUP; exit 130
+#
+# Progress file (truncated at start, then appended):
+#         PROGRESS 0 8 starting
+#         PROGRESS i 8 <name>          immediately before source i starts
+#         PROGRESS i 8 <name> ok|fail  after the OK/FAIL line for source i
+#
+# Cancel file: its existence cancels the run (contents are ignored). The caller
+# creates it and should remove any stale copy before a new run; this script
+# never deletes the cancel file. It is checked before going online, before each
+# source, after each download and every ~0.2 s while curl/wget runs.
+#
+# PID file: holds this shell's PID ($$). Killing it with TERM/INT/HUP triggers
+# the same cleanup + CANCELLED line; SIGKILL cannot be trapped, so prefer the
+# cancel file. The PID file is removed on every normal/cancelled exit.
+#
+# Download rule (F9): curl first; wget only when curl exits non-zero. Any
+# non-zero exit from the command actually used rejects the download: partial
+# data is never validated into success. Validation + atomic mv otherwise
+# unchanged.
+TV="${TERN_TV_DIR:-/storage/roms/TV}"
+TOTAL=8
+OK=0
+FAIL=0
+INDEX=0
+DL_PID=""
+TMPDIR=""
+PID_FILE=""
+PROGRESS_FILE=""
+CANCEL_FILE=""
+
+if [ "$#" -ge 1 ]; then PROGRESS_FILE="$1"; else PROGRESS_FILE="${TERN_UPDATE_PROGRESS_FILE:-}"; fi
+if [ "$#" -ge 2 ]; then CANCEL_FILE="$2"; else CANCEL_FILE="${TERN_UPDATE_CANCEL_FILE:-}"; fi
+if [ "$#" -ge 3 ]; then PID_FILE="$3"; else PID_FILE="${TERN_UPDATE_PID_FILE:-}"; fi
+
+progress() {
+  [ -n "$PROGRESS_FILE" ] || return 0
+  printf '%s\n' "$*" >> "$PROGRESS_FILE" 2>/dev/null || true
+}
+
+cancel_requested() {
+  [ -n "$CANCEL_FILE" ] && [ -e "$CANCEL_FILE" ]
+}
+
+cleanup() {
+  if [ -n "$DL_PID" ]; then
+    kill "$DL_PID" 2>/dev/null || true
+    DL_PID=""
+  fi
+  if [ -n "$TMPDIR" ] && [ -d "$TMPDIR" ]; then rm -rf "$TMPDIR"; fi
+  if [ -n "$PID_FILE" ]; then rm -f "$PID_FILE" 2>/dev/null || true; fi
+}
+
+abort_cancel() {
+  cleanup
+  echo "CANCELLED ok=$OK fail=$FAIL"
+  exit 130
+}
+
+on_signal() {
+  cleanup
+  echo "CANCELLED ok=$OK fail=$FAIL"
+  exit 130
+}
+
+trap cleanup 0
+trap on_signal 1 2 15
+
+# Start the given downloader in the background so the cancel file can stop it
+# promptly. Returns the downloader's exit status, or 2 when cancel killed it.
+run_fetch() {
+  tool="$1"; tmp="$2"; url="$3"
+  case "$tool" in
+    curl) curl -fsSL --connect-timeout 6 --max-time 20 -o "$tmp" "$url" >/dev/null 2>&1 & ;;
+    wget) wget -q -T 20 -O "$tmp" "$url" >/dev/null 2>&1 & ;;
+    *) return 127 ;;
+  esac
+  child=$!
+  DL_PID=$child
+  while kill -0 "$child" 2>/dev/null; do
+    # A finished-but-unreaped child still answers kill -0; /proc (Linux/device)
+    # reports its state as Z. On hosts without /proc the shell reaps promptly.
+    if [ -r "/proc/$child/stat" ]; then
+      case "$(cat "/proc/$child/stat" 2>/dev/null)" in
+        *") Z "*) break ;;
+      esac
+    fi
+    if cancel_requested; then
+      kill "$child" 2>/dev/null || true
+      sleep 0.1
+      kill -9 "$child" 2>/dev/null || true
+      wait "$child" 2>/dev/null || true
+      DL_PID=""
+      return 2
+    fi
+    sleep 0.2
+  done
+  wait "$child" 2>/dev/null
+  rc=$?
+  DL_PID=""
+  return "$rc"
+}
+
+update_one() {
+  name="$1"; url="$2"
+  INDEX=$((INDEX + 1))
+  if cancel_requested; then abort_cancel; fi
+  progress "PROGRESS $INDEX $TOTAL $name"
+  tmp="$TMPDIR/$name"
+  rm -f "$tmp"
+  curl_rc=0
+  wget_rc="not run"
+  run_fetch curl "$tmp" "$url"
+  curl_rc=$?
+  if [ "$curl_rc" = 2 ]; then abort_cancel; fi
+  if [ "$curl_rc" != 0 ]; then
+    # Only fall back to wget when curl itself failed; never reuse curl's partial file.
+    rm -f "$tmp"
+    if cancel_requested; then abort_cancel; fi
+    run_fetch wget "$tmp" "$url"
+    wget_rc=$?
+    if [ "$wget_rc" = 2 ]; then abort_cancel; fi
+  fi
+  if cancel_requested; then abort_cancel; fi
+  if [ "$curl_rc" != 0 ] && [ "$wget_rc" != 0 ]; then
+    rm -f "$tmp"
+    echo "FAIL $name download failed (curl rc=$curl_rc, wget rc=$wget_rc) (kept existing)"
+    FAIL=$((FAIL + 1))
+    progress "PROGRESS $INDEX $TOTAL $name fail"
+    return
+  fi
+  size=0
+  if [ -f "$tmp" ]; then size=$(wc -c < "$tmp" 2>/dev/null | tr -d '[:space:]'); fi
+  case "$size" in ''|*[!0-9]*) size=0 ;; esac
+  reason=""
+  if [ "$size" -lt 300 ]; then reason="download too small ($size bytes)";
+  elif grep -qiE '<!doctype|<html|403 forbidden|404 not found|access denied' "$tmp" 2>/dev/null; then reason="HTML/error page received";
+  else
+    n=$(grep -c '://' "$tmp" 2>/dev/null || true)
+    case "$n" in ''|*[!0-9]*) n=0 ;; esac
+    if [ "$n" -lt 10 ]; then reason="only $n URLs in downloaded data"; fi
+  fi
+  if [ -n "$reason" ]; then
+    rm -f "$tmp"
+    echo "FAIL $name $reason (kept existing)"
+    FAIL=$((FAIL + 1))
+    progress "PROGRESS $INDEX $TOTAL $name fail"
+    return
+  fi
+  chmod 644 "$tmp" 2>/dev/null || true
+  if mv -f "$tmp" "$TV/$name" 2>/dev/null; then
+    echo "OK $name $size bytes"
+    OK=$((OK + 1))
+    progress "PROGRESS $INDEX $TOTAL $name ok"
+  else
+    rm -f "$tmp"
+    echo "FAIL $name cannot replace target (kept existing)"
+    FAIL=$((FAIL + 1))
+    progress "PROGRESS $INDEX $TOTAL $name fail"
+  fi
+}
+
+# A pre-existing cancel file cancels before anything is created or downloaded.
+if cancel_requested; then echo "CANCELLED ok=0 fail=0"; exit 130; fi
+
+TMPDIR="$TV/.update.$$"
+mkdir -p "$TV" 2>/dev/null
+if ! mkdir -p "$TMPDIR" 2>/dev/null; then
+  echo "FAIL setup cannot create temp dir"; echo "SUMMARY ok=0 fail=$TOTAL"; exit "$TOTAL"
+fi
+if [ -n "$PID_FILE" ]; then printf '%s\n' "$$" > "$PID_FILE" 2>/dev/null || true; fi
+if [ -n "$PROGRESS_FILE" ]; then : > "$PROGRESS_FILE" 2>/dev/null || true; fi
+progress "PROGRESS 0 $TOTAL starting"
+
+update_one guovin_api.m3u "https://guovin.github.io/iptv-api/result.m3u"
+update_one guovin_full.m3u "https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/result.m3u"
+update_one yuechan_gntv.m3u "https://raw.githubusercontent.com/YueChan/Live/main/GNTV.m3u"
+update_one yuechan_hunan.m3u "https://raw.githubusercontent.com/YueChan/Live/main/Hunan.txt"
+update_one iptvorg_zho.m3u "https://iptv-org.github.io/iptv/languages/zho.m3u"
+update_one iptvorg_hk.m3u "https://iptv-org.github.io/iptv/countries/hk.m3u"
+update_one iptvorg_tw.m3u "https://iptv-org.github.io/iptv/countries/tw.m3u"
+update_one iptvorg_us.m3u "https://iptv-org.github.io/iptv/countries/us.m3u"
+echo "SUMMARY ok=$OK fail=$FAIL"
+exit "$FAIL"

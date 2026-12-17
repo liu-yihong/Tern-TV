@@ -1,0 +1,5 @@
+#EXTM3U
+#EXTINF:-1 tvg-name="FailoverTest" group-title="Test",FailoverTest
+http://127.0.0.1:1/dead.m3u8
+#EXTINF:-1 tvg-name="FailoverTest" group-title="Test",FailoverTest
+http://63.141.230.178:82/gslb/zbdq5.m3u8?id=cctv1hd

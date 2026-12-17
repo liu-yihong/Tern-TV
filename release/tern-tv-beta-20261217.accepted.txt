@@ -1,0 +1,17 @@
+ACCEPTED BETA — Tern TV 2026-12-17
+
+Release: tern-tv-beta-20261217.zip
+SHA-256: 7e22e26ef6fc63565df55998c13ec344399d869a8b3f9d9aaadd354ff2484753
+Size: 32685188 bytes
+Payload: 153 files + manifest.json + manifest.sha256 (all manifest hashes verified)
+
+Acceptance: PASS on NGP45HT (EmuELEC 4.7, SDL 2.28.5).
+Installed cleanly from this zip into /storage/roms on 2026-12-17: 153/153 manifest files match; tv.lua, launcher and gate3a-mpv/bin/mpv executable bits verified.
+Default-off launch verified first: hwdec requested=0 -> /usr/bin/mpv --hwdec=no. Then 设置→播放设置→硬件解码(实验) set to 开(重启) via UI and Tern restarted -> hwdec requested=1 bundle=1 -> rkmpp-copy.
+Mixed real-usage session (~6 min, 357 valid 1s samples): 重庆卫视 -> 东方卫视 -> 东南卫视, all 1920x1080 25fps, 0 drops, fmt=rkmpp-copy; active CPU avg 49.64%, temp 54.19–59.05°C, freq 2016000 all; pause 12s, resume, stop, quit rc0.
+Residual 720p check: CCTV-5+ 1280x720 25fps, 45 valid samples, 0 drops, rkmpp-copy, CPU 32.55%, temp 55.44–56.07°C.
+dmesg acceptance tails: no error/thermal/mpp messages. ES active after each test; no app processes left.
+Human audible check: PASS (user confirmed hearing audio during Gate3b live UI test).
+
+Release default remains hardware decode OFF; on this unit the user setting was left ON after acceptance. Rollback: set 关 + restart, remove gate3a-mpv (auto fallback), or reinstall tern-tv-beta-20261215.zip.
+Previous release preserved: tern-tv-beta-20261215.zip sha256 24f1607355385313e32145d61969b44bd1a078e31d458a56b3ce8721c7b8bb2d.

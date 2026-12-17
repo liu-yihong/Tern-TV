@@ -1,0 +1,7 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="rare1" tvg-name="鑫频道" group-title="默认",鑫频道
+http://127.0.0.1:1/rare.m3u8
+#EXTINF:-1 tvg-id="rare2" tvg-name="淼视" group-title="默认",淼视
+http://127.0.0.1:2/rare2.m3u8
+#EXTINF:-1 tvg-id="rare3" tvg-name="焱" group-title="默认",焱
+http://127.0.0.1:3/rare3.m3u8

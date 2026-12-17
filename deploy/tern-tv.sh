@@ -1,0 +1,150 @@
+#!/bin/bash
+# Tern TV launcher — one long-lived mpv process hosting the Lua UI.
+# NGP45HT / EmuELEC 4.7: KMSDRM + Mali EGL/GLES + ALSA.
+GAMEDIR="/storage/roms/ports/tern-tv"
+if [ -d "/roms/ports/tern-tv" ]; then GAMEDIR="/roms/ports/tern-tv"; fi
+LOGFILE="$GAMEDIR/launcher.log"
+set -o pipefail
+echo "$(date '+%m-%d %H:%M:%S') === Tern TV Start: $(date) ===" > "$LOGFILE" 2>/dev/null || LOGFILE="/dev/null"
+
+source /etc/profile 2>>"$LOGFILE"
+cd "$GAMEDIR" 2>>"$LOGFILE" || exit 1
+
+export SDL_VIDEODRIVER=kmsdrm
+export SDL_AUDIODRIVER=alsa
+if [ -f /usr/lib/libmali/libEGL.so.1 ] && [ -f /usr/lib/libmali/libGLESv2.so.2 ]; then
+    export SDL_VIDEO_EGL_DRIVER=/usr/lib/libmali/libEGL.so.1
+    export SDL_VIDEO_GL_DRIVER=/usr/lib/libmali/libGLESv2.so.2
+    export LD_LIBRARY_PATH="/usr/lib/libmali:/emuelec/lib:/emuelec/lib32"
+else
+    export LD_LIBRARY_PATH="/emuelec/lib:/emuelec/lib32"
+fi
+STOCK_LD_LIBRARY_PATH="$LD_LIBRARY_PATH"
+HW_BUNDLE="$GAMEDIR/gate3a-mpv"
+HW_REQUESTED=0
+if [ -f "$GAMEDIR/settings.txt" ] && grep -q "^hwdec=1$" "$GAMEDIR/settings.txt" 2>/dev/null; then HW_REQUESTED=1; fi
+case "${TERN_HWDEC:-}" in 1|true|on) HW_REQUESTED=1;; 0|false|off) HW_REQUESTED=0;; esac
+HW_AVAILABLE=0
+if [ "$HW_REQUESTED" = 1 ] && [ -x "$HW_BUNDLE/bin/mpv" ]; then HW_AVAILABLE=1; fi
+USE_HW=$HW_AVAILABLE
+export FONTCONFIG_FILE="$GAMEDIR/fonts.conf"
+export TERN_HOME="$GAMEDIR"
+export TERN_PLAYLIST="/storage/roms/TV/guovin2.m3u"
+echo "GAMEDIR=$GAMEDIR" >> "$LOGFILE"
+echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH FONTCONFIG_FILE=$FONTCONFIG_FILE" >> "$LOGFILE"
+echo "core_limit=$(ulimit -c 2>/dev/null)" >> "$LOGFILE"
+
+if [ -z "$SDL_GAMECONTROLLERCONFIG_FILE" ] || [ ! -f "$SDL_GAMECONTROLLERCONFIG_FILE" ]; then
+    for db in \
+        "/storage/.config/SDL-GameControllerDB/gamecontrollerdb.txt" \
+        "/usr/config/SDL-GameControllerDB/gamecontrollerdb.txt"; do
+        if [ -f "$db" ]; then export SDL_GAMECONTROLLERCONFIG_FILE="$db"; break; fi
+    done
+fi
+if [ -n "$SDL_GAMECONTROLLERCONFIG_FILE" ]; then export SDL_GAMECONTROLLERCONFIG_FILE; fi
+
+chmod 666 /dev/uinput 2>/dev/null
+killall -9 gptokeyb 2>/dev/null
+
+# Phase 13: Tern-private gptokeyb (same 133,664-byte binary as /usr/bin/gptokeyb, one instruction
+# changed at file offset 0x7bc0: cmp w0,#0x11 -> cmp w0,#0xff) so the vendor ArcadeExit handler ignores
+# joystick button 17 (the BACK/M-Fn key). Stock gptokeyb dereferences NULL AppToKill there and SIGSEGVs.
+GPK_BIN="$GAMEDIR/bin/gptokeyb"
+if [ ! -x "$GPK_BIN" ]; then GPK_BIN="/usr/bin/gptokeyb"; fi
+echo "$(date '+%m-%d %H:%M:%S') gptokeyb_bin=$GPK_BIN" >> "$LOGFILE"
+GPK_SUP_PID=""
+cleanup() {
+    if [ -n "$GPK_SUP_PID" ]; then kill -9 "$GPK_SUP_PID" 2>/dev/null; fi
+    killall -9 gptokeyb 2>/dev/null
+    return 0
+}
+trap cleanup EXIT
+trap 'cleanup; exit 143' TERM
+trap 'cleanup; exit 130' INT
+
+if [ -x "$GPK_BIN" ] && [ -f "$GAMEDIR/tern.gptk" ]; then
+    # Do not use BACK/SELECT as gptokeyb hotkey. Its default BACK hotkey turns
+    # BACK+A/B/L1/R1 into Enter/Esc and makes BACK+START a kill switch; Tern uses
+    # SELECT plus other controls for normal operations. Guide is unused by Tern.
+    export HOTKEY="guide"
+    (
+        trap 'exit 0' TERM INT
+        # F20: if gptokeyb dies immediately, back off instead of respawning ~3x/s
+        # forever. 0.3s, 0.6s, 1.2s, 2.4s, 4.8s, 9.6s, 19.2s, then 30s; the
+        # delay resets to 0.3s after a run that stayed up >= GPK_STABLE_SECS.
+        GPK_BACKOFF_MS=300
+        GPK_BACKOFF_MAX_MS=30000
+        GPK_STABLE_SECS=10
+        while true; do
+            GPK_STARTED=$(date +%s 2>/dev/null || echo 0)
+            "$GPK_BIN" "mpv" -c "$GAMEDIR/tern.gptk" >>"$LOGFILE" 2>&1 &
+            child=$!
+            echo "$(date '+%m-%d %H:%M:%S') gptokeyb started pid=$child" >> "$LOGFILE"
+            wait "$child"
+            rc=$?
+            GPK_NOW=$(date +%s 2>/dev/null || echo 0)
+            GPK_RAN=$((GPK_NOW - GPK_STARTED))
+            if [ "$GPK_RAN" -lt 0 ]; then GPK_RAN=0; fi
+            if [ "$GPK_RAN" -ge "$GPK_STABLE_SECS" ]; then GPK_BACKOFF_MS=300; fi
+            GPK_DELAY=$(awk -v ms="$GPK_BACKOFF_MS" 'BEGIN { printf "%g", ms / 1000 }' 2>/dev/null)
+            if [ -z "$GPK_DELAY" ]; then GPK_DELAY=1; fi
+            echo "$(date '+%m-%d %H:%M:%S') gptokeyb exited rc=$rc after ${GPK_RAN}s; restarting in ${GPK_DELAY}s" >> "$LOGFILE"
+            sleep "$GPK_DELAY"
+            GPK_BACKOFF_MS=$((GPK_BACKOFF_MS * 2))
+            if [ "$GPK_BACKOFF_MS" -gt "$GPK_BACKOFF_MAX_MS" ]; then GPK_BACKOFF_MS=$GPK_BACKOFF_MAX_MS; fi
+        done
+    ) &
+    GPK_SUP_PID=$!
+    sleep 0.05
+else
+    echo "WARN: gptokeyb or tern.gptk missing; continuing without gamepad mapping" >> "$LOGFILE"
+fi
+
+MPV_STOCK="/usr/bin/mpv"
+if [ ! -x "$MPV_STOCK" ]; then MPV_STOCK="$(command -v mpv 2>/dev/null)"; fi
+if [ "$HW_REQUESTED" = 1 ] && [ "$HW_AVAILABLE" != 1 ]; then
+    echo "$(date '+%m-%d %H:%M:%S') WARN: hwdec requested but bundle missing; falling back to stock mpv" >> "$LOGFILE"
+fi
+if [ "$USE_HW" = 1 ]; then
+    echo "$(date '+%m-%d %H:%M:%S') hwdec requested=1 bundle=1 -> rkmpp-copy" >> "$LOGFILE"
+else
+    echo "$(date '+%m-%d %H:%M:%S') hwdec requested=$HW_REQUESTED -> stock mpv --hwdec=no" >> "$LOGFILE"
+fi
+# Optional test/benchmark-only extra mpv args (whitespace-separated; do not put spaces in values).
+MPV_EXTRA=()
+if [ -n "${TERN_MPV_EXTRA:-}" ]; then read -r -a MPV_EXTRA <<< "$TERN_MPV_EXTRA"; fi
+
+RESTART_COUNT=0
+RESTART_WINDOW=$(date +%s 2>/dev/null || echo 0)
+RC=1
+while true; do
+    if [ "$USE_HW" = 1 ]; then
+        MPV_BIN="$HW_BUNDLE/bin/mpv"; HW_OPT="--hwdec=rkmpp-copy"; export LD_LIBRARY_PATH="/usr/lib/libmali:$HW_BUNDLE/lib:/emuelec/lib:/emuelec/lib32"
+    else
+        MPV_BIN="$MPV_STOCK"; HW_OPT="--hwdec=no"; export LD_LIBRARY_PATH="$STOCK_LD_LIBRARY_PATH"
+    fi
+    echo "$(date '+%m-%d %H:%M:%S') --- mpv start: $(date) mode=$([ "$USE_HW" = 1 ] && echo hw || echo stock) bin=$MPV_BIN ---" >> "$LOGFILE"
+    "$MPV_BIN" --no-config --idle=yes --force-window=immediate --fs --vo=sdl "$HW_OPT" \
+        --osc=no --osd-bar=no --input-terminal=no --input-default-bindings=no \
+        --network-timeout=15 --input-conf="$GAMEDIR/fallback.conf" \
+        --demuxer-max-bytes=32MiB --demuxer-max-back-bytes=0 \
+        --load-scripts=no --ytdl=no --volume=80 --msg-level=all=info,cplayer=v \
+        "${MPV_EXTRA[@]}" \
+        --script="$GAMEDIR/src/tv.lua" 2>&1 | awk '{ print strftime("%m-%d %H:%M:%S"), $0; fflush() }' >>"$LOGFILE"
+    RC=$?
+    echo "$(date '+%m-%d %H:%M:%S') mpv exit rc=$RC" >> "$LOGFILE"
+    if [ "$RC" = "0" ]; then break; fi
+    if [ "$USE_HW" = 1 ]; then
+        echo "$(date '+%m-%d %H:%M:%S') hwdec launcher failed rc=$RC -> automatic fallback to stock mpv" >> "$LOGFILE"
+        USE_HW=0
+    fi
+    NOW=$(date +%s 2>/dev/null || echo 0)
+    if [ $((NOW - RESTART_WINDOW)) -ge 60 ]; then RESTART_COUNT=0; RESTART_WINDOW=$NOW; fi
+    RESTART_COUNT=$((RESTART_COUNT + 1))
+    if [ "$RESTART_COUNT" -gt 3 ]; then
+        echo "$(date '+%m-%d %H:%M:%S') Tern TV restart cap (3/min) reached; returning to ES." >> "$LOGFILE"
+        break
+    fi
+    sleep 0.3
+done
+exit $RC

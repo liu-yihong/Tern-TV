@@ -1,0 +1,11 @@
+<game>
+	<path>./tern-tv.sh</path>
+	<name>Tern TV</name>
+	<desc>单进程 mpv + Lua 电视直播界面（Tern TV Beta）：频道列表/线路选择/自动换线/自定义字体。</desc>
+	<image>./images/tern-tv.png</image>
+	<releasedate>20261215T000000</releasedate>
+	<developer>Tern TV</developer>
+	<genre>Media</genre>
+	<players>1</players>
+	<lang>zh</lang>
+</game>

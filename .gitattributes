@@ -1,0 +1,6 @@
+# Keep device scripts and Lua/docs LF so checkouts work on the Linux handheld.
+* text=auto eol=lf
+*.png binary
+*.ttf binary
+*.otf binary
+*.zip binary

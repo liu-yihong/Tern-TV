@@ -1,0 +1,19 @@
+#!/bin/sh
+systemctl stop emustation; sleep 1; killall -9 mpv 2>/dev/null; sleep 1
+export SDL_VIDEODRIVER=kmsdrm; export SDL_AUDIODRIVER=alsa
+export SDL_VIDEO_EGL_DRIVER=/usr/lib/libmali/libEGL.so.1; export SDL_VIDEO_GL_DRIVER=/usr/lib/libmali/libGLESv2.so.2
+export LD_LIBRARY_PATH="/usr/lib/libmali:/emuelec/lib:/emuelec/lib32"
+export FONTCONFIG_FILE=/storage/roms/ports/tern-tv/fonts.conf
+export TERN_HOME=/tmp/tern2h
+export TERN_PLAYLIST=/storage/roms/TV/guovin2.m3u
+printf 'theme=dos386\nrow_mode=line\n' > /tmp/tern2h/settings.txt
+rm -f /tmp/tern2h/tern.log /tmp/tern2h/mpv_dos.log /tmp/tern2h/dd_*.png /tmp/tern2h/.cache_*
+mpv --no-config --idle=yes --force-window=immediate --fs --vo=sdl --hwdec=no --osc=no --osd-bar=no --input-terminal=no --input-default-bindings=no --load-scripts=no --ytdl=no --volume=80 --script=/tmp/tern2h/src/tv.lua --msg-level=all=info >/tmp/tern2h/mpv_dos.log 2>&1 &
+sleep 4
+timeout 15 ffmpeg -hide_banner -loglevel error -f kmsgrab -i - -frames:v 1 -vf 'hwdownload,format=bgr0' -y /tmp/tern2h/dd_line_list.png 2>&1; ls -l /tmp/tern2h/dd_line_list.png
+python3 /tmp/keyinject.py q; sleep 0.5; python3 /tmp/keyinject.py down down c; sleep 0.6
+timeout 15 ffmpeg -hide_banner -loglevel error -f kmsgrab -i - -frames:v 1 -vf 'hwdownload,format=bgr0' -y /tmp/tern2h/dd_settings.png 2>&1
+python3 /tmp/keyinject.py x; sleep 0.4; python3 /tmp/keyinject.py x; sleep 0.4; python3 /tmp/keyinject.py q; sleep 0.5; python3 /tmp/keyinject.py down down down down; sleep 0.4; python3 /tmp/keyinject.py c; sleep 0.5; python3 /tmp/keyinject.py right; sleep 0.3; python3 /tmp/keyinject.py c; sleep 3
+echo === errors; grep -E 'Lua|error|Error|Traceback' /tmp/tern2h/mpv_dos.log | head -8
+ps w | grep -E '[m]pv' || echo no-player
+systemctl start emustation; sleep 7; echo ES=$(systemctl is-active emustation)

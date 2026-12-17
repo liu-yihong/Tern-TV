@@ -1,0 +1,47 @@
+# Tern TV — single static gamepad mapping for the whole session.
+# Logical SDL GameController names on the NGP45HT: a=A, b=B, x=X, y=Y,
+# start=START, back=SELECT, l1/r1=L1/R1, l2/r2=L2/R2, dpad arrows.
+# These are keyboard keys read by src/tv.lua (state-aware dispatch: list / playing / dialogs).
+a = c
+b = x
+x = p
+y = f
+start = q
+back = z
+# D-pad: physical direction plus the extra `= repeat` line that makes gptokeyb
+# synthesize held-key repeats. Without it a held D-pad sends exactly one key
+# press (U1: lists of up to 264 rows / 78 tabs could not be scrolled by holding).
+# gptokeyb's defaults are a 500 ms delay then a 60 ms interval; both are
+# tunable via `repeat_delay` / `repeat_interval` (supported by this binary).
+# Only the physical D-pad repeats; the analog-stick mappings below stay one-shot.
+up = up
+up = repeat
+down = down
+down = repeat
+left = left
+left = repeat
+right = right
+right = repeat
+l1 = l
+r1 = r
+l2 = v
+r2 = b
+# Analog sticks: dedicated keys i=up, k=down, j=left, m=right — NOT the arrow
+# keys. tv.lua now uses ↑/↓ to zap during playback, so sticks must not share
+# them (a nudge/drift would change channel). tv.lua handles i/k/j/m as stick
+# navigation and ignores them during playback. These stay one-shot (no
+# `= repeat` line): gptokeyb only auto-repeats the physical D-pad unless the
+# matching *_analog_* mapping also has `= repeat`; one-shot means a held or
+# drifting stick yields at most one step per deflection.
+left_analog_up = i
+left_analog_down = k
+left_analog_left = j
+left_analog_right = m
+right_analog_up = i
+right_analog_down = k
+right_analog_left = j
+right_analog_right = m
+guide = ""
+l3 = ""
+r3 = ""
+deadzone_triggers = 3000

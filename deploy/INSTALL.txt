@@ -1,0 +1,124 @@
+Tern TV beta — portable install
+
+Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
+
+BUILD NAME
+  Release zips are named tern-tv-beta-<UTC timestamp>.zip (e.g.
+  tern-tv-beta-20261217-210500.zip), or with the id passed to
+  tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
+  overwrite an existing zip and bumps automatic ids with -2, -3, ...; keep the
+  previous zip for rollback.
+
+ZIP LAYOUT
+  ports/tern-tv/            app code, fonts, licences, fonts.conf, tern.gptk,
+                            fallback.conf, update_sources.sh, THIRD_PARTY.md
+  ports/tern-tv/gate3a-mpv/ optional hardware-decode bundle (mpv/FFmpeg/libs;
+                            SDL2 is NOT bundled; test samples and
+                            run_mpv_probe.sh are NOT shipped)
+  ports_scripts/tern-tv.sh  launcher (copy with chmod 755)
+  ports_scripts/images/tern-tv.png  icon
+  gamelist-entry.xml        snippet for ports_scripts/gamelist.xml
+  docs/                     project docs
+  THIRD_PARTY.md            third-party notices, source pins and patches
+                            (also at ports/tern-tv/THIRD_PARTY.md)
+  manifest.json / manifest.sha256
+    Every payload file is listed with size + sha256. Verify a zip on a PC with
+    `python tools/build_release.py --verify release/<id>.zip`; a sidecar
+    <id>.zip.sha256 is written next to the zip.
+
+INSTALL ON NGP45HT (SD card or SSH)
+  1. Back up /storage/roms/ports_scripts/gamelist.xml.
+  2. Extract this zip into /storage/roms (merge the existing ports and ports_scripts directories).
+  3. chmod 755 /storage/roms/ports_scripts/tern-tv.sh
+  4. If gamelist.xml has no ./tern-tv.sh entry: stop emustation, insert the
+     <game> block from gamelist-entry.xml before </gameList>, start emustation.
+     (The installed unit already has this entry; only a clean install needs it.)
+  5. Start Ports -> Tern TV.
+
+STATE FILES live in /storage/roms/ports/tern-tv:
+  settings.txt goodlines.txt favorites.txt recents.txt resume.txt tern.log launcher.log
+  (settings.txt: theme, timeout, goodlines, show_numbers, row_mode, volume, source, hwdec).
+  State files are not in the zip and are not overwritten by install/extract.
+  Updater scratch is /storage/roms/TV/.update.<pid>/ (removed on success, cancel
+  or TERM; any failed download leaves the existing target file untouched).
+
+LAUNCHER (deploy/tern-tv.sh)
+  - gptokeyb supervisor: exponential backoff instead of a tight 0.3 s loop —
+    0.3s, 0.6s, 1.2s, ... capped at 30s, reset to 0.3s after a run that stayed
+    up >= 10s (F20).
+  - mpv arguments now include:
+      --network-timeout=15                          (F2; default was 60)
+      --input-conf="$GAMEDIR/fallback.conf"         (F3; fallback.conf has `q quit`)
+      --demuxer-max-bytes=32MiB --demuxer-max-back-bytes=0   (F12)
+    fallback.conf only acts when tv.lua failed before binding keys; its `q`
+    (START) does not affect a healthy UI because the Lua bindings win.
+  - The 3/min mpv restart cap and stock /usr/bin/mpv --hwdec=no fallback are unchanged.
+
+GAMEPAD (deploy/tern.gptk)
+  - D-pad up/down/left/right each have the extra `= repeat` line, so holding
+    the D-pad repeats (gptokeyb defaults: 500 ms delay, 60 ms interval; U1).
+    All existing button mappings are kept. Analog sticks now emit dedicated
+    keys i=up, k=down, j=left, m=right instead of the arrow keys (↑/↓ zap
+    during playback, so sticks must not share arrows); tv.lua handles i/k/j/m
+    and ignores them during playback. They deliberately have no `= repeat`:
+    a held or drifting stick yields one step per deflection, not a stream.
+
+SOURCE UPDATER (deploy/update_sources.sh)
+  Usage: sh update_sources.sh [progress_file] [cancel_file] [pid_file]
+  Positional args override the env vars TERN_UPDATE_PROGRESS_FILE,
+  TERN_UPDATE_CANCEL_FILE and TERN_UPDATE_PID_FILE; an explicit empty positional
+  arg disables that channel.
+  - stdout stays: OK <name> <bytes> bytes / FAIL <name> <reason> (kept existing);
+    normal end prints SUMMARY ok=N fail=M and exits with the fail count (0..8);
+    setup failure prints FAIL setup ... + SUMMARY ok=0 fail=8 and exits 8.
+  - progress_file is truncated at start, then appended:
+        PROGRESS 0 8 starting
+        PROGRESS i 8 <name>          (before source i starts)
+        PROGRESS i 8 <name> ok|fail  (after its result line)
+  - cancel_file: existence cancels (content ignored). Checked before going
+    online, before each source, after each download and every ~0.2 s while
+    curl/wget runs (the in-flight downloader is killed). Result: prints
+    CANCELLED ok=N fail=M (no SUMMARY), removes temp + PID file, leaves all
+    targets untouched, exits 130. The caller creates the cancel file and must
+    remove a stale copy before a new run (a stale file cancels immediately).
+  - pid_file: contains the updater shell PID. kill -TERM <pid> aborts via the
+    same cleanup path (CANCELLED line, exit 130). SIGKILL cannot be trapped, so
+    prefer cancel_file; the PID file is removed on normal and cancelled exits.
+  - F9 download rule: curl first; wget ONLY if curl exits non-zero; any non-zero
+    exit from the command actually used rejects the download (FAIL ... download
+    failed (curl rc=..., wget rc=...)) and keeps the existing target. Size
+    (>=300 B), HTML/error-page and >=10 URL checks still apply, then chmod 644
+    and atomic mv from /storage/roms/TV/.update.<pid>/ to the target.
+
+FONTS / LICENCES: own copies under ports/tern-tv/fonts and ports/tern-tv/licenses
+  (LiberationSans OFL-1.1; DroidSansFallback Apache-2.0; Unifont OFL-1.1;
+  Fusion Pixel OFL-1.1; Noto Sans SC OFL-1.1). THIRD_PARTY.md covers the
+  modified gptokeyb (GPL-2.0-or-later, one-instruction patch, source status),
+  the private mpv/FFmpeg bundle (source pins, both local patches, licence
+  texts), fonts and other components. Read its §2.6 licence-text coverage gaps
+  before wider redistribution. gptokeyb's GPLv2 text is ports/tern-tv/licenses/GPL-2.0.txt.
+
+DEV DEPLOY (same machine, existing work/tv_migration/bin/dev.py):
+  $env:TV_SSH_PW='<device password>'
+  python tern-tv/tools/deploy_to_device.py
+  (uploads src/fonts/launcher; does not overwrite state files; restarts emustation)
+  Note: deploy_to_device.py does not yet upload fallback.conf, THIRD_PARTY.md,
+  GPL-2.0.txt or Noto Sans SC; copy those from the release zip or build one for
+  a dev/device test so the new launcher's --input-conf path exists.
+
+BUILD ON A PC
+  python tools/build_release.py --dry-run      # validate payload, show id/path
+  python tools/build_release.py                # UTC-timestamp id, never clobbers
+  python tools/build_release.py --build-id ID  # or TERN_BUILD_ID=ID; refuses to overwrite ID
+  python tools/build_release.py --verify release/<zip>
+  Excludes gate3a-mpv/samples, gate3a-mpv/run_mpv_probe.sh and other test
+  videos/probe scripts; filters gate3a-mpv/SHA256SUMS to the shipped files.
+
+OPTIONAL HARDWARE DECODE (default OFF)
+  设置 → 播放设置 → 硬件解码(实验) → 开(重启), then restart Tern TV.
+  The default is 关. The private mpv bundle is included at
+  ports/tern-tv/gate3a-mpv/ (device SDL 2.28.5 is used; no bundled SDL).
+  If the bundle is missing or the private mpv exits non-zero, the launcher
+  automatically falls back to stock /usr/bin/mpv --hwdec=no.
+  Rollback: set the option to 关 and restart; or reinstall the previous
+  tern-tv-beta-20261217.zip (setting the option off is enough; no state loss).

@@ -1,0 +1,28 @@
+# Tern TV — local version control (audit F23)
+#
+# Product source, docs, tests, deploy scripts and required assets are tracked.
+# Large local build artifacts and device evidence stay on disk but are ignored.
+
+# Release zips and CI artifact bundles
+*.zip
+*.tar.gz
+*.tgz
+
+# Local build trees / duplicate upstream checkouts
+github-build/
+copilot-repo/
+Claude outputs/
+
+# Device evidence (large screenshots/logs); summaries are kept in docs
+verification/
+
+# Test scratch and Python caches
+tests/.tmp/
+tests/probe_*/
+__pycache__/
+*.pyc
+
+# Runtime state / logs if a test or local run writes into the tree
+*.log
+.cache_*.dat
+*.tmp
