@@ -28,7 +28,7 @@ This maps every finding in [AUDIT.md](../AUDIT.md) to what was changed and how i
 | F21 | `log()` redacts URL userinfo/query; HTTP header values logged only as present/absent. | `tests/test_extras.py` token/UA not in log. |
 | F22 | `build_release.py`: unique build ID (arg/env/UTC timestamp), no overwrite, excludes `samples/` + `run_mpv_probe.sh`, includes fallback/THIRD_PARTY/fonts/licenses. | Build run + payload/zip assertions (`tests/test_extras.py` / release check). |
 | F23 | `git init` at project root, `.gitignore` for artifacts/evidence/temp; source/docs/tools tracked. | `git status` + commit; large artifacts left on disk untracked rather than deleted. |
-| F24 | Off-device LuaJIT harness, shared `src/ui.lua` list/text primitives and a 116-test suite; README/current docs rewritten. Modern/retro still use two renderers (retro bitmap + modern U primitives) rather than one renderer. | Test runner green (116/116); README updated. |
+| F24 | Off-device LuaJIT harness, shared `src/ui.lua` list/text primitives and a 118-test suite; README/current docs rewritten. Modern/retro still use two renderers (retro bitmap + modern U primitives) rather than one renderer. | Test runner green (118/118); README updated. |
 
 ## UI and UX findings
 
@@ -56,5 +56,5 @@ This maps every finding in [AUDIT.md](../AUDIT.md) to what was changed and how i
 
 - **`UI-UX.md` design spec:** now implemented as a separate revision (palette, `src/ui.lua` shared primitives, 13-row channels, tabbed settings, fast zapping, wording, retro changes); see [ui-ux-remediation.md](ui-ux-remediation.md). `ui-ux-mockups/` remain references, not device screenshots.
 - **PortMaster compatibility** was not attempted: it is explicitly conditional on publishing through PortMaster and needs device work (640×480, portable paths, control.txt, packaging).
-- **Evidence:** `tests/baseline_results.txt` records 4 passed / 55 failed / 5 errors for the original code under the 64-test audit suite, versus 64/64 now; the full UI-UX suite is 116/116.
+- **Evidence:** `tests/baseline_results.txt` records 4 passed / 55 failed / 5 errors for the original code under the 64-test audit suite, versus 64/64 now; the full UI-UX suite is 118/118.
 - **Not verified on hardware:** all audio/video timing, real Wi-Fi-off, hardware decode label, gptokeyb repeat feel, focus/contrast and Small-text readability on the actual panel, fast-zap feel and HDMI margins. See README and UI-UX §9.

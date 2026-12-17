@@ -1952,17 +1952,24 @@ function add_overlay_box(lines, x, y, w, h, st)
 end
 
 function play_help_text(st)
+  -- UI-UX.md §5.3/§7: same hint set as modern, dropping from the end to fit.
   local groups = {
-    { "A", "暂停" }, { "B/START", "返回" }, { "↑↓", "换台" }, { "←→", "换线" },
-    { "L2/R2", "音量" }, { "Y", "收藏" }, { "SELECT", "提示/信息" },
+    { "↑↓", "换台" }, { "←→", "换线" }, { "A", state.paused and "继续" or "暂停" },
+    { "Y", "收藏" }, { "B", "返回" }, { "SELECT", state.stats and "隐藏" or "信息" },
+    { "L1/R1", "换台" }, { "X", "换线" }, { "L2/R2", "音量" },
   }
+  local function plain(gs)
+    local p = {}
+    for _, kv in ipairs(gs) do p[#p + 1] = kv[1] .. kv[2] end
+    return table.concat(p, "  ")
+  end
+  while #groups > 4 and ass_text_units(plain(groups), 24) > 930 do table.remove(groups) end
   local parts = {}
   for _, kv in ipairs(groups) do
     parts[#parts + 1] = string.format("{\\c&H%s&}%s{\\c&H%s&}%s", st.key or st.accent, kv[1], st.fg, kv[2])
   end
   return table.concat(parts, "  ")
 end
-
 local CODEC_SHORT = { h264 = "H.264", hevc = "H.265", vp9 = "VP9", av1 = "AV1", mpeg2video = "MPEG-2", mpeg4 = "MPEG-4", vc1 = "VC-1" }
 local AUDIO_SHORT = { aac = "AAC", mp3 = "MP3", ac3 = "AC3", eac3 = "EAC3", opus = "Opus", flac = "FLAC", vorbis = "Vorbis" }
 local function fmt_bytes_rate(v)
@@ -2047,25 +2054,25 @@ local function sample_play_stats()
   state.statsData = d
 end
 function draw_play_stats(lines, st)
+  -- Retro info card: same seven rows and wording as the modern card (UI-UX §5.3/§7),
+  -- painted through the legacy ASS/Unifont overlay path to keep the pixel look.
   local d = state.statsData or {}
-  local x, y, w, h = 642, 24, 356, 352
+  local x, y, w, h = 598, 24, 402, 326
   add_overlay_box(lines, x, y, w, h, st)
-  lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs26\b1\bord0\shad0\fn%s\c&H%s&}实时信息]], x + 16, y + 10, st.font, st.fg)
-  lines[#lines + 1] = string.format([[{\an9\pos(%d,%d)\fs20\b1\bord0\shad0\fn%s\c&H%s&}SELECT 切换]], x + w - 16, y + 14, st.font, st.accent)
-  chrome_rect(lines, x + 14, y + 40, w - 28, 1, st.border)
+  lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs30\b1\bord0\shad0\fn%s\c&H%s&}播放信息]], x + 18, y + 24, st.font, st.fg)
+  chrome_rect(lines, x + 16, y + 54, w - 32, 1, st.border)
   local rows = {
-    { "网速", d.net or "-" }, { "缓冲", d.buf or "-" }, { "画面", d.res or "-" }, { "帧率", d.fps or "-" },
-    { "编码", d.codec or "-" }, { "视频码率", d.vbr or "-" }, { "音频", d.audio or "-" }, { "丢帧", d.drops or "-" },
-    { "音画同步", d.sync or "-" }, { "线路", d.line or "-" },
+    { "画面", d.resline or "-" }, { "视频", d.videoline or "-" }, { "音频", d.audioline or "-" },
+    { "网速", d.net or "-" }, { "缓冲", d.bufline or "-" }, { "丢帧", d.drops or "-" },
+    { "音画同步", d.syncline or "-" },
   }
-  local ry = y + 52
+  local ry = y + 62
   for _, r in ipairs(rows) do
-    lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs25\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 16, ry, st.font, st.fg, esc(r[1]))
-    lines[#lines + 1] = string.format([[{\an9\pos(%d,%d)\fs25\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + w - 16, ry, st.font, st.accent, esc(r[2]))
-    ry = ry + 29
+    lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs26\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 18, ry, st.font, st.fg, esc(r[1]))
+    lines[#lines + 1] = string.format([[{\an9\pos(%d,%d)\fs26\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + w - 18, ry, st.font, st.accent, esc(r[2]))
+    ry = ry + 31
   end
 end
-
 function draw_modern_overlay()
   local T = U.T
   local out = {}
@@ -2152,51 +2159,76 @@ end
 function draw_play_overlay()
   if not state.playing then return end
   if not THEMES[settings.theme] then return draw_modern_overlay() end
+  -- UI-UX.md §5.3-§5.5/§7: retro keeps the ASS/Unifont pixel overlay but uses
+  -- the same zones, content, hints and wording as the modern cards.
   local lines = {}
   local st = overlay_style()
-  if state.stats and not state.connecting then draw_play_stats(lines, st) end
+  local c = state.connecting
+  local cshow = c and c.visible
+  local bshow = state.buffering and state.bufferingVisible and not cshow
+  if state.stats and state.loaded and not cshow then draw_play_stats(lines, st) end
   if state.banner and settings.channel_banner then
-    local name = uth(state.banner.name or "", state.stats and 12 or 20)
     local suffix = string.format("   线路 %d/%d", tonumber(state.banner.line) or 1, tonumber(state.banner.count) or 1)
+    local full = ModernUI.display_name(state.banner.name or "")
+    local n = 18
+    while n > 1 and ass_text_units(uth(full, n), 28) + ass_text_units(suffix, 28) > 350 do n = n - 1 end
+    local name = uth(full, n)
     local fs = 28
-    local tw = ass_text_units(name, fs) + ass_text_units(suffix, fs)
-    local x, y, h = 26, 24, 52
-    local w = math.min(state.stats and 590 or 800, math.max(140, tw + 44))
+    local x, y, w, h = 24, 24, 400, 58
     add_overlay_box(lines, x, y, w, h, st)
-    lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs%d\b1\bord0\shad0\fn%s\c&H%s&}%s{\c&H%s&}%s]], x + 18, y + 12, fs, st.font, st.fg, esc(name), st.accent, esc(suffix))
+    lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs%d\b1\bord0\shad0\fn%s\c&H%s&}%s{\c&H%s&}%s]], x + 18, y + 14, fs, st.font, st.fg, esc(name), st.accent, esc(suffix))
   end
-  if state.connecting then
-    local label = "正在连接 " .. uth(state.connecting.name or "", 16) .. string.rep(".", (state.connecting.tick % 3) + 1)
-    local sub = string.format("最长 %d 秒 · 按 B 取消", tonumber(settings.timeout) or 20)
-    local tw = math.max(ass_text_units(label, 28), ass_text_units(sub, 22))
-    local w = math.min(700, math.max(320, tw + 48))
-    local x = math.floor((W - w) / 2); local y, h = 112, 86
+  if cshow then
+    local count = tonumber(c.count) or 1
+    local elapsed = math.max(0, math.floor((uptime_ms() - (c.started or uptime_ms())) / 1000))
+    local title = "正在连接 " .. uth(ModernUI.display_name(c.name or ""), 18)
+    local detail = string.format("线路 %d/%d，已等待 %d 秒（最多 %d 秒）", tonumber(c.li) or 1, count, elapsed, tonumber(settings.timeout) or 20)
+    local kc = st.key or st.accent
+    local hint = string.format("{\\c&H%s&}B{\\c&H%s&} 取消", kc, st.fg)
+    if count > 1 then hint = hint .. string.format("    {\\c&H%s&}→{\\c&H%s&} 换下一条线路", kc, st.fg) end
+    local w, h = 620, 148; local x = math.floor((W - w) / 2); local y = 286
     add_overlay_box(lines, x, y, w, h, st)
-    lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 24, y + 12, st.font, st.fg, esc(label))
-    lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs22\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 24, y + 50, st.font, st.accent, esc(sub))
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 34, st.font, st.fg, esc(title))
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs24\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 78, st.font, st.accent, esc(detail))
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs22\b1\bord0\shad0\fn%s}%s]], y + 118, st.font, hint)
   end
-  if state.buffering and not state.connecting then
-    local label = "缓冲中…"
-    local tw = ass_text_units(label, 30)
-    local w = math.max(260, tw + 64)
-    local x = math.floor((W - w) / 2); local y, h = 112, 64
+  if bshow then
+    local r = state.playRow
+    local count = r and #(r.lines or {}) or 0
+    local nextli = ((tonumber(state.lineIdx) or 1) % math.max(1, count)) + 1
+    local can = settings.auto_failover and count > 1
+    local detail
+    if can then
+      local elapsed = math.max(0, (uptime_ms() - (state.bufferStarted or uptime_ms())) / 1000)
+      local remain = math.max(0, math.ceil(BUFFER_SWITCH_SECONDS - elapsed))
+      detail = string.format("%d 秒后自动换到线路 %d", remain, nextli)
+    else detail = "正在等待信号恢复" end
+    local kc = st.key or st.accent
+    local hint = string.format("{\\c&H%s&}B{\\c&H%s&} 返回", kc, st.fg)
+    if can then hint = hint .. string.format("    {\\c&H%s&}→{\\c&H%s&} 现在换线", kc, st.fg) end
+    local w, h = 620, 148; local x = math.floor((W - w) / 2); local y = 286
     add_overlay_box(lines, x, y, w, h, st)
-    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs30\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 32, st.font, st.fg, esc(label))
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs28\b1\bord0\shad0\fn%s\c&H%s&}网络较慢，正在缓冲]], y + 34, st.font, st.fg)
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs24\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 78, st.font, st.accent, esc(detail))
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs22\b1\bord0\shad0\fn%s}%s]], y + 118, st.font, hint)
   end
-  if state.paused then
-    local label = "已暂停   A 继续"
-    local tw = ass_text_units(label, 28)
-    local w = math.max(220, tw + 48)
-    local x = math.floor((W - w) / 2); local y = (state.connecting or state.buffering) and 210 or 120; local h = 52
+  if state.paused and not cshow and not bshow then
+    local w, h = 460, 112; local x = math.floor((W - w) / 2); local y = 286
+    local kc = st.key or st.accent
     add_overlay_box(lines, x, y, w, h, st)
-    lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 24, y + 12, st.font, st.fg, esc(label))
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs30\b1\bord0\shad0\fn%s\c&H%s&}已暂停]], y + 36, st.font, st.fg)
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs24\b1\bord0\shad0\fn%s}{\c&H%s&}A{\c&H%s&} 继续    {\c&H%s&}B{\c&H%s&} 返回]], y + 78, st.font, kc, st.fg, kc, st.fg)
   end
   if state.help then
     add_overlay_box(lines, 26, 710, 972, 46, st)
     lines[#lines + 1] = string.format([[{\an5\pos(512,733)\fs24\b1\bord0\shad0\fn%s}%s]], st.font, play_help_text(st))
   end
   if state.playMsg then
-    lines[#lines + 1] = string.format([[{\an2\pos(512,700)\fs32\c&H%s&\bord2\shad0\fn%s}%s]], st.accent, st.font, esc(state.playMsg))
+    local msg = state.playMsg
+    local w = math.min(920, math.max(240, ass_text_units(msg, 30) + 64))
+    local x = math.floor((1024 - w) / 2); local y = 628
+    add_overlay_box(lines, x, y, w, 60, st)
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs30\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 30, st.font, st.fg, esc(msg))
   end
   if #lines == 0 then
     pcall(function() ov:remove() end)
@@ -2324,25 +2356,21 @@ local function draw_volume_osd()
     pcall(function() vol_ov:remove() end)
     return
   end
+  -- UI-UX.md §5.3/§7: lower-centre 420×60 zone, same content as modern volume.
   local st = overlay_style()
   local v = math.max(0, math.min(100, math.floor(state.volumeOsd + 0.5)))
-  local w, h = 380, 52
-  -- Bottom-centre: the info card and banner live top-right/top-left (audit U10).
-  local x, y = math.floor((W - w) / 2), 648
+  local w, h = 420, 60
+  local x, y = math.floor((W - w) / 2), 628
   local lines = {}
   add_overlay_box(lines, x, y, w, h, st)
-  local shapes = {}
-  chrome_rect(shapes, x + 18, y + 22, 8, 16, st.fg)
-  shapes[#shapes + 1] = string.format([[{\an7\pos(0,0)\p1\bord0\shad0\1c&H%s&}m %d %d l %d %d l %d %d l %d %d]], st.fg, x + 26, y + 25, x + 40, y + 16, x + 40, y + 44, x + 26, y + 35)
-  for _, l in ipairs(shapes) do lines[#lines + 1] = l end
-  lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs24\b1\bord0\shad0\fn%s\c&H%s&}音量]], x + 52, y + 14, st.font, st.fg)
-  local blocks, bw, gap, bx, by, bh = 20, 8, 2, x + 100, y + 17, 18
+  lines[#lines + 1] = string.format([[{\an4\pos(%d,%d)\fs26\b1\bord0\shad0\fn%s\c&H%s&}音量]], x + 22, y + 30, st.font, st.fg)
+  local blocks, bw, gap, bx, by, bh = 20, 10, 2, x + 90, y + 21, 18
   local fill = math.min(blocks, math.floor((v + 2.5) / 5))
   for i = 1, blocks do
     local col = (i <= fill) and st.accent or (st.empty or st.dim)
     chrome_rect(lines, bx + (i - 1) * (bw + gap), by, bw, bh, col)
   end
-  lines[#lines + 1] = string.format([[{\an9\pos(%d,%d)\fs26\b1\bord0\shad0\fn%s\c&H%s&}%d%%]], x + w - 16, y + 14, st.font, st.fg, v)
+  lines[#lines + 1] = string.format([[{\an6\pos(%d,%d)\fs30\b1\bord0\shad0\fn%s\c&H%s&}%d]], x + w - 22, y + 30, st.font, st.fg, v)
   vol_ov.data = table.concat(lines, "\n")
   pcall(function() vol_ov:update() end)
 end

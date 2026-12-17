@@ -539,6 +539,102 @@ class TestF4ProgressAppendAndSummary(AuditTestCase):
         self.assertIn("已更新 1 个节目源，1 个未更新（保留原内容）", plain(h.screen))
 
 
+class TestRetroPlaybackOverlay(AuditTestCase):
+    """UI-UX.md section 7: retro themes keep the ASS/Unifont pixel look but show
+    the modern playback overlay content, cards, hints and lower-centre zones."""
+    THEMES = ("amber", "mono")
+
+    def _boot(self, theme, **extra):
+        settings = {"theme": theme, "splash": "0", "timeout": 10}
+        settings.update(extra)
+        return self.boot(MULTILINE_PLAYLIST, settings=settings)
+
+    def test_connecting_and_playback_info_match_modern_content(self):
+        for theme in self.THEMES:
+            with self.subTest(theme=theme):
+                h = self._boot(theme)
+                h.press("A")
+                self.assertNotIn("正在连接", plain(h.screen), "connecting card must still be delayed 0.3 s in retro")
+                h.advance(0.3)
+                text = plain(h.screen)
+                self.assertIn("正在连接 Alpha", text)
+                self.assertRegex(text, r"线路 1/3，已等待 0 秒（最多 10 秒）")
+                self.assertIn("B 取消", text)
+                self.assertIn("换下一条线路", text)
+                self.assertNotIn("B/START", h.screen)
+                self.assertNotIn("最长 10 秒", text, "old connecting wording should be gone")
+                self.assertNotIn("按 B 取消", text)
+                # realistic mpv events after start-file (no ids on these two)
+                h.emit_start_file()
+                h.emit_file_loaded(include_id=False)
+                h.emit_playback_restart(include_id=False)
+                h.advance(3.2)
+                self.assertNotIn("正在连接", plain(h.screen))
+                h.press("SELECT")  # hints -> hints + info
+                text = plain(h.screen)
+                ls = lines(h)
+                self.assertIn("播放信息", ls)
+                for label in ("画面", "视频", "音频", "网速", "缓冲", "丢帧", "音画同步"):
+                    self.assertIn(label, ls, "retro info card should have the seven modern rows")
+                for old in ("实时信息", "帧率", "编码", "视频码率"):
+                    self.assertNotIn(old, text, "old 10-row info card wording should be gone")
+                for hint in ("换台", "换线", "暂停", "收藏", "返回"):
+                    self.assertIn(hint, text, "retro hint strip should use the modern hints")
+                self.assertIn("SELECT隐藏", text, "with info shown SELECT should say 隐藏")
+                self.assertNotIn("B/START", h.screen, "old B/START hint should be gone in retro too")
+                self.assertIn("\\fnUnifont", h.screen, "retro overlay keeps the pixel font")
+                self.assertNotIn("\\fnDroid", h.screen, "retro overlay should not switch to the modern font runs")
+                h.press("SELECT")  # hints + info -> hidden
+                self.assertFalse(h.screen_visible, "second SELECT hides hints + info in retro too")
+                h.press("SELECT")  # hidden -> hints only
+                text = plain(h.screen)
+                self.assertIn("SELECT信息", text)
+                self.assertIn("换台", text)
+                self.assertNotIn("播放信息", text)
+
+    def test_buffering_paused_volume_and_message_zones(self):
+        for theme in self.THEMES:
+            with self.subTest(theme=theme):
+                h = self._boot(theme)
+                h.press("A")
+                h.finish_load()
+                h.advance(3.2)
+                self.assertIn("换台", plain(h.screen), "retro playback should start with the hint strip")
+                h.set_prop("paused-for-cache", True)
+                h.advance(0.95)
+                self.assertNotIn("网络较慢，正在缓冲", plain(h.screen), "buffering card should wait ~1 s in retro")
+                h.advance(0.15)
+                text = plain(h.screen)
+                self.assertIn("网络较慢，正在缓冲", text)
+                self.assertRegex(text, r"\d+ 秒后自动换到线路 2")
+                self.assertIn("B 返回", text)
+                self.assertIn("现在换线", text)
+                self.assertNotIn("缓冲中", text, "old 缓冲中… wording should be gone")
+                h.set_prop("paused-for-cache", False)
+                h.advance(0.2)
+                self.assertNotIn("网络较慢，正在缓冲", plain(h.screen))
+                h.press("A")  # pause
+                ls = lines(h)
+                self.assertIn("已暂停", ls, "paused card title should be its own line (new card layout)")
+                self.assertIn("A 继续", plain(h.screen))
+                self.assertIn("B 返回", plain(h.screen))
+                h.press("A")  # resume
+                self.assertNotIn("已暂停", plain(h.screen))
+                h.press("R2")  # volume 80 -> 85
+                vs = h.volume_screen
+                self.assertTrue(vs, "volume OSD should be visible in retro playback")
+                self.assertIn("m 302 628 l 722 628 722 688 302 688", vs,
+                              "retro volume box should use the modern lower-centre 420x60 zone")
+                title = next(l for l in ass_lines(vs) if "音量" in l["text"])
+                self.assertEqual(title["pos"], (324, 658), "volume title should sit in the lower-centre box")
+                self.assertIn("85", plain(vs))
+                h.press("Y")  # short message takes the same lower-centre zone, newest wins
+                self.assertEqual(h.volume_screen, "", "newest message should replace the volume OSD in retro too")
+                self.assertIn("已收藏 Alpha", plain(h.screen))
+                m = re.search(r"m (\d+) 628 l (\d+) 628 \2 688 \1 688", h.screen)
+                self.assertTrue(m, "retro short message should use the lower-centre zone y628..688")
+
+
 class TestStaticPlatformFiles(AuditTestCase):
     def test_launcher_and_gptk_flags(self):
         sh = (PROJECT / "deploy" / "tern-tv.sh").read_text(encoding="utf-8")

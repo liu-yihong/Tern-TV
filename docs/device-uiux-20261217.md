@@ -49,7 +49,7 @@ Fallout was limited to test scripts too: `p4b` expected 301 rows (actual 300) an
 - `spike/p4b_regression.sh` (scratch HOME `/tmp/tern_reg`, copy of installed src, direct mpv): **16/16 PASS** (`verification/.../p4b_regression_run.txt`). Covers modern startup 633/300/37, settings → 列表 mode toggle, 外观 theme → dos386, clean quit, relaunch with saved settings, source switch to `live`, refresh current source, dead-line → working-line failover with `file-loaded`/`playback-restart`/resume, volume +5/log/save, no Lua errors, no leftover mpv.
 - `spike/p11_feature_regression.sh` (scratch `/tmp/tern_feat11`): **24/24 PASS** (`p11_feature_regression_run.txt`). Covers hidden-group startup (633 channels, 270 rows, 35 tabs), start modes first/auto, playback options, persistent hints + new SELECT cycle, list volume, auto_failover=off, 播放/列表/外观/维护 tabs, aspect change, log source toggle, add-source local copy.
 - The first run of each script failed only on the stale expectations/timing listed above (p4b 15/16, p11 22/24); after the script fixes both are green. Running them copied no state into the installed tree.
-- Off-device suite after the new regressions: **116/116** (64 audit + 34 extras + 18 modules); baseline audit against the pre-fix snapshot 4/55/5.
+- Off-device suite after the new regressions and retro-overlay tests: **118/118** (64 audit + 36 extras + 18 modules); baseline audit against the pre-fix snapshot 4/55/5.
 
 ## Still not verified on hardware
 
@@ -57,3 +57,50 @@ Fallout was limited to test scripts too: `p4b` expected 301 rows (actual 300) an
 - Buffering card after a real mid-playback stall / Wi-Fi-off (F2). The card and countdown are covered off-device; losing Wi-Fi would also cut SSH. Use the audit's Wi-Fi-off check next.
 - 10-minute buffer soak (F12), broken-playlist START → `fallback.conf` exit (F3), a first-time user's button-map test, HDMI crop margins, and Small-text readability at normal holding distance (UI-UX §9).
 - First-run `下载推荐源` was not run to completion (to avoid rewriting the device's real sources); only its buttons and add-source path were exercised.
+
+---
+
+## Second pass — follow-up to the user's physical checks (same day)
+
+The user completed the physical checks (real-controller hold and stick drift, readability, HDMI margins, first-time button map, Wi-Fi-off stall) and reported they matched the expected behaviour. The automatable follow-ups below were then run over SSH.
+
+### 1. Controller hold-repeat and analog safety (U1/U9)
+
+- An isolated `gptokeyb` probe with an evdev virtual gamepad (same tern.gptk, installed private gptokeyb) produced: A → `KEY_C`; a D-pad tap → one `KEY_DOWN`; a **1.8 s D-pad hold → 23** `KEY_DOWN` press/release pairs; a held left-stick Y axis (1.5 s) → **one** `KEY_K` only. This confirms `= repeat` on the D-pad and the one-shot analog mapping emitted by gptokeyb.
+- The earlier **user physical test** is the authoritative end-to-end result for the actual controller and gamepad path. Our integrated virtual-pad attempts under the launcher were inconclusive: gptokeyb did not pick up the synthetic controller in that setup (isolated probe did), so no product change is claimed from those attempts. `/storage/.config/SDL-GameControllerDB/gamecontrollerdb.txt` was restored byte-identical (`8ab14911…b50d55`).
+- Shots `44`–`46` are the virtual-pad attempts (selection unchanged); they are diagnostic, not a pass claim.
+
+### 2. F3 malformed playlist + dead-UI START fallback
+
+- Saved `guovin_api.m3u` (SHA-256 `77c85870…c046841`), appended a channel whose name ends in a lone `0xE2` byte and launched through the real launcher: **804 channels / 332 rows / 38 tabs**, zero Lua errors, UI usable; START opened the menu (`47`, `48`). The playlist was restored byte-identical afterwards.
+- A temporary copy of the launcher pointing at `/tmp/broken_startup.lua` (which raises an error before any key bindings) logged `[broken_startup] Lua error: … simulated startup failure before key bindings`. Pressing START (`q`) via keyinject exited the dead session via `fallback.conf`: **`Exiting... (Quit)`**, `mpv exit rc=0`, no processes left, EmulationStation active. No installed file was changed for this test.
+
+### 3. First-run `下载推荐源` end-to-end
+
+- Ran with an isolated `TERN_TV_DIR=/storage/roms/.tern-uiux-test/firstrun_tv` and a temporary empty saved playlist, so the user's real source directory was untouched.
+- Pressing A on the focused `下载推荐源` button showed `正在更新 7/8：iptvorg_tw.m3u` with `B 取消更新` (`51`), completed all 8 downloads in ~4 s (`source update: ok=8 fail=0 cancelled=false`), and auto-opened `guovin_api` (803 channels) with the modern list (`52`).
+- Cancel and partial-failure variants were covered off-device, not re-run on hardware. The temporary TV directory was removed.
+
+### 4. Controlled mid-playback stall attempt
+
+- Blackholing the playlist host (`173.208.234.146`) had no effect because the HLS media came from `198.204.234.58`. Blackholing the media host produced EOF/error handling, not a `paused-for-cache` transition: log shows `播放中断，正在重连…`, then `end-file reason=error`, `goodline removed after failure: 广东珠江`, `failover next line 2`, and line 2 played (`play-to-loaded: 580 ms`).
+- No buffering card was independently captured this way. The card/countdown are covered off-device, and the **user's Wi-Fi-off test** is the hardware evidence for the buffering path. Both blackhole routes were removed; `ip route` is back to the normal default+LAN entries.
+
+### 5. 10-minute playback soak
+
+- Started 17:39:18 CST on the amber build playing **广东珠江 line 2** (hardware `rkmpp-copy`), 21 samples every 30 s for 600 s; raw CSV is `verification/uiux-device-20261217/soak.csv`.
+- mpv PID `2536424` stayed alive for the whole run and was still the same process at the end; CPU time went 15770 → 55699 ticks = **399.3 s CPU over 600 s = 66.5%** of one core (all threads), block temperature 58.5–60.2 °C with no rising trend (59.05 → 59.61 °C).
+- RSS 231,532 → 236,544 kB, i.e. **+5.0 MB (+2.2%)** over 10 minutes (still rising by ~0.25 MB per 30 s at the end — small but worth a longer soak); no OOM, no process restart.
+- `tern.log` stayed at the same 42 lines (no errors, no failover, no key events), no `Lua error`; `58` (mid) and `59` (end) show the stream still playing at 1920×1080, H 硬解 2.2M, 28 s buffer.
+- Caveat: one 10-minute run on one 1080p stream; this is not the 32 MiB/0-back-buffer long soak (F12) in its original multi-hour sense — launcher already applies those two flags.
+
+### 6. Retro playback overlay gap found and fixed (post-`uiux2`)
+
+- While testing the user's amber theme, the legacy ASS overlay path was still the old one: 10-row `实时信息`, `缓冲中…`, `B/START 返回`, old hint wording and top/old volume layout. This was not covered by the first pass (which checked retro list/settings only) and had been left behind; it is now rewritten:
+  - `播放信息` has the same 7 rows and values as modern (`画面/视频/音频/网速/缓冲/丢帧/音画同步`, frame rate joined to resolution, bitrate to codec);
+  - connecting card respects the 0.3 s visibility flag and shows `正在连接 <name>` / `线路 i/n，已等待 N 秒（最多 T 秒）` / `B 取消` / `→ 换下一条线路`;
+  - buffering card respects the 1 s visibility flag and shows `网络较慢，正在缓冲` + countdown or `正在等待信号恢复`;
+  - paused card `已暂停` with `A 继续 / B 返回`; lower-centre `已收藏 …` messages and `音量` OSD now use the modern 420×60 zone at y 628;
+  - hint strip uses the new map (`B 返回`, `SELECT 信息/隐藏`, `L1/R1 换台`, `X 换线`) and drops items from the end to fit, like modern.
+- Verified on device in amber with Unifont/theme colours: `53` list after fix, `54` banner + new hint strip, `55` seven-row info, `56` lower-centre volume with info card (no overlap). Modern overlays are unchanged and the 118 off-device tests pass (36 extras include the new retro-overlay tests for amber and mono).
+- This changes `tv.lua` after the `uiux2` archive; final archive is **`tern-tv-beta-20261217-uiux3`** (see `release/SHA256SUMS`).

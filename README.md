@@ -12,7 +12,7 @@ It puts the channel list, settings and playback UI inside **one long-lived mpv p
 - Network downloads for adding/updating sources run through mpv subprocesses with progress and cancel; state files are written atomically, volume is debounced and `tern.log` is trimmed.
 - Event identity uses `playlist_entry_id`; `playback-restart` is the first-frame signal; stale events can no longer touch a new channel.
 - Modern UI follows `UI-UX.md`: one shared `src/ui.lua` layout component, one deliberate RGB palette, a yellow focus bar with dark text, mixed Liberation Sans + Droid Sans Fallback (CJK at 1.2×), 13 rows of 44 px, scrolling lists, 4-tab settings, 0.3 s connecting / 1 s buffering cards, fast zapping and the revised wording.
-- Added an off-device LuaJIT harness and **116 automated tests** (`tests/`), updated for the UI/UX revision. Device pass: [docs/device-uiux-20261217.md](docs/device-uiux-20261217.md) (2026-12-17, not every checklist item yet).
+- Added an off-device LuaJIT harness and **118 automated tests** (`tests/`), updated for the UI/UX revision. Device pass: [docs/device-uiux-20261217.md](docs/device-uiux-20261217.md) (2026-12-17, not every checklist item yet).
 
 ## Folders
 
@@ -25,7 +25,7 @@ It puts the channel list, settings and playback UI inside **one long-lived mpv p
 | `docs/phase-16.md` | What changed for audit remediation and how it was verified off-device. |
 | `src/` | Tern TV Lua source (`tv.lua`, `data.lua`, `library.lua`, `bitmap.lua`, glyph atlases). |
 | `deploy/` | Launcher, fallback input bindings, gamepad map, updater, install notes and port image. |
-| `tests/` | Off-device LuaJIT harness, 64 audit tests, 18 module tests, 34 UI/UX & extra-coverage tests, baseline comparison. |
+| `tests/` | Off-device LuaJIT harness, 64 audit tests, 18 module tests, 36 UI/UX & extra-coverage tests, baseline comparison. |
 | `assets/` | Bundled fonts (Liberation Sans + Droid Sans Fallback for modern; Unifont/Fusion Pixel for retro), patched gptokeyb, licence texts. |
 | `tools/` | Release builder (unique build IDs, excludes test probes/samples) and dev deploy helper. |
 | `THIRD_PARTY.md` | Third-party notices, modifications and source availability. |
@@ -52,15 +52,20 @@ python tern-tv/tests/run_tests.py
 
 These tests run the real `src/*.lua` under LuaJIT with a deterministic mpv stub: F1 cache invalidation, F2 EOF/stall recovery, F3 malformed input, F4 async add/update, F5/F6 event identity and first frame, F7/F8 feedback and recents, F10 durability, F11 resume fallback, F13 URL allowlist, F16/F17 grouping/failover, and the UI-UX controls/screens/wording (including fast zapping, tabbed settings, first-run, failure and buffering cards).
 
-## Still to check on the handheld
+## Device checks (completed 2026-12-17)
 
-1. Hold D-pad ↓ in a long list (U1) — per `tern.gptk` repeat.
-2. Play a channel, turn Wi-Fi off; record freeze time and `end-file reason` for the stall path (F2).
-3. Repeat the 10-minute soak with `--demuxer-max-bytes=32MiB --demuxer-max-back-bytes=0` (F12).
-4. Put a broken playlist in place and press START; confirm the fallback input file exits the broken session (F3).
-5. Eyeball the modern typography/focus bar/detail-wrap screens at 1024×768 and judge whether Small text is readable at holding distance; compare `[bench]` render timings before/after the shared-list pass (UI-UX §9).
-6. Try the button map with someone who has not used the app: change channel (↑↓ / L1R1), change line (←→ / X), go back (B/START), hide the info with SELECT.
+The first device pass, the follow-up over SSH and the user's physical checks are recorded in [device-uiux-20261217.md](docs/device-uiux-20261217.md). In short:
+
+1. **U1 hold / analog safety** — user's physical controller pass matched; isolated gptokeyb probe gave 23 D-pad key repeats during a 1.8 s hold and one axis key for a held stick.
+2. **F2 Wi-Fi-off stall** — user's physical pass matched (buffering card/countdown); our controlled host blackhole produced EOF reconnect/failover, not a stall, so the user's check is the hardware evidence for the card.
+3. **F12 soak** — 10-minute 1080p hardware-decode playback: same PID, no errors/failover, RSS 231.5 → 236.5 MB (+5.0 MB), CPU 66.5% of one core, block temp 58.5–60.2 °C. A longer soak is still optional.
+4. **F3 broken playlist** — malformed UTF-8 playlist parsed without error; dead-script START fallback exited cleanly (`mpv exit rc=0`).
+5. **UI/UX §9** — user judged Small text readable and HDMI edges not cropped; bench startup 130–280 ms, render 10–80 ms, stop-to-list 10 ms.
+6. **First-time button map** — user's first-time-user pass completed and matched.
+7. **First run / sources / settings / failure / fast zap** — exercised on hardware; see the device report.
+
+Not re-run on hardware: first-run cancel/partial-failure variants (covered off-device). The licence review in `THIRD_PARTY.md` §2.6 still gates wider publication.
 
 ## Next step
 
-Install a fresh build with `deploy/INSTALL.txt`, run the five device checks above, and only then publish the release more widely after the licence review in `THIRD_PARTY.md`.
+Install the final build with `deploy/INSTALL.txt`; the device checks are complete. Publish more widely only after the licence review in `THIRD_PARTY.md`.
