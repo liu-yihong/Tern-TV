@@ -116,7 +116,8 @@ BUILD ON A PC
   videos/probe scripts; filters gate3a-mpv/SHA256SUMS to the shipped files.
 
 OPTIONAL HARDWARE DECODE (default OFF)
-  设置 → 播放设置 → 硬件解码(实验) → 开(重启), then restart Tern TV.
+ 设置 → 播放 → 硬件解码（实验） → 开, then restart Tern TV. The help line below
+  the list names the decoder currently in use after the restart.
   The default is 关. The private mpv bundle is included at
   ports/tern-tv/gate3a-mpv/ (device SDL 2.28.5 is used; no bundled SDL).
   If the bundle is missing or the private mpv exits non-zero, the launcher

@@ -495,12 +495,22 @@ class LuaHarness:
         self.emit("start-file", {"playlist_entry_id": eid})
         return eid
 
-    def emit_file_loaded(self, entry_id=None):
+    def emit_file_loaded(self, entry_id=None, include_id=True):
+        """Emit file-loaded.  Real mpv sends no playlist_entry_id on this event;
+        pass include_id=False (or use emit('file-loaded', {})) for the real shape."""
+        if not include_id:
+            self.emit("file-loaded", {})
+            return None
         eid = int(entry_id if entry_id is not None else self.entry_id())
         self.emit("file-loaded", {"playlist_entry_id": eid})
         return eid
 
-    def emit_playback_restart(self, entry_id=None):
+    def emit_playback_restart(self, entry_id=None, include_id=True):
+        """Emit playback-restart.  Real mpv sends no playlist_entry_id here either;
+        pass include_id=False (or use emit('playback-restart', {})) for the real shape."""
+        if not include_id:
+            self.emit("playback-restart", {})
+            return None
         eid = int(entry_id if entry_id is not None else self.entry_id())
         self.emit("playback-restart", {"playlist_entry_id": eid})
         return eid

@@ -12,7 +12,7 @@ It puts the channel list, settings and playback UI inside **one long-lived mpv p
 - Network downloads for adding/updating sources run through mpv subprocesses with progress and cancel; state files are written atomically, volume is debounced and `tern.log` is trimmed.
 - Event identity uses `playlist_entry_id`; `playback-restart` is the first-frame signal; stale events can no longer touch a new channel.
 - Modern UI follows `UI-UX.md`: one shared `src/ui.lua` layout component, one deliberate RGB palette, a yellow focus bar with dark text, mixed Liberation Sans + Droid Sans Fallback (CJK at 1.2×), 13 rows of 44 px, scrolling lists, 4-tab settings, 0.3 s connecting / 1 s buffering cards, fast zapping and the revised wording.
-- Added an off-device LuaJIT harness and **113 automated tests** (`tests/`), updated for the UI/UX revision. No test is a substitute for the device checks below.
+- Added an off-device LuaJIT harness and **116 automated tests** (`tests/`), updated for the UI/UX revision. Device pass: [docs/device-uiux-20261217.md](docs/device-uiux-20261217.md) (2026-12-17, not every checklist item yet).
 
 ## Folders
 
@@ -21,10 +21,11 @@ It puts the channel list, settings and playback UI inside **one long-lived mpv p
 | `docs/architecture.md` | The design as currently understood (stock mpv, Lua UI, optional hardware decode). |
 | `docs/audit-remediation.md` | Finding-by-finding audit disposition, verification and remaining device checks. |
 | `docs/ui-ux-remediation.md` | How the UI/UX revision maps to `UI-UX.md` (controls, screens, wording, retro changes, checks). |
+| `docs/device-uiux-20261217.md` | First NGP45HT device pass over the UI-UX build: screenshots index, found/fixed bugs, regression results, remaining checks. |
 | `docs/phase-16.md` | What changed for audit remediation and how it was verified off-device. |
 | `src/` | Tern TV Lua source (`tv.lua`, `data.lua`, `library.lua`, `bitmap.lua`, glyph atlases). |
 | `deploy/` | Launcher, fallback input bindings, gamepad map, updater, install notes and port image. |
-| `tests/` | Off-device LuaJIT harness, 61 audit tests, 18 module tests, 34 UI/UX & extra-coverage tests, baseline comparison. |
+| `tests/` | Off-device LuaJIT harness, 64 audit tests, 18 module tests, 34 UI/UX & extra-coverage tests, baseline comparison. |
 | `assets/` | Bundled fonts (Liberation Sans + Droid Sans Fallback for modern; Unifont/Fusion Pixel for retro), patched gptokeyb, licence texts. |
 | `tools/` | Release builder (unique build IDs, excludes test probes/samples) and dev deploy helper. |
 | `THIRD_PARTY.md` | Third-party notices, modifications and source availability. |

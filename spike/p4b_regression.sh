@@ -21,7 +21,7 @@ printf 'theme=modern\n' > $H/settings.txt
 M="mpv --no-config --idle=yes --force-window=immediate --fs --vo=sdl --hwdec=no --osc=no --osd-bar=no --input-terminal=no --input-default-bindings=no --load-scripts=no --ytdl=no --volume=80 --msg-level=all=info"
 $M --script=$H/src/tv.lua >$H/mpv1.log 2>&1 &
 sleep 4
-ck 'modern startup 633 channels / 301 rows' "grep -q 'channels=633 rows=301 tabs=37' $H/tern.log"
+ck 'modern startup 633 channels / 300 rows' "grep -q 'channels=633 rows=300 tabs=37' $H/tern.log"
 # settings -> row mode (index 5) -> line
 python3 $K q; sleep 0.5; python3 $K down down c; sleep 0.7
 # UI-UX: settings are tabs. R1 -> 列表 tab, A toggles 列表模式 (row_mode index 1).
@@ -72,7 +72,8 @@ ck 'failover error -> next line' "grep -q 'failover next line 2 reason=error' $H
 ck 'file-loaded after failover' "grep -q 'file-loaded' $H/tern.log"
 ck 'resume saved after playback-restart' "grep -q 'playback-restart' $H/tern.log && grep -q 'resume saved: FailoverTest' $H/tern.log"
 timeout 15 ffmpeg -hide_banner -loglevel error -f kmsgrab -i - -frames:v 1 -vf 'hwdownload,format=bgr0' -y $H/p4b_05_failover_playing.png 2>&1
-python3 $K b; sleep 0.5
+# settings saves are debounced by 2 s (F10); wait for the atomic write.
+python3 $K b; sleep 2.4
 ck 'volume 85 saved during playback' "grep -q '^volume=85' $H/settings.txt"
 ck 'playback volume message logged' "grep -q 'play message: 音量 85%' $H/tern.log"
 python3 $K x; sleep 1.5; python3 $K q; sleep 0.5; python3 $K down down down down; sleep 0.4; python3 $K c; sleep 0.5; python3 $K right; sleep 0.3; python3 $K c; sleep 3

@@ -40,7 +40,7 @@
 
 ## Verification
 
-- Off-device LuaJIT harness: **113/113 pass** via `tests/run_tests.py` — 61 audit tests, 34 UI/UX & extra-coverage tests, 18 module tests. The tests run the real `src/*.lua` with the mpv stub and were updated to the revised screens/controls/wording.
-- `tests/run_baseline.py`: the 61-test audit suite against the pre-fix `src/` snapshot gives 4 passed / 52 failed / 5 errors.
+- Off-device LuaJIT harness: **116/116 pass** via `tests/run_tests.py` — 64 audit tests, 34 UI/UX & extra-coverage tests, 18 module tests. The tests run the real `src/*.lua` with the mpv stub and were updated to the revised screens/controls/wording.
+- `tests/run_baseline.py`: the 64-test audit suite against the pre-fix `src/` snapshot gives 4 passed / 55 failed / 5 errors.
 - Device scripts `spike/p4b_regression.sh` and `spike/p11_feature_regression.sh` were updated for tabbed settings, the new SELECT cycle and row positions; they were not run in this sandbox.
-- **Not run on the device:** UI/UX §9 checks (Small-text readability at holding distance, `[bench]` timings before/after, a first-time user completing channel/line/back, HDMI margins) remain. No mockup is claimed as a device screenshot.
+- **Device pass 2026-12-17:** see [device-uiux-20261217.md](device-uiux-20261217.md). The screens, playback/overlay/failure/first-run/settings/add-source flows, fast zapping and amber retro theme were exercised on the NGP45HT; p4b = 16/16 and p11 = 24/24. The pass caught and fixed three real-device issues the stub could not: L1/R1 page crash, real-mpv events without entry ids leaving the connecting card up, and tab-strip overflow / retro heart glyph. Still for the handheld: Wi-Fi-off stall/buffering card, 10-minute soak, D-pad hold-repeat, broken-playlist START fallback, a first-time user's button-map test, and HDMI margin judgement. No mockup is claimed as a device screenshot.

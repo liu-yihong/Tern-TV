@@ -35,12 +35,12 @@ The audit-pass UI was superseded by the full `UI-UX.md` implementation. See [ui-
 
 See [audit-remediation.md](audit-remediation.md) for the per-finding evidence table. Off-device suite:
 
-- `tests/test_audit.py`: **61/61 pass** after updating to the revised UI/UX controls and wording.
+- `tests/test_audit.py`: **64/64 pass** after updating to the revised UI/UX controls and wording.
 - `tests/test_modules.py`: **18/18 pass** (parser, cache, library grouping, bitmap FFI).
 - `tests/test_extras.py`: **34/34 pass** (fonts/palette/tabbed settings/analog safety/drafts/empty wording/etc.).
-- Combined: **113/113 pass** via `tests/run_tests.py`.
-- `tests/run_baseline.py`: the 61-test audit suite against the original `src/` snapshot gives 4 passed / 52 failed / 5 errors — the tests exercise the reported regressions, not current behaviour.
-- No device run was performed in this pass. The audit's four device checks remain listed in the README and are not marked verified here.
+- Combined: **116/116 pass** via `tests/run_tests.py`.
+- `tests/run_baseline.py`: the 64-test audit suite against the original `src/` snapshot gives 4 passed / 55 failed / 5 errors — the tests exercise the reported regressions, not current behaviour.
+- Device pass 2026-12-17: see [device-uiux-20261217.md](device-uiux-20261217.md). The UI/UX screens, playback/failure/first-run/settings flows, retro amber and the updated p4b/p11 regressions were exercised on the NGP45HT; Wi-Fi-off stall, 10-min soak, D-pad hold-repeat and broken-playlist START fallback remain.
 
 ## Known limits / deferred
 

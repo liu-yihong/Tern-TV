@@ -52,4 +52,4 @@ Files were uploaded via the dev helper (`work/tv_migration/bin/dev.py`) to the p
 
 ## Hardware decode option (Gate 3b, 2026-12-17)
 
-`设置 → 播放设置 → 硬件解码(实验)` is default off and requires a Tern restart. Gate3b also adds launcher automatic fallback to /usr/bin/mpv --hwdec=no on missing bundle or non-zero private-mpv exit. The approved optional bundle is installed at `/storage/roms/ports/tern-tv/gate3a-mpv` (system SDL 2.28.5; bundled SDL removed). See `docs/hardware-decode-gate3b.md` and `verification/gate3b_summary.txt`.
+`设置 → 播放 → 硬件解码（实验）` is default off and requires a Tern restart; the help line below the list names the decoder currently in use. Gate3b also adds launcher automatic fallback to /usr/bin/mpv --hwdec=no on missing bundle or non-zero private-mpv exit. The approved optional bundle is installed at `/storage/roms/ports/tern-tv/gate3a-mpv` (system SDL 2.28.5; bundled SDL removed). See `docs/hardware-decode-gate3b.md` and `verification/gate3b_summary.txt`.

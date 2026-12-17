@@ -712,11 +712,28 @@ function draw_bitmap_list()
     local idx = 1
     for i, t in ipairs(tabs) do if t.id == state.tab then idx = i; break end end
     if #tabs > 0 then
-      local first = math.max(1, idx - 3); local last = math.min(#tabs, idx + 3)
+      -- UI-UX.md §7: underline the current tab and fit the strip to the 512 px
+      -- virtual canvas; the glyph atlas has no heart, so retro uses its diamond.
+      local maxw = 504
+      local function tw(i) return c:width(fit(tabs[i].label or tabs[i].id, 110)) end
+      local function span_width(a, b)
+        local total = 0
+        for i = a, b do total = total + tw(i) + ((i < b) and 10 or 0) end
+        if a > 1 then total = total + c:width("<") + 8 end
+        if b < #tabs then total = total + c:width(">") + 8 end
+        return total
+      end
+      local first, last = idx, idx
+      local grew = true
+      while grew do
+        grew = false
+        if first > 1 and span_width(first - 1, last) <= maxw then first = first - 1; grew = true end
+        if last < #tabs and span_width(first, last + 1) <= maxw then last = last + 1; grew = true end
+      end
       local x = 4
       if first > 1 then c:text(x, 30, "<", "accent"); x = x + c:width("<") + 8 end
       for i = first, last do
-        local lab = fit(tabs[i].label, 110)
+        local lab = fit(tabs[i].label or tabs[i].id, 110)
         local on = (i == idx)
         c:text(x, 30, lab, on and "title" or "accent")
         if on then c:fill(x - 2, 44, c:width(lab) + 4, 3, "accent") end
@@ -761,7 +778,7 @@ function draw_bitmap_list()
         local vw = value ~= "" and (c:width(value) + 6) or 0
         local prefix = ""
         if state.lastKey and r.key == state.lastKey then prefix = prefix .. "► " end
-        if lib.isFavorite(r.key) then prefix = prefix .. "♥ " end
+        if lib.isFavorite(r.key) then prefix = prefix .. "♦ " end
         local tx = settings.show_numbers and 46 or 6
         local name = fit(prefix .. ModernUI.display_name(r.name or r.key or ""), 306 - tx - vw)
         if settings.show_numbers then
@@ -926,7 +943,7 @@ function draw_bitmap_modal()
         if sel then c:fill(10, y - 2, 492, 22, "focusBg") end
         local val = sel and ("← " .. row.value .. " →") or row.value
         c:text(16, y, fit(row.label, 300), sel and "focusFg" or "text")
-        c:text(504 - c:width(val), y, val, sel and "focusFg" or "accent")
+        c:text(500 - c:width(val), y, val, sel and "focusFg" or "accent")
       end
       local desc = state.settingsMsg or (rows[sc.index] and rows[sc.index].desc) or ""
       c:text(16, 318, fit(desc, 480), state.settingsMsg and "accent" or "dim")
@@ -1279,16 +1296,35 @@ local function active_tab_index()
 end
 local function render_tab_strip(out)
   local idx = active_tab_index()
-  local first = math.max(1, idx - 3); local last = math.min(#tabs, idx + 3)
-  local cx = 24; local y = 86
+  local y = 86
+  local maxw = 976  -- 1024 screen minus the 24 px side margins (UI-UX §5.1)
+  local function tw(i) return U.width(tabs[i].label or tabs[i].id, 30) end
+  local function span_width(a, b)
+    local total = 0
+    for i = a, b do total = total + tw(i) + ((i < b) and 28 or 0) end
+    if a > 1 then total = total + U.width("<", 30) + 20 end
+    if b < #tabs then total = total + U.width(">", 30) + 20 end
+    return total
+  end
+  -- Grow a window around the current tab only while its measured width fits.
+  -- This keeps the current label visible and prevents a half-cut neighbour or
+  -- an off-screen > arrow on the device's longer group names.
+  local first, last = idx, idx
+  local grew = true
+  while grew do
+    grew = false
+    if first > 1 and span_width(first - 1, last) <= maxw then first = first - 1; grew = true end
+    if last < #tabs and span_width(first, last + 1) <= maxw then last = last + 1; grew = true end
+  end
+  local cx = 24
   if first > 1 then U.text(out, cx, y, "<", 30, U.T.dim, 4, false); cx = cx + U.width("<", 30) + 20 end
   for i = first, last do
     local label = tabs[i].label or tabs[i].id
     local on = (i == idx)
     U.text(out, cx, y, label, 30, on and U.T.text or U.T.dim, 4, on)
-    local tw = U.width(label, 30)
-    if on then U.rect(out, cx - 2, y + 19, math.floor(tw) + 4, 4, U.T.accent) end
-    cx = cx + tw + 28
+    local w = tw(i)
+    if on then U.rect(out, cx - 2, y + 19, math.floor(w) + 4, 4, U.T.accent) end
+    cx = cx + w + 28
   end
   if last < #tabs then U.text(out, cx, y, ">", 30, U.T.dim, 4, false) end
 end
@@ -2339,7 +2375,8 @@ end
 local function page_move(dir)
   local rows = currentRows(); local n = #rows
   if n == 0 then return end
-  local show = THEMES[settings.theme] and SHOW or MODERN_LIST_SHOW
+  -- 13 is the modern channel-list window (UI-UX.md §5.1); SHOW is the retro 15.
+  local show = THEMES[settings.theme] and SHOW or 13
   state.row = math.max(1, math.min(n, state.row + dir * show))
   clamp_view(rows); render()
 end
@@ -3543,8 +3580,11 @@ end
 -- from the previous channel/line must never touch the new stream (audit F5).
 local function event_current(e)
   local eid = e and e.playlist_entry_id
+  -- Real mpv only populates playlist_entry_id on start-file/end-file. The
+  -- file-loaded and playback-restart events carry no id, but are ordered after
+  -- their own start-file; accept them only once a current entry id exists.
   if eid ~= nil then return state.entryId ~= nil and eid == state.entryId end
-  return state.entryId == nil
+  return state.entryId ~= nil
 end
 
 local function handle_stream_failure(reason)

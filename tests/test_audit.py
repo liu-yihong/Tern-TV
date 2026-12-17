@@ -110,6 +110,13 @@ class AuditTestCase(HarnessTestCase):
                 return line
         self.fail("no overlay line starting with %r\ntext: %s" % (prefix, plain(h.screen)[:1500]))
 
+    def selectedListLabel(self, h):
+        """Text of the focused channel-list row (labels are drawn at x=102)."""
+        for line in ass_lines(h.screen):
+            if line["pos"] and line["pos"][0] == 102 and r"\b1" in line["raw"]:
+                return line["text"]
+        self.fail("no focused list row label found\ntext: %s" % plain(h.screen)[:1200])
+
 
 # ============================================================ F1 cache ======
 class TestF1CacheInvalidation(AuditTestCase):
@@ -594,6 +601,48 @@ class TestF6PlaybackRestart(AuditTestCase):
         h.advance(10.2)
         self.assertEqual(h.last_load, ALPHA[1], "opened-only stream must still fail over on timeout")
         self.assertIn("watchdog timeout line 1", h.logs)
+
+    def test_real_mpv_file_loaded_and_playback_restart_carry_no_entry_id(self):
+        # mpv client.c only puts playlist_entry_id on start-file/end-file; the
+        # file-loaded and playback-restart that follow a start-file have no id.
+        h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
+        h.press("DOWN")  # CCTV-2
+        h.press("A")
+        eid = h.emit_start_file()
+        h.advance(0.3)  # the connecting card is delayed by 0.3 s
+        self.assertIn("正在连接", h.screen)
+        h.emit_file_loaded(include_id=False)  # no playlist_entry_id in the event table
+        self.assertIn("正在连接", h.screen, "a no-id file-loaded alone must keep the connecting card (F6)")
+        self.assertNotIn(CCTV[1], h.read_home("goodlines.txt") or "")
+        h.emit_playback_restart(include_id=False)  # no playlist_entry_id in the event table
+        self.assertNotIn("正在连接", h.screen, "a no-id playback-restart after start-file must be accepted")
+        self.assertIn(CCTV[1], h.read_home("goodlines.txt") or "",
+                      "no-id playback-restart should save the good line")
+        self.assertIn(CCTV[1], h.read_home("resume.txt") or "",
+                      "no-id playback-restart should save resume")
+        self.assertIn("play-to-loaded", h.logs, "no-id playback-restart should finish the play bench")
+        self.assertIn("resume saved", h.logs)
+        self.assertIn("playback-restart", h.logs)
+
+    def test_no_id_playback_restart_before_any_start_file_is_ignored(self):
+        h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
+        h.press("A")
+        h.advance(0.3)
+        self.assertIn("正在连接", h.screen)
+        # No start-file has arrived yet, so state.entryId is nil: a no-id event
+        # cannot belong to the current stream and must be ignored.
+        h.emit("playback-restart", {})
+        self.assertIn("正在连接", h.screen, "no-id playback-restart before start-file must be ignored")
+        self.assertNotIn(CCTV[0], h.read_home("goodlines.txt") or "")
+        self.assertNotIn(CCTV[0], h.read_home("resume.txt") or "")
+        self.assertNotIn("play-to-loaded", h.logs)
+        self.assertIn("ignoring stale playback-restart", h.logs)
+        # Once the real start-file arrives, a no-id playback-restart is accepted.
+        h.emit_start_file()
+        h.emit("playback-restart", {})
+        self.assertNotIn("正在连接", h.screen)
+        self.assertIn(CCTV[0], h.read_home("goodlines.txt") or "")
+        self.assertIn("play-to-loaded", h.logs)
 
     def test_playback_restart_for_wrong_entry_is_ignored(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
@@ -1091,6 +1140,23 @@ class TestU7ListScrolling(AuditTestCase):
         self.assertLessEqual(row["pos"][1], 700)
         self.assertIn(r"\b1", row["raw"])
         self.assertNotIn("main", lines)
+
+    def test_l1_r1_page_move_uses_the_modern_13_row_window(self):
+        entries = [("Ch-%03d" % i, "全部", "http://example.test/ch/%d.m3u8" % i) for i in range(1, 301)]
+        h = self.boot(m3u(entries))
+        self.assertOnList(h)
+        self.assertEqual(self.selectedListLabel(h), "Ch-001")
+        h.press("L1")  # already at the top: clamped, and must not raise a Lua error
+        self.assertEqual(self.selectedListLabel(h), "Ch-001")
+        h.press("R1")  # +13 rows -> row 14
+        self.assertEqual(self.selectedListLabel(h), "Ch-014", "R1 should move by the modern 13-row window")
+        self.assertOnList(h, "page move must keep the channel list on screen")
+        self.assertIn("Ch-002", plain(h.screen), "page should scroll the window to rows 2..14")
+        h.press("R1")  # +13 rows -> row 27
+        self.assertEqual(self.selectedListLabel(h), "Ch-027")
+        h.press("L1")  # -13 rows -> row 14
+        self.assertEqual(self.selectedListLabel(h), "Ch-014")
+        self.assertOnList(h)
 
     def test_line_picker_scrolls_and_selection_stays_on_screen(self):
         playlist = m3u([("Multi", "测试", channel_urls("Multi", 20))])

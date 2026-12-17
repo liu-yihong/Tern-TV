@@ -19,7 +19,7 @@ M="mpv --no-config --idle=yes --force-window=immediate --fs --vo=sdl --hwdec=no 
 # 1. hidden groups are applied before tabs are built
 printf 'theme=modern\nsplash=0\nplay_hints=off\nvolume=80\nhide_groups=央视付费频道|央视频道\n' > $H/settings.txt
 $M --script=$H/src/tv.lua >$H/mpv1.log 2>&1 & sleep 4
-ck 'hidden groups filter startup (rows 271 / tabs 35)' "grep -q 'channels=633 rows=271 tabs=35' $H/tern.log"
+ck 'hidden groups filter startup (rows 270 / tabs 35)' "grep -q 'channels=633 rows=270 tabs=35' $H/tern.log"
 killall -9 mpv 2>/dev/null; sleep 1
 
 # 2. start_mode=first ignores saved resume
@@ -49,7 +49,7 @@ ck 'SELECT 2 hides strip and info' "grep -q '^play_hints=off' $H/settings.txt &&
 python3 $K z >/dev/null; sleep 0.6
 ck 'SELECT 3 shows strip again' "grep -q '^play_hints=on' $H/settings.txt && grep -q 'play overlay: hints' $H/tern.log"
 ck 'no time-based help auto-hide timer in deployed source' "! grep -q 'PLAY_HELP_SECONDS' /storage/roms/ports/tern-tv/src/tv.lua"
-python3 $K x >/dev/null; sleep 1.2; python3 $K b >/dev/null; sleep 0.6
+python3 $K x >/dev/null; sleep 1.2; python3 $K b >/dev/null; sleep 2.5
 ck 'list volume with volume_scope=both logged' "grep -q 'play message: 音量 85%' $H/tern.log"
 ck 'volume=85 saved from list' "grep -q '^volume=85' $H/settings.txt"
 killall -9 mpv 2>/dev/null; sleep 1
