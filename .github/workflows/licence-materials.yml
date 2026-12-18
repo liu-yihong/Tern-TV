@@ -1,12 +1,13 @@
 name: Licence materials - runtime texts + source archive
 
 # Manual workflow for AUDIT-5 L.  It checks out the private github-build repo
-# (read-only token), derives the Gate 3a bundle from its accepted gate1b
-# artifact, collects the Ubuntu runtime copyright texts + source packages and
-# builds the release source archive.  No mpv/FFmpeg rebuild.
+# (read-only token), downloads the gate1b-mpv artifact from a Gate 1b workflow
+# run (artifacts are NOT committed to git), derives the Gate 3a bundle from it,
+# collects the Ubuntu runtime copyright texts + source packages and builds the
+# release source archive.  No mpv/FFmpeg rebuild.
 #
-# Setup: add a fine-grained/classic read-only token for the private build repo
-# as repository secret GH_BUILD_TOKEN (Contents: Read).  Then run this workflow
+# Setup: add a fine-grained PAT for the private build repo as repository secret
+# GH_BUILD_TOKEN with Contents: Read AND Actions: Read.  Then run this workflow
 # from the Actions tab and download the two artifacts.
 # If you prefer not to add a secret, run the equivalent workflow directly in
 # the private github-build repo (licence-materials.yml) instead.
@@ -22,6 +23,10 @@ on:
         description: Branch or tag in the private build repository
         required: true
         default: main
+      gate1b_run:
+        description: Gate 1b run number in the private repo (blank = latest successful Gate 1b run)
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -43,14 +48,41 @@ jobs:
           path: github-build
           persist-credentials: false
 
-      - name: Check accepted Gate 1b artifact is present
+      - name: Download gate1b-mpv artifact from a Gate 1b workflow run
+        env:
+          GH_TOKEN: ${{ secrets.GH_BUILD_TOKEN }}
+          BUILD_REPO: ${{ inputs.build_repo }}
+          GATE1B_RUN: ${{ inputs.gate1b_run }}
         run: |
           set -eu
-          if [ ! -d github-build/artifact-gate1b/gate1b-mpv ] || [ ! -f github-build/artifact-gate1b/gate1b-mpv/SHA256SUMS ]; then
-            echo "ERROR: artifact-gate1b/gate1b-mpv is not in the private build repo checkout."
-            echo "Use the full 'Gate 1b - mpv rkmpp/DRM/GLES bundle (aarch64)' workflow in github-build first."
+          if [ -n "$GATE1B_RUN" ]; then
+            RUN_ID=$(gh run list --repo "$BUILD_REPO" --workflow gate1b-mpv.yml --limit 100 --json databaseId,number --jq ".[] | select(.number == $GATE1B_RUN) | .databaseId" | head -n 1)
+            if [ -z "$RUN_ID" ]; then
+              echo "ERROR: Gate 1b run #$GATE1B_RUN was not found in $BUILD_REPO."
+              echo "Check the run number, the private repo name, and that GH_BUILD_TOKEN has Actions: Read."
+              exit 1
+            fi
+          else
+            RUN_ID=$(gh run list --repo "$BUILD_REPO" --workflow gate1b-mpv.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+            if [ -z "$RUN_ID" ] || [ "$RUN_ID" = "null" ]; then
+              echo "ERROR: no successful Gate 1b run found in $BUILD_REPO."
+              echo "Check the workflow name, and that GH_BUILD_TOKEN has Actions: Read; or set gate1b_run."
+              exit 1
+            fi
+          fi
+          echo "Downloading gate1b-mpv artifact from Gate 1b run id $RUN_ID"
+          rm -rf artifact-gate1b-download artifact-gate1b
+          mkdir -p artifact-gate1b-download artifact-gate1b
+          gh run download "$RUN_ID" --repo "$BUILD_REPO" -n gate1b-mpv -D artifact-gate1b-download
+          TAR=$(find artifact-gate1b-download -name 'gate1b-mpv.tar.gz' -type f | head -n 1)
+          if [ -z "$TAR" ]; then
+            echo "ERROR: the gate1b-mpv artifact does not contain gate1b-mpv.tar.gz"
+            find artifact-gate1b-download -maxdepth 3 -type f
             exit 1
           fi
+          tar -xzf "$TAR" -C artifact-gate1b
+          test -f artifact-gate1b/gate1b-mpv/SHA256SUMS
+          (cd artifact-gate1b/gate1b-mpv && sha256sum -c SHA256SUMS >/dev/null)
 
       - name: Install runtime-library mapping dependencies
         run: |
@@ -78,7 +110,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends dpkg-dev
 
       - name: Derive Gate 3a + collect runtime licence texts + Ubuntu sources
-        run: bash github-build/scripts/gate3a_make_bundle.sh --src github-build/artifact-gate1b/gate1b-mpv --out github-build/dist/gate3a-mpv --collect-licenses --runtime-src github-build/dist/runtime-src
+        run: bash github-build/scripts/gate3a_make_bundle.sh --src artifact-gate1b/gate1b-mpv --out github-build/dist/gate3a-mpv --collect-licenses --runtime-src github-build/dist/runtime-src
 
       - name: Build release source archive
         run: bash github-build/scripts/make_source_archive.sh --name tern-tv-source --runtime-src github-build/dist/runtime-src

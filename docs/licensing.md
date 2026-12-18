@@ -86,16 +86,21 @@ The workflow is `.github/workflows/licence-materials.yml` in this repository.
 It needs the read-only token once:
 
 1. Create a fine-grained PAT limited to the private `github-build` repo with
-   **Contents: Read** (a classic PAT with `repo` scope also works). Add it in
+   **Contents: Read and Actions: Read** (a classic PAT with `repo` scope also works;
+   Actions: Read is needed to find/download the gate1b-mpv artifact). Add it in
    Tern TV → **Settings → Secrets and variables → Actions → New repository
    secret** as `GH_BUILD_TOKEN`.
 2. Tern TV → **Actions → Licence materials - runtime texts + source archive →
    Run workflow**. Inputs: `build_repo` (default `liu-yihong/github-build`;
-   change it to the actual owner/name) and `build_ref` (default `main`).
-   The job uses `ubuntu-22.04-arm` (standard arm64 GitHub-hosted runner).
+   change it to the actual owner/name), `build_ref` (default `main`) and
+   `gate1b_run` (the Gate 1b run number, e.g. `8`; leave blank for the latest
+   successful Gate 1b run). The job uses `ubuntu-22.04-arm` (standard arm64
+   GitHub-hosted runner).
 3. It checks out Tern TV (for `LICENSE`), checks out the private build repo,
-   installs the runtime library package set, enables `deb-src`, derives Gate 3a
-   from the accepted `artifact-gate1b/gate1b-mpv`, runs
+   downloads the **gate1b-mpv artifact** from the chosen Gate 1b workflow run
+   (artifacts are runtime files, not in git), extracts it to
+   `artifact-gate1b/gate1b-mpv`, installs the runtime library package set,
+   enables `deb-src`, derives Gate 3a from it, runs
    `scripts/gate3a_make_bundle.sh --src github-build/artifact-gate1b/gate1b-mpv --out github-build/dist/gate3a-mpv --collect-licenses --runtime-src github-build/dist/runtime-src`,
    then `scripts/make_source_archive.sh --name tern-tv-source --runtime-src github-build/dist/runtime-src`.
 4. Success looks like the collector printing `problems: 0` and the job ending
@@ -106,14 +111,16 @@ It needs the read-only token once:
      the pins, patches, scripts/workflow, Ubuntu source packages, `LICENSE`,
      `SOURCES.txt`, `SHA256SUMS`).
 
-`artifact-gate1b/gate1b-mpv` must be committed in the private build repo (its
-first check says so if not). If it is missing, run the full **Gate 1b - mpv
-rkmpp/DRM/GLES bundle (aarch64)** workflow in github-build instead; it rebuilds
-everything and runs the same licence/source steps. (The private repo also
-contains a secret-free copy of the fast workflow, `.github/workflows/licence-materials.yml`,
-with name **Licence materials - runtime texts + source archive (fast, no
-rebuild)**; use that if you prefer not to add a token. Both paths need
-`artifact-gate1b`.)
+Nothing from the Gate 1b run needs to be committed: both workflows download the
+artifact themselves. If the workflow says no successful Gate 1b run was found,
+check the private repo name, the workflow file name and the token's Actions:
+Read permission, or enter the run number (e.g. `8`) in `gate1b_run`. If that
+run predates the current gate1b, run the full **Gate 1b - mpv rkmpp/DRM/GLES
+bundle (aarch64)** workflow again (it also runs the licence/source steps). The
+private repo also contains a secret-free copy of this fast workflow with name
+**Licence materials - runtime texts + source archive (fast, no rebuild)**; it
+uploads the same artifacts and reads the `gate1b-mpv` artifact directly with
+its own `actions: read` token.
 
 ### After either workflow — put the material into the release
 
