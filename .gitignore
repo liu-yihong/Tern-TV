@@ -8,8 +8,10 @@
 *.tar.gz
 *.tgz
 
-# Local build trees / duplicate upstream checkouts
+# Separate private build repository — never commit this folder to the public Tern TV repo
+# (its workflow/scripts/artifacts stay on disk; nothing under it is in git history).
 github-build/
+# Other local build trees / duplicate upstream checkouts
 copilot-repo/
 Claude outputs/
 

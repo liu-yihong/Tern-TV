@@ -1,5 +1,7 @@
 # Tern TV — AUDIT-5 remediation map
 
+> **Repository note (2026-12-18):** `github-build/` is a separate private build repository; it is git-ignored and none of its files are tracked in Tern TV or its history. Paths below prefixed `github-build/` refer to that private repo.
+
 **Audit:** [AUDIT-5.md](../AUDIT-5.md) — 2026-12-18; audited git c8b5e2f, build tern-tv-beta-20261218-uiux15.
 **Remediation builds:** tern-tv-beta-20261218-uiux16-full.zip and tern-tv-beta-20261218-uiux16-lean.zip (Tern TV 2026.12.18 (uiux16)).
 
@@ -37,7 +39,7 @@
 
 Adopted in the tree (full detail: [docs/licensing.md](licensing.md), [THIRD_PARTY.md](../THIRD_PARTY.md)):
 
-- **Own licence:** root LICENSE is the official GNU GPL v3 text from gnu.org (35,149 B, sha256 3972dc97…b36986), project licence GPL-3.0-or-later. SPDX headers now cover all 74 project-owned files via tools/add_spdx_headers.py (--check OK). The generated glyph atlases keep OFL-1.1 and src/pinyin_data.lua keeps MIT. README has a Licence section; THIRD_PARTY §0/§1/§2.4/§2.6/§5 rewritten.
+- **Own licence:** root LICENSE is the official GNU GPL v3 text from gnu.org (35,149 B, sha256 3972dc97…b36986), project licence GPL-3.0-or-later. SPDX headers now cover all project-owned files via tools/add_spdx_headers.py (--check OK; 52 files in a public checkout, 74 while the private build scripts are present). The generated glyph atlases keep OFL-1.1 and src/pinyin_data.lua keeps MIT. README has a Licence section; THIRD_PARTY §0/§1/§2.4/§2.6/§5 rewritten.
 - **gptokeyb option A:** assets/bin/gptokeyb is deleted; no gptokeyb binary is in either zip or payload definitions. deploy/tern-tv.sh now searches /roms/ports/PortMaster/gptokeyb → /storage/roms/ports/PortMaster/gptokeyb → $GAMEDIR/bin/gptokeyb (user-placed) → /usr/bin/gptokeyb (logged WARN: firmware may crash on BACK), then logs gptokeyb_bin=. THIRD_PARTY §1 describes option A.
 - **Runtime texts:** github-build/scripts/collect_runtime_licenses.sh plus gate3a_make_bundle.sh --collect-licenses/--runtime-src and workflow .github/workflows/gate1b-mpv.yml wiring (deb-src, dpkg-dev, collector before SHA256SUMS/tar, source artifact upload). NOT generated for the existing gate3a-mpv artifact: 22.04-arm runner not available here.
 - **Source availability:** assets/SOURCE.txt template (six placeholders, SOURCE.txt in both zips); build_release substitutes {BUILD_ID}, {VARIANT}, {GPL_COMPONENTS} per variant and {SOURCE_URL}/{SOURCE_SHA256}/{CONTACT} from TERN_SOURCE_URL / TERN_SOURCE_SHA256 / TERN_CONTACT or honest defaults; leftover braces fail the build. github-build/scripts/make_source_archive.sh prepares the archive; no source tar was built/published here (upstream tarballs/Ubuntu source packages are not available locally). workflow upload step is added.

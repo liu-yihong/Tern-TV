@@ -16,6 +16,11 @@ PROJECT = HERE.parent
 LICENSE_SHA256 = "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
 GPL2_SHA256 = "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643"
 
+# The private build repo (github-build/) is git-ignored and absent from a public
+# checkout; tests that read its scripts/workflow skip there.
+BUILD_REPO = PROJECT / "github-build"
+HAVE_BUILD_REPO = BUILD_REPO.is_dir()
+
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -99,6 +104,7 @@ class TestNoticesAndWiring(unittest.TestCase):
                        "add_spdx_headers.py", "has not", "SOURCE_URL"):
             self.assertIn(needle, text)
 
+    @unittest.skipUnless(HAVE_BUILD_REPO, "private github-build repo is not present in this checkout")
     def test_collector_runs_before_sums_and_tar_in_bundle_script(self):
         s = (PROJECT / "github-build" / "scripts" / "gate3a_make_bundle.sh").read_text(encoding="utf-8")
         self.assertIn("collect_runtime_licenses.sh", s)
@@ -111,6 +117,7 @@ class TestNoticesAndWiring(unittest.TestCase):
         self.assertIn("licenses/runtime/LIBRARIES.tsv", s)
         self.assertIn("runtime-src must be outside OUT_DIR", s)
 
+    @unittest.skipUnless(HAVE_BUILD_REPO, "private github-build repo is not present in this checkout")
     def test_collector_and_workflow_wiring(self):
         c = (PROJECT / "github-build" / "scripts" / "collect_runtime_licenses.sh").read_text(encoding="utf-8")
         for needle in ("LIBRARIES.tsv", "dpkg -S", ".copyright", "apt-get source --download-only", "--sources", "built-from-source"):
@@ -123,6 +130,7 @@ class TestNoticesAndWiring(unittest.TestCase):
                         "collector step must precede the source-archive step")
         self.assertLess(w.index("Derive Gate 3a candidate"), w.index("Upload Gate 3a mpv candidate"))
 
+    @unittest.skipUnless(HAVE_BUILD_REPO, "private github-build repo is not present in this checkout")
     def test_source_archive_helper_contents(self):
         s = (PROJECT / "github-build" / "scripts" / "make_source_archive.sh").read_text(encoding="utf-8")
         for needle in ("SOURCES.txt", "ubuntu-sources", "gate1b_patch_rkmpp_hwconfig.sh", "gate1b_patch_mpv_rkmpp.sh",
@@ -147,7 +155,8 @@ class TestSpdxHeaders(unittest.TestCase):
         self.assertIn("tools/add_spdx_headers.py", rels)
         self.assertIn("deploy/tern-tv.sh", rels)
         self.assertIn("deploy/update_sources.sh", rels)
-        self.assertIn("github-build/scripts/gate3a_make_bundle.sh", rels)
+        if HAVE_BUILD_REPO:
+            self.assertIn("github-build/scripts/gate3a_make_bundle.sh", rels)
         self.assertTrue(any(r.startswith("tests/test_") for r in rels))
         for excluded in ("src/glyphs_fallback.lua", "src/glyphs_fusion.lua", "src/glyphs_unifont.lua",
                          "src/pinyin_data.lua"):

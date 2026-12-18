@@ -1,5 +1,7 @@
 # Tern TV — licences, third-party components and source
 
+> **Repository note (2026-12-18):** `github-build/` is a separate **private build repository**. It is git-ignored and is not part of the public Tern TV repository or its history; all `github-build/...` paths in this file refer to that private repo. The GitHub Actions runbook is in [docs/licensing.md](docs/licensing.md#run-the-licence-material-workflow-on-githubcom).
+
 Applies to Tern TV beta zips built from this tree after the AUDIT-5 licence
 package (2026-12-18) in addition to the 2026-12-17 audit remediation (F14,
 F22) and the uiux14 text additions. It lists each third-party component
