@@ -1,0 +1,41 @@
+--- a/deploy/update_sources.sh	2026-12-18 17:05:06.626847031 +0000
++++ b/deploy/update_sources.sh	2026-12-18 17:05:16.878827098 +0000
+@@ -79,6 +79,22 @@
+ trap cleanup 0
+ trap on_signal 1 2 15
+ 
++# Programme-guide readiness (investigation only; no network, no effect on the
++# playlists). One line per successfully updated source in $TV/.guide_sources.log:
++#   <name> entries=<n> tvg-id=<n> tvg-name=<n> guide=<x-tvg-url|none>
++# The dotfile name keeps it out of the app's source list.
++GUIDE_LOG="$TV/.guide_sources.log"
++guide_stats() {
++  awk -v name="$1" '
++    { sub(/\r$/, "") }
++    !hdr && /^#EXTM3U/ { hdr = 1
++      if (match($0, /(x-tvg-url|url-tvg|tvg-url)="[^"]*"/)) { u = substr($0, RSTART, RLENGTH); sub(/^[^"]*"/, "", u); sub(/"$/, "", u) } }
++    /^#EXTINF/ { m3u = 1; e++; if ($0 ~ /tvg-id="[^"]+"/) i++; if ($0 ~ /tvg-name="[^"]+"/) n++; next }
++    !m3u && /,/ && /:\/\// && !/#genre#/ { e++ }
++    END { printf "%s entries=%d tvg-id=%d tvg-name=%d guide=%s\n", name, e, i, n, (u == "" ? "none" : u) }
++  ' "$2" >> "$GUIDE_LOG" 2>/dev/null || true
++}
++
+ # Start the given downloader in the background so the cancel file can stop it
+ # promptly. Returns the downloader's exit status, or 2 when cancel killed it.
+ run_fetch() {
+@@ -162,6 +178,7 @@
+   fi
+   chmod 644 "$tmp" 2>/dev/null || true
+   if mv -f "$tmp" "$TV/$name" 2>/dev/null; then
++    guide_stats "$name" "$TV/$name"
+     echo "OK $name $size bytes"
+     OK=$((OK + 1))
+     progress "PROGRESS $INDEX $TOTAL $name ok"
+@@ -184,6 +201,7 @@
+ if [ -n "$PID_FILE" ]; then printf '%s\n' "$$" > "$PID_FILE" 2>/dev/null || true; fi
+ if [ -n "$PROGRESS_FILE" ]; then : > "$PROGRESS_FILE" 2>/dev/null || true; fi
+ progress "PROGRESS 0 $TOTAL starting"
++printf '# %s\n' "$(date '+%Y-%m-%d %H:%M')" > "$GUIDE_LOG" 2>/dev/null || true
+ 
+ update_one guovin_api.m3u "https://guovin.github.io/iptv-api/result.m3u"
+ update_one guovin_full.m3u "https://raw.githubusercontent.com/Guovin/iptv-api/gd/output/result.m3u"
