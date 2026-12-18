@@ -8,7 +8,7 @@ local W, H = 1024, 768
 local SHOW = 15
 local BUFFER_SWITCH_SECONDS = tonumber(os.getenv("TERN_BUFFER_TIMEOUT")) or 12
 local APP_VERSION = "2026.12.18"
-local APP_BUILD = "uiux8"
+local APP_BUILD = "uiux9"
 local BUFFER_LONG_SECONDS = tonumber(os.getenv("TERN_BUFFER_LONG_TIMEOUT")) or 60
 local STABLE_RESET_SECONDS = tonumber(os.getenv("TERN_STABLE_RESET_SECONDS")) or 30
 package.path = HOME .. "/src/?.lua;" .. package.path
@@ -183,7 +183,7 @@ local state = { tab = tabs[3] and tabs[3].id or (tabs[1] and tabs[1].id), row = 
   banner = nil, playMsg = nil, bannerSeq = 0, playMsgSeq = 0,
   paused = false, connecting = nil, connectingSeq = 0, volumeOsd = nil, volumeSeq = 0,
   help = false, help_pending = false, logView = nil, sourceAdd = nil,
-  stats = false, statsData = nil }
+  stats = false, statsData = nil, lastRow = nil, prevPlay = nil, sleepSeq = 0, sleepDeadline = nil }
 
 local SETTINGS_COUNT = 16
 local SETTINGS_SHOW = 13
@@ -255,7 +255,7 @@ local THEMES = {
   green = theme_from_pal("green", "Unifont", 0.68),
   mono = theme_from_pal("mono", "Unifont", 0.75),
 }
-local settings = { theme = "modern", timeout = 20, goodlines = true, show_numbers = true, row_mode = "channel", scanlines = false, splash = true, splash_seconds = 1, splash_detail = true, hide_groups = "", start_mode = "resume", channel_banner = true, play_hints = "on", volume_scope = "play", auto_failover = true, aspect = "keep", bitrate = 0, decode = "quality", play_info = "off", hwdec = false, volume = 80, source = "" }
+local settings = { theme = "modern", timeout = 20, goodlines = true, show_numbers = true, row_mode = "channel", scanlines = false, splash = true, splash_seconds = 1, splash_detail = true, hide_groups = "", start_mode = "resume", channel_banner = true, play_hints = "on", volume_scope = "play", auto_failover = true, aspect = "keep", bitrate = 0, decode = "quality", play_info = "off", hwdec = false, sleep_timer = 0, volume = 80, source = "" }
 do
   local f = io.open(SETTINGS_PATH, "r")
   if f then
@@ -282,7 +282,8 @@ do
       elseif k == "bitrate" then settings.bitrate = tonumber(v) or 0
       elseif k == "decode" then settings.decode = v
       elseif k == "play_info" then settings.play_info = (v == "on") and "on" or "off"
-      elseif k == "hwdec" then settings.hwdec = (v == "1" or v == "true") end
+      elseif k == "hwdec" then settings.hwdec = (v == "1" or v == "true")
+      elseif k == "sleep_timer" then settings.sleep_timer = tonumber(v) or 0 end
     end
     f:close()
   end
@@ -300,6 +301,9 @@ if settings.play_info ~= "on" and settings.play_info ~= "off" then settings.play
 if settings.hwdec ~= true then settings.hwdec = false end
 if settings.splash_seconds ~= 1 and settings.splash_seconds ~= 2 and settings.splash_seconds ~= 3 and settings.splash_seconds ~= 5 then settings.splash_seconds = 1 end
 if settings.splash_detail ~= true then settings.splash_detail = false end
+local SLEEP_TIMER_ORDER = { 0, 15, 30, 60, 90, 120 }
+local SLEEP_TIMER_NAMES = { [0] = "关", [15] = "15 分钟", [30] = "30 分钟", [60] = "60 分钟", [90] = "90 分钟", [120] = "120 分钟" }
+if not SLEEP_TIMER_NAMES[tonumber(settings.sleep_timer) or 0] then settings.sleep_timer = 0 else settings.sleep_timer = tonumber(settings.sleep_timer) end
 settings.volume = math.max(0, math.min(100, tonumber(settings.volume) or 80))
 local START_MODE_ORDER = { "resume", "auto", "first" }
 local TIMEOUT_VALUES = { 10, 15, 20, 30 }
@@ -422,6 +426,7 @@ local function save_settings()
     "auto_failover=" .. (settings.auto_failover and "1" or "0"), "aspect=" .. tostring(settings.aspect or "keep"),
     "bitrate=" .. tostring(settings.bitrate or 0), "decode=" .. tostring(settings.decode or "quality"),
     "play_info=" .. tostring(settings.play_info or "off"), "hwdec=" .. (settings.hwdec and "1" or "0"),
+    "sleep_timer=" .. tostring(tonumber(settings.sleep_timer) or 0),
     "volume=" .. tostring(settings.volume), "source=" .. tostring(settings.source or ""),
   }
   write_atomic(SETTINGS_PATH, table.concat(lines, "\n") .. "\n")
@@ -678,11 +683,17 @@ function draw_bitmap_list()
     local right = (gidx > 0) and string.format("第 %d / %d 组", gidx, gtotal) or (state.tab == "fav" and "收藏" or "最近")
     local headTitle = sourceName
     if #channels == 0 then headTitle = state.loadError and "无法读取节目源" or "还没有节目源"; right = "" end
-    -- Mascot needs the full top row: header grows 52 -> 59 virtual px, the tab
-    -- strip moves from 29 to 36 and the panels start at 59 (bottom stays 352).
-    c:fill(0, 0, 512, 59, "panel2")
+    -- Retro canvas pixels are doubled on the 1024x768 screen, so sleek x1 here
+    -- is the same 46x32 screen size as modern's sleek x2 (user feedback: the
+    -- retro corner logo must not be twice as large as modern).  With a 16 px
+    -- logo the original 52 px header and tab positions fit again.
+    c:fill(0, 0, 512, 52, "panel2")
     local headX = 4
-    if Mascot then Mascot.bitmap(c, settings.theme, "sleek", 4, 2, 2); headX = 58 end
+    if Mascot then
+      local mw, mh = Mascot.size(settings.theme, "sleek", 1)
+      Mascot.bitmap(c, settings.theme, "sleek", 4, math.floor(5 + (16 - mh) / 2), 1)
+      headX = 4 + mw + 5
+    end
     c:text(headX, 5, fit(headTitle, 300 - (headX - 4)), "title")
     if right ~= "" then c:text(508 - c:width(right), 5, right, "accent") end
     local idx = 1
@@ -707,25 +718,25 @@ function draw_bitmap_list()
         if last < #tabs and span_width(first, last + 1) <= maxw then last = last + 1; grew = true end
       end
       local x = 4
-      if first > 1 then c:text(x, 37, "<", "accent"); x = x + c:width("<") + 8 end
+      if first > 1 then c:text(x, 30, "<", "accent"); x = x + c:width("<") + 8 end
       for i = first, last do
         local lab = fit(ModernUI.display_group(tabs[i].label or tabs[i].id), 110)
         local on = (i == idx)
-        -- Shifted down with the taller mascot header: glyph rows 36..51, one
-        -- clear row 52, underline 53..54, divider 56.
-        c:text(x, 36, lab, on and "title" or "accent")
-        if on then c:fill(x - 2, 53, c:width(lab) + 4, 2, "accent") end
+        -- Original 52 px header geometry: glyph rows 29..44, clear row 45,
+        -- underline 46..47, divider 49.
+        c:text(x, 29, lab, on and "title" or "accent")
+        if on then c:fill(x - 2, 46, c:width(lab) + 4, 2, "accent") end
         x = x + c:width(lab) + 10
       end
-      if last < #tabs then c:text(x, 37, ">", "accent") end
+      if last < #tabs then c:text(x, 30, ">", "accent") end
     end
-    c:fill(4, 56, 504, 1, "dim")
+    c:fill(4, 49, 504, 1, "dim")
     -- UX6: empty favourites/recents use the full pane; no empty side panel.
     if #rows > 0 then
-      c:frame(2, 59, 310, 293, "frame")
-      c:frame(316, 59, 194, 293, "frame")
+      c:frame(2, 52, 310, 300, "frame")
+      c:frame(316, 52, 194, 300, "frame")
     else
-      c:frame(2, 59, 508, 293, "frame")
+      c:frame(2, 52, 508, 300, "frame")
     end
     if #rows == 0 then
       local msg
@@ -733,7 +744,7 @@ function draw_bitmap_list()
       elseif state.tab == "fav" then msg = "还没有收藏。在频道上按 Y 即可收藏。"
       elseif state.tab == "recent" then msg = "还没有播放记录。看过的频道会出现在这里。"
       else msg = "这个分组没有频道。" end
-      c:text(16, 74, fit(msg, 480), "dim")
+      c:text(16, 68, fit(msg, 480), "dim")
       if Mascot and (state.tab == "fav" or state.tab == "recent") then
         local f = Mascot.frame("idle_cute", uptime_ms())
         local mw = Mascot.size(settings.theme, f, 4)
@@ -743,7 +754,7 @@ function draw_bitmap_list()
       local last = math.min(#rows, state.top + SHOW - 1)
       for i = state.top, last do
         local r = rows[i]
-        local y = 64 + (i - state.top) * 19
+        local y = 57 + (i - state.top) * 19
         local sel = (i == state.row)
         if sel then c:fill(3, y - 1, 308, 18, "focusBg") end
         local fg = sel and "focusFg" or "text"
@@ -773,7 +784,7 @@ function draw_bitmap_list()
         if #cur > 0 then nameLines[#nameLines + 1] = table.concat(cur) end
         if #nameLines == 0 then nameLines[1] = "" end
         if #nameLines > 4 then nameLines = { nameLines[1], nameLines[2], nameLines[3], fit(nameLines[4] .. "…", 178) } end
-        local dy = 65
+        local dy = 58
         for _, nl in ipairs(nameLines) do c:text(324, dy, nl, "title"); dy = dy + 22 end
         dy = dy + 8
         local graw = r.group or "未分组"
@@ -1180,6 +1191,7 @@ local function settings_rows(tab)
     add("bitrate", "码率上限", BITRATE_NAMES[tonumber(settings.bitrate) or 0] or "不限", "限制多码率 HLS 的最大带宽；单码率源不受影响，不限表示不限制。")
     add("decode", "卡顿时降低画质", DECODE_NAMES[settings.decode] or "画质优先", "流畅优先会跳过部分画面运算，适合卡顿的设备；画质优先不跳过。")
     add("hwdec", "硬件解码（实验）", settings.hwdec and "开" or "关", "降低处理器占用。重新打开 Tern TV 后生效，当前使用：" .. decoder_label() .. "。")
+    add("sleep_timer", "睡眠定时", SLEEP_TIMER_NAMES[tonumber(settings.sleep_timer) or 0] or "关", "开始播放后计时，到点自动停止播放；每次从列表开始播放重新计时。")
   elseif tab == "list" then
     add("row_mode", "列表模式", settings.row_mode == "line" and "每条线路一行" or "每频道一行", "每条线路一行时，同一频道的线路会分别列出。")
     add("show_numbers", "显示序号", settings.show_numbers and "开" or "关", "在频道前显示当前列表的序号。")
@@ -1229,6 +1241,7 @@ local function settings_change(id, dir)
   elseif id == "play_hints" then settings.play_hints = settings_cycle(HINT_MODE_ORDER, settings.play_hints, dir); state.settingsMsg = "操作提示: " .. tostring(HINT_MODE_NAMES[settings.play_hints])
   elseif id == "play_info" then settings.play_info = (settings.play_info == "on") and "off" or "on"; state.settingsMsg = "播放信息: " .. (settings.play_info == "on" and "开" or "关")
   elseif id == "volume_scope" then settings.volume_scope = settings_cycle(VOLUME_SCOPE_ORDER, settings.volume_scope, dir); state.settingsMsg = "音量显示: " .. tostring(VOLUME_SCOPE_NAMES[settings.volume_scope])
+  elseif id == "sleep_timer" then settings.sleep_timer = settings_cycle(SLEEP_TIMER_ORDER, tonumber(settings.sleep_timer) or 0, dir); state.settingsMsg = "睡眠定时: " .. tostring(SLEEP_TIMER_NAMES[tonumber(settings.sleep_timer) or 0] or "关") .. (tonumber(settings.sleep_timer) ~= 0 and "（开始播放后计时）" or "")
   else changed = false end
   if not changed then return false end
   save_settings(); log("setting changed"); return true
@@ -1946,6 +1959,12 @@ function draw_modern_overlay()
     U.text(out, bx + 18, by + 29, U.fit(ModernUI.display_name(state.banner.name or ""), 28, 236), 28, T.text, 4, true)
     U.text(out, bx + bw - 18, by + 29, string.format("线路 %d/%d", tonumber(state.banner.line) or 1, tonumber(state.banner.count) or 1), 24, T.accent, 6, false)
   end
+  -- START is the previous-channel button.  It has its own top-centre chip (the
+  -- 7-item hint bar is already full); it obeys the hint visibility toggle.
+  if state.prevPlay and state.help and not connecting_shown then
+    U.box(out, 432, 30, 160, 46, T.panel, T.line)
+    U.text(out, 512, 53, "START 上一台", 24, T.accent, 5, false)
+  end
   if connecting_shown then
     local c = state.connecting
     local elapsed = math.max(0, math.floor((uptime_ms() - (c.started or uptime_ms())) / 1000))
@@ -2031,6 +2050,10 @@ function draw_play_overlay()
     local x, y, w, h = 24, 24, 400, 58
     add_overlay_box(lines, x, y, w, h, st)
     lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs%d\b1\bord0\shad0\fn%s\c&H%s&}%s{\c&H%s&}%s]], x + 18, y + 14, fs, st.font, st.fg, esc(name), st.accent, esc(suffix))
+  end
+  if state.prevPlay and state.help and not cshow then
+    add_overlay_box(lines, 432, 30, 160, 46, st)
+    lines[#lines + 1] = string.format([[{\an5\pos(512,53)\fs24\b1\bord0\shad0\fn%s\c&H%s&}START 上一台]], st.font, st.accent)
   end
   if cshow then
     local count = tonumber(c.count) or 1
@@ -2483,12 +2506,22 @@ play_line = function(row, li, isSameLineRetry)
   mp.add_timeout(0.10, loader_tick)
 end
 
+local arm_sleep_timer
 local function play_row(row, idx, keepList, forcedLi)
   if not row then return end
+  local was_playing = state.playing
   local listRow = row
   local logical = row
   if settings.row_mode == "line" and lib.logicalRow then
     logical = lib.logicalRow(allRows, row) or row
+  end
+  -- Previous-channel toggle: remember the channel being left.  state.playRow is
+  -- the channel on screen (or the pending one); after a stop it is nil, so fall
+  -- back to the last successfully loaded channel.  Line/failover switches call
+  -- play_line directly and never overwrite this.
+  local leaving = state.playRow or state.lastRow
+  if leaving and leaving.key ~= logical.key then
+    state.prevPlay = { key = leaving.key, group = leaving.group }
   end
   if not keepList then
     state.playList = currentRows()
@@ -2509,6 +2542,25 @@ local function play_row(row, idx, keepList, forcedLi)
   state.lastKey = logical.key or row.key
   lib.pushRecent(logical.key or row.key)
   play_line(logical, li)
+  if not was_playing then arm_sleep_timer() end
+end
+
+local function play_previous()
+  local p = state.prevPlay
+  if not p or not p.key then toast_render("没有上一台"); return end
+  local function matches(r) return r and r.key == p.key and (r.group or "") == (p.group or "") end
+  local rows = state.playList or currentRows()
+  local found, idx
+  for i, r in ipairs(rows) do if matches(r) then found = r; idx = i; break end end
+  local keep = state.playList ~= nil
+  if not found then
+    rows = currentRows()
+    for i, r in ipairs(rows) do if matches(r) then found = r; idx = i; break end end
+    keep = false
+  end
+  if not found then toast_render("上一台不在当前分组"); return end
+  -- play_row remembers the channel we are leaving, so START toggles back again.
+  play_row(found, idx, keep)
 end
 
 local function play_selected()
@@ -2580,6 +2632,28 @@ local function stop_playback()
     end
     mp.add_timeout(0.1, function() poll_idle(1) end)
   end
+end
+
+-- Sleep timer: starts when playback begins from the list (not on zapping or a
+-- line switch); repeated starts replace the previous deadline.  The setting is
+-- the viewing-session length, so the next session counts the full value again.
+arm_sleep_timer = function()
+  state.sleepSeq = state.sleepSeq + 1
+  local seq = state.sleepSeq
+  state.sleepDeadline = nil
+  local mins = tonumber(settings.sleep_timer) or 0
+  if mins <= 0 then return end
+  state.sleepDeadline = uptime_ms() + mins * 60000
+  log("sleep timer armed: " .. tostring(mins) .. " min")
+  mp.add_timeout(mins * 60, function()
+    if state.sleepSeq ~= seq then return end
+    state.sleepSeq = state.sleepSeq + 1
+    state.sleepDeadline = nil
+    if not state.playing or state.stopping then return end
+    log("sleep timer fired: stopping playback")
+    set_toast("睡眠定时已到，已停止播放")
+    stop_playback()
+  end)
 end
 
 local function switch_line(dir)
@@ -2701,7 +2775,8 @@ local function on_play_key(k)
   if k == "LEFT" then switch_line(-1); return true end
   if k == "RIGHT" then switch_line(1); return true end
   if k == "z" then cycle_play_overlay(); return true end
-  if k == "x" or k == "q" then stop_playback(); return true end
+  if k == "x" then stop_playback(); return true end
+  if k == "q" then play_previous(); return true end
   if k == "p" then switch_line(1); return true end
   if k == "l" or k == "r" then
     state.bench_zap = uptime_ms()
@@ -2874,7 +2949,7 @@ local function settings_key(k)
       state.confirm = { title = "恢复默认设置？", text = "收藏和播放记录会保留。", cancel_label = "取消", ok_label = "恢复默认", index = 1, on_ok = function()
         settings.theme = "modern"; settings.timeout = 20; settings.goodlines = true; settings.show_numbers = true; settings.row_mode = "channel"; settings.scanlines = false; settings.splash = true; settings.splash_seconds = 1; settings.splash_detail = true
         settings.hide_groups = ""; settings.start_mode = "resume"; settings.channel_banner = true; settings.play_hints = "on"; settings.volume_scope = "play"
-        settings.auto_failover = true; settings.aspect = "keep"; settings.bitrate = 0; settings.decode = "quality"; settings.play_info = "off"; settings.hwdec = false
+        settings.auto_failover = true; settings.aspect = "keep"; settings.bitrate = 0; settings.decode = "quality"; settings.play_info = "off"; settings.hwdec = false; settings.sleep_timer = 0
         state.help = false; state.help_pending = false; state.stats = false; state.statsData = nil
         rebuild_row_mode(); save_settings(); apply_playback_options(); state.settingsMsg = "已恢复默认设置"; log("settings reset")
         if state.settings then state.settings.tab = "play"; state.settings.index = 1; state.settings.top = 1 end
@@ -3535,6 +3610,7 @@ mp.register_event("playback-restart", function(e)
   end)
   local r = state.playRow
   if r then
+    state.lastRow = r
     local ch = channels[r.lines[state.lineIdx] or 0] or channels[r.first]
     if ch and settings.goodlines then goodlines[r.key] = ch.url; save_goodlines() end
     if ch then save_resume(ch, r) end

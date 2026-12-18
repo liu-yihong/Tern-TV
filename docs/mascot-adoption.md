@@ -1,6 +1,6 @@
-# Tern TV mascot adoption — `uiux8` (2026-12-18)
+# Tern TV mascot adoption — `uiux8`, retro logo corrected in `uiux9` (2026-12-18)
 
-The art package in [`mascot/`](../mascot/README.md) is now wired into the app, tested and deployed. Build: **`tern-tv-beta-20261218-uiux8`** (`Tern TV 2026.12.18 (uiux8)`).
+The art package in [`mascot/`](../mascot/README.md) is now wired into the app, tested and deployed. Initial build: **`tern-tv-beta-20261218-uiux8`** (`Tern TV 2026.12.18 (uiux8)`). Current build: **`tern-tv-beta-20261218-uiux9`** — uiux9 corrects the retro corner logo to `sleek ×1` (same 46×32 screen px as modern; original 52 px header restored) after user feedback; other uiux9 features are in [uiux9-features.md](uiux9-features.md).
 
 ## What was in the package
 
@@ -32,7 +32,7 @@ Art verification: the ASCII rows + `M.outlined()` reproduced the supplied modern
 
 | Place | Sprite / scale | Implementation |
 |---|---|---|
-| List header, before the source name | `sleek` ×2 | Modern: at (24,20), source title shifts to x=80. Retro: header grew **52 → 59** virtual px; sleek at (4,2); tabs moved to y36 (underline 53–54, divider 56), panels start y59 (height 293) and rows start y64, so the mascot no longer overlaps `♦收藏` (first attempt shot 101; fixed shot 102). |
+| List header, before the source name | modern `sleek` ×2; retro `sleek` ×1 | Modern at (24,20), source title shifts to x=80 (reads 46×32 screen px). Retro canvas pixels are doubled, so **×1** is the same 46×32 screen logo. uiux8 briefly used ×2 there with a taller 59 px header (shots 101/102); user feedback was that the retro corner logo was too big, so **uiux9 restores sleek ×1 and the original 52 px header** (tabs y29, underline 46–47, divider 49, panels 52, rows 57) — no overlap. |
 | Side panel bottom corner, when there is space | `glide_up` ×4, `_dim` | Modern at right/bottom inside panel when `sy` leaves 12 px; retro at (504−mw, 344−mh) when detail text leaves 6 px. Uses `modern_dim`/`amber_dim` or the derived dim palette. |
 | Splash | `idle_sleek` ×4 (detail) / ×5 (compact) | Detail: top-right of the boot card; compact: centred above the Tern TV title. Driven by the splash ticker with elapsed time. |
 | About | `idle_sleek` ×4 | Modern panel bottom-right; retro modal bottom-right; idle ticker repaints every 160 ms. |

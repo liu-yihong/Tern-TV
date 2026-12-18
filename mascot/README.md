@@ -34,7 +34,7 @@ Pixel tern in two styles. **Sleek** is the brand: icon, list header, splash and 
 ## Adopted in uiux8 (2026-12-18)
 
 - Runtime: [`src/mascot.lua`](../src/mascot.lua) (rows/timelines/palettes + renderer), [`src/bitmap.lua`](../src/bitmap.lua) `Canvas:fill_hex`, wired into `src/tv.lua`; full design and evidence in [`docs/mascot-adoption.md`](../docs/mascot-adoption.md).
-- List header sleek ×2; side-panel dim glide ×4; splash `idle_sleek` ×4/×5; About `idle_sleek` ×4; connecting-card animated loader ×3 (card 620×212); first-run `perch_cute` ×4; empty 收藏/最近 `idle_cute` ×4. No mascot over playing video.
-- Retro header grew 52 → 59 virtual px for the mascot so it clears the tab strip; the artwork itself is unchanged.
+- List header: modern sleek ×2 (46×32 screen px), retro sleek ×1 (the retro canvas doubles pixels, so this is also 46×32 screen px); side-panel dim glide ×4; splash `idle_sleek` ×4/×5; About `idle_sleek` ×4; connecting-card animated loader ×3 (card 620×212); first-run `perch_cute` ×4; empty 收藏/最近 `idle_cute` ×4. No mascot over playing video.
+- uiux8 first used sleek ×2 and a 59 px retro header; user feedback said the retro corner logo was too big. **uiux9 uses sleek ×1 and restores the original 52 px header** (tabs y29, underline 46–47, divider 49, panels 52); the artwork itself is unchanged.
 - `deploy/tern-tv.png` is now `mascot/tern-tv.png` (EmulationStation image); `deploy/icons/` carries the 64/128/256/512 icons and `deploy/make_icon.py` copies them from this folder.
 - Green/DOS386/mono dim colours are derived at runtime (62 % toward the theme background, outline off) because only `modern_dim`/`amber_dim` are supplied.

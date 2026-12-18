@@ -1,3 +1,14 @@
+## 2026-12-18 — uiux9: retro logo size, 2 h 10 min soak PASS, previous channel, sleep timer
+
+Build `tern-tv-beta-20261218-uiux9` (`Tern TV 2026.12.18 (uiux9)`). Full detail: [docs/uiux9-features.md](docs/uiux9-features.md).
+
+- **Retro corner logo (user feedback):** retro canvas pixels are doubled, so uiux8's header `sleek ×2` was 4× screen px and looked twice as big as modern's `sleek ×2`. uiux9 uses **retro `sleek ×1`** (46×32 screen px, the same as modern), and restores the original **52 px header** (tabs y29, underline 46–47, divider 49, panels y52, rows y57, details y58); the uiux8 59 px header/tab shift is reverted. Regression: mascot test ≤24×16 virtual px + bitmap tab text. Device proof: mono list shot 120.
+- **Soak acceptance — PASS:** 2 h 10 min (131 samples, 7809 s span) on NGP45HT, mono theme, CCTV-4 line 1/5, rkmpp-copy. Seven 12 s default-route outages were all recovered on **line 1** (`eof reconnect same line 1` → `playback-restart`, then `stable playback 30s; line-try memory reset to line 1`); one mpv PID throughout; RSS 173.2–213.4 MB; temp 57.3–60.2 °C; no fail screen; all seven loads `play CCTV-4 line 1/5`. Raw data: `verification/uiux9-mascot-soak-20261218/`.
+- **Previous channel:** START in playback toggles `上一台` (B still stops). Top-centre chip `START 上一台` (box x432–592, y30–76) appears once a previous exists and hints are on; `state.lastRow`/`prevPlay={key,group}`; zapping remembers the channel left; line switch/failover never overwrite; no previous shows `没有上一台`; cross-group shows `上一台不在当前分组`.
+- **Sleep timer:** `设置 → 播放 → 睡眠定时`: 关 / 15 / 30 / 60 / 90 / 120 分钟 (`sleep_timer`, default 0). Arms when playback starts from the list; zapping and line switches do not reset it; expiry stops playback with `睡眠定时已到，已停止播放`; setting persists and reset defaults clears it. Settings message: `睡眠定时: 15 分钟（开始播放后计时）`.
+- **Tests:** **175/175** (168 prior + 6 `tests/test_uiux9_features.py` + 1 retro-logo mask test in `tests/test_mascot.py`); atlases regenerated: unifont/fusion 901 entries, fallback 6661, `--check` passes 511 UI-source chars. Clean-copy 175/175.
+- **Device state:** snapshot `state-before-soak` (mono, guovin_api, CCTV-4) restored after tests; uiux9 archive installed and hash-verified; ES active. N1 is now device-closed; N4 single-line 60 s buffering-card check not repeated; N8 partial and N16 open.
+
 # Changelog
 
 All notable changes to Tern TV, newest first. Dates are the pass dates (2026). Build IDs are the release build IDs; the per-finding maps and device evidence live in `docs/`. Earlier phase records are in `docs/phase-*.md`.

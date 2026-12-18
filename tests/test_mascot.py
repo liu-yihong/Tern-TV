@@ -148,6 +148,22 @@ class TestMascotPlacements(AuditTestCase):
         self.assertTrue(any(e["x"] >= 390 and e["y"] >= 250 and e["hex"] == "8C5500" for e in about),
                         "retro About idle_sleek missing")
 
+    def test_retro_header_logo_is_sleek_x1_same_screen_size_as_modern(self):
+        # The retro canvas is doubled on screen: sleek x2 there was 4x screen
+        # pixels and looked twice as large as modern's sleek x2.  x1 gives the
+        # same 46x32 screen logo and restores the original 52 px header.
+        h = self.boot(DEFAULT_PLAYLIST, settings={"theme": "amber", "splash": "0", "timeout": 10}, preload_script=HEX_RECORDER)
+        hdr = [e for e in hexes(h) if e["y"] < 26]
+        self.assertTrue(hdr, "retro header mascot pixels missing")
+        width = max(e["x"] + e["w"] for e in hdr) - min(e["x"] for e in hdr)
+        height = max(e["y"] + e["h"] for e in hdr) - min(e["y"] for e in hdr)
+        self.assertGreaterEqual(width, 16)
+        self.assertLessEqual(width, 24, "retro corner logo must be sleek x1 (23 px wide), not x2")
+        self.assertLessEqual(height, 16, "retro corner logo must be sleek x1 (16 px high), not x2")
+        # Original tab geometry is back: the tab strip text is not covered.
+        joined = "".join(bitmap_texts(h))
+        self.assertIn("收藏", joined)
+
     def test_retro_splash_has_idle_sleek_and_animated_loader(self):
         h = self.boot(DEFAULT_PLAYLIST, settings={"theme": "amber", "splash_seconds": "1", "timeout": 10},
                       env={"TERN_SPLASH_MS": None}, preload_script=HEX_RECORDER)

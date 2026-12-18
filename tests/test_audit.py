@@ -1298,11 +1298,12 @@ class TestU9PlaybackControls(AuditTestCase):
         self.assertIn("换台", h.screen, "third SELECT should cycle back to hints")
         self.assertNotIn("播放信息", h.screen)
 
-    def test_start_stops_to_list_and_opens_menu_on_list(self):
+    def test_b_stops_to_list_and_start_opens_menu_on_list(self):
         h = self.boot(MULTILINE_PLAYLIST)
         self._play_alpha(h)
-        h.press("START")
-        self.assertOnList(h, "START during playback should return to the channel list")
+        # uiux9: START is the previous-channel toggle in playback; B still stops.
+        h.press("B")
+        self.assertOnList(h, "B during playback should return to the channel list")
         h.press("START")
         self.assertIn("Tern TV 菜单", plain(h.screen), "START on the list should open the menu")
         h.press("B")
