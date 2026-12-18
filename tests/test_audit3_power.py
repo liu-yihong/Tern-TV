@@ -5,9 +5,12 @@ P1   - the real brightness is persisted to $HOME/.backlight_saved before the
        screen is blanked; startup and the launcher EXIT trap restore it; 0 is
        never accepted as the original (fall back to max_brightness/2).
 P4   - sleep_end=stop|exit; listen-only keeps the screen dark after a timer
-       stop; one-minute warning with any-key cancel.
-UX-F - listen-only warns for ~3 s before the first backlight-off; any key
-       wakes the screen for 5 s (banner + hints) and it blanks again.
+       stop; one-minute warning.  AUDIT-4: a key during the warning extends
+       the timer (never cancels it); in listen-only the warning stays dark and
+       fades the volume out.
+UX-F - listen-only warns for ~3 s before the first backlight-off; the first
+       key wakes the screen for 5 s (banner + hints) and is consumed; B still
+       stops at once (AUDIT-4 UX-K/UX-L).
 UX-J - "睡眠 N 分钟" in the playback info card and the channel banner.
 """
 import shlex
@@ -216,11 +219,14 @@ class TestP4SleepEndSetting(PowerTestCase):
         h.press("DOWN")  # the new row must be directly after listen_only
         self.assertIn("睡眠结束后", plain(h.screen))
         self.assertIn("← 停止播放 →", plain(h.screen))
-        # all 10 play rows still fit above the divider line (y=636)
-        pos = {ln["text"]: ln["pos"] for ln in ass_lines(h.screen) if ln["text"] in ("只听模式", "睡眠结束后")}
-        self.assertIn("睡眠结束后", pos)
-        self.assertLess(pos["睡眠结束后"][1], 636, "the 10th play row must stay above the divider")
-        self.assertGreater(pos["睡眠结束后"][1], pos["只听模式"][1], "sleep_end must follow listen_only")
+        # all 10 play rows still fit above the divider line (y=636).  UX-R appends
+        # （需开启睡眠定时） to the label while sleep_timer is off, so match the prefix.
+        pos = {ln["text"]: ln["pos"] for ln in ass_lines(h.screen)
+               if ln["text"] == "只听模式" or ln["text"].startswith("睡眠结束后")}
+        sleep_end_label = next((t for t in pos if t.startswith("睡眠结束后")), None)
+        self.assertIsNotNone(sleep_end_label, "the 睡眠结束后 row label was not rendered")
+        self.assertLess(pos[sleep_end_label][1], 636, "the 10th play row must stay above the divider")
+        self.assertGreater(pos[sleep_end_label][1], pos["只听模式"][1], "sleep_end must follow listen_only")
         h.press("RIGHT")
         self.assertIn("sleep_end=exit", h.read_home("settings.txt") or "")
         self.assertIn("← 退出 Tern TV →", plain(h.screen))
@@ -262,17 +268,30 @@ class TestP4SleepTimerFlow(PowerTestCase):
         h.advance(3.05)
         self.assertEqual(self.bright(bl), "0")
         self.assertEqual(self.saved(h), "204")
-        # 840 s: the one-minute warning wakes the screen (blanked again after 5 s).
+        self.assertEqual(h.get_prop("volume"), 80)
+        settings_before = h.read_home("settings.txt")
+        # 840 s: AUDIT-4 UX-L: the warning stays dark and fades the volume out.
         h.advance(840 - 3.05)
-        self.assertIn(SLEEP_WARN, plain(h.screen))
-        self.assertEqual(self.bright(bl), "204")
-        h.advance(5.0)
-        self.assertEqual(self.bright(bl), "0")
+        self.assertIn(SLEEP_WARN, plain(h.screen), "the warning is still drawn for when the screen is awake")
+        self.assertEqual(self.bright(bl), "0", "the sleep warning must not wake the listen-only screen")
         self.assertEqual(self.saved(h), "204")
-        h.advance(55.0)  # exactly 900 s: the timer fires
+        self.assertLess(h.get_prop("volume"), 80, "the last minute fades the volume down")
+        self.assertNotIn("listen-only: screen woken for 5 s", h.logs)
+        vol_mid = h.get_prop("volume")
+        h.advance(30.0)
+        self.assertEqual(self.bright(bl), "0", "the screen stays dark through the whole warning minute")
+        self.assertEqual(self.saved(h), "204")
+        vol_later = h.get_prop("volume")
+        self.assertLess(vol_later, vol_mid, "the fade keeps stepping down every 6 s")
+        self.assertIn("sleep fade:", h.logs)
+        h.advance(25.0)  # t=895: the last fade step reaches 0 before the stop
+        self.assertEqual(h.get_prop("volume"), 0)
+        h.advance(5.0)  # exactly 900 s: the timer fires
         self.assertEqual(h.stop_count, 1)
         self.assertEqual(self.bright(bl), "0", "a sleep-timer stop in listen-only must keep the screen dark")
         self.assertEqual(self.saved(h), "204")
+        self.assertEqual(h.get_prop("volume"), 80, "the timer fire restores the original volume")
+        self.assertEqual(h.read_home("settings.txt"), settings_before, "the fade must never rewrite settings.volume")
         self.assertIn("全部分组", plain(h.screen), "the timer returns to the list")
         self.assertNotIn(SLEEP_WARN, plain(h.screen))
         self.assertIn("sleep timer fired: stopping playback", h.logs)
@@ -299,9 +318,12 @@ class TestP4SleepTimerFlow(PowerTestCase):
         self.assertEqual(h.stop_count, 0, "the exit path does not need stop_playback")
         self.assertEqual(self.bright(bl), "204", "leaving the app restores the screen")
         self.assertIsNone(self.saved(h))
+        self.assertEqual(h.get_prop("volume"), 80, "exiting restores the volume the fade lowered")
         self.assertIn("sleep timer fired: exiting Tern TV", h.logs)
         self.assertIn("sleep_end=exit", h.read_home("settings.txt") or "")
         self.assertIn("sleep_timer=15", h.read_home("settings.txt") or "")
+        self.assertIn("volume=80", h.read_home("settings.txt") or "",
+                      "the exit path saves the original volume, not the faded one")
 
     def test_sleep_end_exit_also_quits_when_listen_only_is_off(self):
         bl, env = self.backlight("204\n")
@@ -311,40 +333,64 @@ class TestP4SleepTimerFlow(PowerTestCase):
         self.assertEqual(h.stop_count, 0)
         self.assertEqual(self.bright(bl), "204")
 
-    def test_one_minute_warning_text_and_any_key_cancels_the_pending_stop(self):
+    def test_one_minute_warning_key_extends_the_timer_by_the_chosen_length(self):
         bl, env = self.backlight("204\n")
         h = self.boot(MULTILINE_PLAYLIST, settings={**FAST, "sleep_timer": "15"}, env=env)
         h.press("A"); h.finish_load()
         h.advance(839.9)
         self.assertNotIn(SLEEP_WARN, plain(h.screen), "no warning before the last minute")
-        h.advance(0.2)
+        h.advance(0.2)  # t=840.1
         self.assertIn(SLEEP_WARN, plain(h.screen), "one minute before the timer ends")
         self.assertEqual(h.stop_count, 0)
-        # Any key cancels: pressing A must not also toggle pause.
+        # AUDIT-4 R1: any key EXTENDS the timer by the chosen 15 min; the key is
+        # consumed (A must not toggle pause) and the old cancel toast is gone.
         h.press("A")
-        self.assertFalse(h.get_prop("pause"), "the cancelling key must not reach the playback handler")
+        self.assertFalse(h.get_prop("pause"), "the extending key must not reach the playback handler")
         self.assertNotIn(SLEEP_WARN, plain(h.screen))
-        self.assertIn("已取消睡眠定时，继续播放", plain(h.screen))
-        self.assertIn("sleep timer cancelled by key", h.logs)
-        h.advance(120)
-        self.assertEqual(h.stop_count, 0, "a cancelled timer must not stop playback later")
-        self.assertNotIn("全部分组", plain(h.screen), "playback must continue after a cancel")
+        screen = plain(h.screen)
+        self.assertIn("睡眠已延长 15 分钟", screen)
+        self.assertNotIn("已取消睡眠定时", screen)
+        self.assertNotIn("已取消睡眠定时，继续播放", h.logs)
+        self.assertIn("sleep timer extended by key: c -> 15 min", h.logs)
+        self.assertEqual(h.stop_count, 0)
+        # The new deadline is 15 min after the key: 840.1 + 900 = 1740.1.
+        h.advance(60)  # t=900.1: the original deadline has passed, still playing
+        self.assertEqual(h.stop_count, 0, "the old deadline must be stale after an extend")
+        self.assertNotIn("全部分组", plain(h.screen), "playback must continue after an extend")
         self.assertNotIn(SLEEP_WARN, plain(h.screen))
+        h.advance(779)  # t=1679.1: still before the new warning
+        self.assertNotIn(SLEEP_WARN, plain(h.screen))
+        h.advance(1.5)  # t=1680.6: the warning repeats before the extended deadline
+        self.assertIn(SLEEP_WARN, plain(h.screen))
+        self.assertEqual(h.stop_count, 0)
+        h.advance(59.0)  # t=1739.6: inside the repeated warning
+        self.assertEqual(h.stop_count, 0)
+        self.assertIn(SLEEP_WARN, plain(h.screen))
+        h.advance(1.0)  # t=1740.6: the extended deadline fires
+        self.assertEqual(h.stop_count, 1)
+        self.assertIn("全部分组", plain(h.screen))
 
-    def test_sleep_warning_in_listen_only_wakes_and_any_key_cancels(self):
+    def test_sleep_warning_in_listen_only_stays_dark_and_key_extends_and_wakes(self):
         bl, env = self.backlight("204\n")
         h = self.boot(MULTILINE_PLAYLIST, settings={**FAST, "sleep_timer": "15", "listen_only": "1"}, env=env)
         h.press("A"); h.finish_load(); h.advance(3.05)
         self.assertEqual(self.bright(bl), "0")
+        loads_before = list(h.loads())
         h.advance(840 - 3.05)
         self.assertIn(SLEEP_WARN, plain(h.screen))
-        self.assertEqual(self.bright(bl), "204", "the warning wakes the dark listen-only screen")
-        # Any key cancels the pending stop and continues playback (not zapping).
+        self.assertEqual(self.bright(bl), "0", "the warning must not flash the listen-only screen")
+        self.assertLess(h.get_prop("volume"), 80, "the volume fades during the warning")
+        # A key in the warning extends the timer and wakes the screen (not a zap).
         h.press("DOWN")
-        self.assertIn("已取消睡眠定时，继续播放", plain(h.screen))
-        self.assertIn("sleep timer cancelled by key", h.logs)
-        h.advance(10)  # the 5 s warning peek ends; playback continues
+        self.assertEqual(self.bright(bl), "204", "the extending key wakes the dark listen-only screen")
+        self.assertIsNone(self.saved(h))
+        self.assertIn("睡眠已延长 15 分钟", plain(h.screen))
+        self.assertIn("sleep timer extended by key: DOWN -> 15 min", h.logs)
+        self.assertEqual(h.get_prop("volume"), 80, "extending restores the volume the fade lowered")
+        self.assertEqual(h.loads(), loads_before, "DOWN must not also zap while extending/waking")
+        h.advance(10)  # the 5 s wake peek ends; playback continues
         self.assertEqual(self.bright(bl), "0")
+        self.assertIn("peek ended", h.logs)
         h.advance(60)  # the original 900 s mark has passed: still playing
         self.assertEqual(h.stop_count, 0)
         self.assertNotIn("全部分组", plain(h.screen))
@@ -389,14 +435,19 @@ class TestUXFListenOnly(PowerTestCase):
         h.press("A"); h.finish_load(); h.advance(3.1)
         self.assertEqual(self.bright(bl), "0")
         self.assertEqual(self.saved(h), "204")
-        # R2 (volume +5) is a normal playback key: it wakes the screen and still acts.
+        # AUDIT-4 UX-K: R2 is a normal playback key.  While the screen is dark
+        # it only wakes the screen for 5 s and is consumed (no volume change).
         h.press("R2")
         self.assertEqual(self.bright(bl), "204", "any key wakes the listen-only screen")
         self.assertIsNone(self.saved(h))
-        self.assertEqual(h.get_prop("volume"), 85, "the wake key is still handled normally")
+        self.assertEqual(h.get_prop("volume"), 80, "the wake key is consumed, not handled normally")
         wake = plain(h.screen)
         self.assertIn("Alpha", wake, "the channel banner is shown on wake")
         self.assertIn("换台", wake, "the playback hints are shown on wake")
+        # The next key, during the 5 s peek, acts normally (R2 = volume +5).
+        h.press("R2")
+        self.assertEqual(h.get_prop("volume"), 85, "presses during the peek act normally")
+        self.assertTrue(h.volume_screen, "the volume OSD should appear for the acted-on key")
         h.advance(4.8)  # t=7.9: inside the 5 s peek
         self.assertEqual(self.bright(bl), "204")
         h.advance(0.3)  # t=8.2: the peek has expired

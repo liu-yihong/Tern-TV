@@ -1,3 +1,13 @@
+## 2026-12-18 — uiux15: AUDIT-4 remediation (R1–R4, UX-K–UX-S)
+
+Build `tern-tv-beta-20261218-uiux15` (`Tern TV 2026.12.18 (uiux15)`). Details: [docs/audit4-remediation.md](docs/audit4-remediation.md).
+
+- **Night-time (R1/R3/UX-K/UX-L):** a key during the final-minute sleep warning now extends the timer (`睡眠已延长 N 分钟`, re-arms full chosen length, warning repeats, B stops at once) instead of cancelling for the night. While listen-only is dark the first key only wakes (5 s banner+hints) and is consumed; presses during the peek act normally; B stops at once. The listen-only sleep warning no longer flashes the screen — the screen stays dark and volume fades over the final minute, restored on extend/stop/fire. `睡眠结束后` description notes exit returns to ES and lights the screen.
+- **R2 — `tv.lua` split, headroom restored:** new `src/config.lua`, `util.lua`, `power.lua`, `linecheck.lua`, `search.lua`, `autoupdate.lua`, `overlays.lua`; `tv.lua` 4,890 → 3,170 lines; LuaJIT main-chunk local headroom **4 → 111** (first failure at 112 appended locals; was 5); `tests/test_audit4_r2.py` guards modules/size/headroom.
+- **Low UI (UX-M–UX-S):** all settings descriptions fit ≤29 chars / 480 px on retro; mono every channel name uses 16 px fallback (no mixed sizes); `卡顿时降低画质` values are 关/开; always-100 % splash bar removed (ticks + real values + 按任意键立即进入 stay); hint bar hides from first zap press; `睡眠结束后` dimmed + `（需开启睡眠定时）` while timer off; `Y 大小写` removed from search hints. Glyphs: unifont/fusion 927 (539 UI chars; added 亮).
+- **Verification:** **291 tests, OK (1 skipped)**; clean-copy 291 tests, OK (1 skipped); baseline 4 pass / 56 fail / 4 errors. Device: candidate uiux15 on NGP45HT — startup 210 ms / render 40 ms; UX-K first dark DOWN woke only (11:36:53) and second DOWN zapped to 吉林卫视 (11:36:57); 15-min listen-only timer warned 11:50:43 with brightness 0 + fade 90→81→72→63, DOWN extended 11:50:58 (`睡眠已延长 15 分钟`, shot 191), original deadline passed with mpv alive; settings shot 193, search shot 194; state restored. `verification/uiux15-audit4-20261218/INDEX.md`.
+- **Still open:** R4/P10 (gptokeyb vendor source, complete runtime licence texts); no new 2-hour soak; no Linux/CI run of the 291-test suite (WSL unavailable).
+
 ## 2026-12-18 — uiux14: AUDIT-3 remediation (P1–P10, UX-A–UX-J)
 
 Build `tern-tv-beta-20261218-uiux14` (`Tern TV 2026.12.18 (uiux14)`). Details: [docs/audit3-remediation.md](docs/audit3-remediation.md). P3 was fixed in uiux13.

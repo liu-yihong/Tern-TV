@@ -4,6 +4,10 @@ Drives the real src/tv.lua in the LuaJIT harness.  Retro (bitmap) screens are
 checked through BITMAP_RECORDER (Canvas.text) and, where pixel colour is the
 claim (UX-B), through Canvas.fill_hex.  UX-E (real splash state) lives in
 test_audit3.py TestSplashFeedback.
+
+AUDIT-4 UX-N updates the mono expectations: every channel name now uses the
+16 px Unifont face (not only names with a missing 12 px glyph), so names no
+longer alternate between 12 px and 16 px in results/list/detail/picker.
 """
 import json
 import sys
@@ -75,6 +79,7 @@ def show_hn_results(h):
     open_search(h)
     type_hn(h)
     reset_bitmap_texts(h)
+    h.execute("_FONT_RUNS = {}")  # only record the results frame's font runs
     h.press("START")  # 查看结果
     return bm_records(h)
 
@@ -87,7 +92,7 @@ def bm_width(h, theme, text):
 
 
 def mono_name_width(h, text):
-    """The mono-aware name width (whole-name 16 px fallback when a glyph is missing)."""
+    """The mono channel-name width: every mono name is measured in 16 px Unifont."""
     code = ("(function() local B=require('bitmap'); local c=B.new('mono'); return ModernUI.name_width(c, %s) end)()" %
             json.dumps(text, ensure_ascii=False))
     return int(h.eval(code))
@@ -145,8 +150,8 @@ class TestUXBMonoDimGlide(AuditTestCase):
 
 # ============================================================ UX-D: retro search =
 class TestUXDRetroSearchResults(AuditTestCase):
-    """UX-D: right column fits with 8 px padding; mono missing-glyph names are
-    drawn whole in the 16 px fallback face instead of mixing sizes."""
+    """UX-D: right column fits with 8 px padding; AUDIT-4 UX-N: every mono
+    channel name is drawn whole in the 16 px Unifont face for consistent size."""
 
     def _results(self, theme):
         h = self.boot(SEARCH_PL, settings={"theme": theme, "splash": "0", "timeout": 10},
@@ -181,7 +186,7 @@ class TestUXDRetroSearchResults(AuditTestCase):
                                          "name overlaps the count column: %r / %r" % (n, v))
                 h.cleanup()
 
-    def test_mono_missing_glyph_names_draw_whole_name_in_the_16px_fallback_face(self):
+    def test_mono_all_result_names_draw_in_the_16px_unifont_face(self):
         h = self.boot(SEARCH_PL, settings={"theme": "mono", "splash": "0", "timeout": 10},
                       preload_script=FONT_RECORDER)
         show_hn_results(h)
@@ -189,21 +194,28 @@ class TestUXDRetroSearchResults(AuditTestCase):
         names = {str(r["s"]): r for r in runs if int(r["x"]) == 16 and 30 <= int(r["y"]) <= 230}
         self.assertIn("睢宁三农", names, "the 睢 result name was not drawn: %r" % list(names))
         self.assertTrue(names["睢宁三农"]["unifont"],
-                        "UX-D: a name with 睢 must be drawn whole in the 16 px fallback face")
+                        "UX-N: a name with 睢 must be drawn whole in the 16 px Unifont face")
         self.assertFalse(names["睢宁三农"]["fusion"])
-        self.assertTrue(names["湖南卫视"]["fusion"], "a name covered by the 12 px atlas stays in Fusion")
-        self.assertFalse(names["湖南卫视"]["unifont"])
-        for nm in ("睢宁综合", "睢宁资讯"):
+        self.assertIn("湖南卫视", names)
+        self.assertTrue(names["湖南卫视"]["unifont"],
+                        "UX-N: every mono channel name uses the 16 px face, including ordinary names")
+        self.assertFalse(names["湖南卫视"]["fusion"], "ordinary mono names must not stay at 12 px")
+        for nm in ("睢宁综合", "睢宁资讯", "湖南电视剧", "海南卫视"):
             self.assertIn(nm, names)
-            self.assertTrue(names[nm]["unifont"], "%s should use the fallback face throughout" % nm)
-        # The width used for fit() matches the face actually drawn: 4 * 16 = 64 px,
-        # not the old mixed 16 + 3 * 12 = 52 px (which is what Canvas:width gives).
+            self.assertTrue(names[nm]["unifont"], "%s should use the 16 px face throughout" % nm)
+        self.assertEqual(len(names), 8, "all eight result names should be recorded: %r" % list(names))
+        self.assertTrue(all(r["unifont"] and not r["fusion"] for r in names.values()),
+                        "UX-N: no channel name may alternate to the 12 px Fusion face")
+        # The width used for fit() matches the face actually drawn: 4 * 16 = 64 px
+        # for both names (raw Canvas:width still reports the old 12 px widths).
         self.assertEqual(mono_name_width(h, "睢宁三农"), 64)
+        self.assertEqual(mono_name_width(h, "湖南卫视"), 64)
         self.assertEqual(bm_width(h, "mono", "睢宁三农"), 52)
+        self.assertEqual(bm_width(h, "mono", "湖南卫视"), 48)
         self.assertEqual(names["睢宁三农"]["s"], "睢宁三农", "the name must not be truncated")
         h.cleanup()
 
-    def test_mono_list_rows_draw_a_whole_name_in_the_fallback_face_too(self):
+    def test_mono_list_rows_draw_all_names_in_the_16px_unifont_face(self):
         pl = m3u([("睢宁三农", "江苏", "http://example.test/sn/1.m3u8"),
                   ("湖南卫视", "江苏", "http://example.test/hn/1.m3u8")])
         h = self.boot(pl, settings={"theme": "mono", "splash": "0", "timeout": 10},
@@ -212,8 +224,11 @@ class TestUXDRetroSearchResults(AuditTestCase):
         rows = {str(r["s"]): r for r in runs if int(r["x"]) == 46 and 55 <= int(r["y"]) <= 120}
         self.assertIn("睢宁三农", rows, "first list row name record missing: %r" % list(rows))
         self.assertTrue(rows["睢宁三农"]["unifont"], "mono list rows must use the 16 px face for a 睢 name")
+        self.assertFalse(rows["睢宁三农"]["fusion"])
         self.assertIn("湖南卫视", rows)
-        self.assertTrue(rows["湖南卫视"]["fusion"], "ordinary mono list names stay 12 px")
+        self.assertTrue(rows["湖南卫视"]["unifont"],
+                        "UX-N: ordinary mono list names use the 16 px face too")
+        self.assertFalse(rows["湖南卫视"]["fusion"], "ordinary mono list names must not stay 12 px")
         h.cleanup()
 
 

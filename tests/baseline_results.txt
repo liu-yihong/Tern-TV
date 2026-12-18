@@ -1,6 +1,6 @@
 Baseline: test_audit.py run against tests/baseline/{tv,data,library,bitmap}.orig.lua
 (the code as shipped in tern-tv-beta-20261217.zip, before the AUDIT.md fixes)
-ran=64  passed=4  failed=55  errors=5
+ran=64  passed=4  failed=56  errors=4
 
 PASS on baseline (guard / legacy-compatibility tests):
   PASS  TestF1CacheInvalidation.test_unchanged_cache_is_still_reused
@@ -33,6 +33,7 @@ FAIL on baseline (regression caught by the audit suite):
   FAIL  TestF4NonBlockingNetwork.test_add_source_bad_download_message
   FAIL  TestF4NonBlockingNetwork.test_add_source_cancel_ignores_late_callback_and_removes_part
   FAIL  TestF4NonBlockingNetwork.test_add_source_curl_failure_falls_back_to_async_wget
+  FAIL  TestF4NonBlockingNetwork.test_add_source_rejects_html_download
   FAIL  TestF4NonBlockingNetwork.test_add_source_uses_async_subprocess_not_blocking_io
   FAIL  TestF4NonBlockingNetwork.test_update_sources_cancel_sets_cancel_file
   FAIL  TestF4NonBlockingNetwork.test_update_sources_is_async_with_progress
@@ -59,10 +60,10 @@ FAIL on baseline (regression caught by the audit suite):
   FAIL  TestU7ListScrolling.test_line_picker_opens_scrolled_to_remembered_good_line
   FAIL  TestU7ListScrolling.test_line_picker_scrolls_and_selection_stays_on_screen
   FAIL  TestU7ListScrolling.test_source_list_scrolls_and_selection_stays_on_screen
+  FAIL  TestU9PlaybackControls.test_b_stops_to_list_and_start_opens_menu_on_list
   FAIL  TestU9PlaybackControls.test_dpad_zap_waits_for_quiet_and_coalesces_held_repeat
   FAIL  TestU9PlaybackControls.test_left_right_switch_lines
   FAIL  TestU9PlaybackControls.test_select_cycles_hints_then_hints_plus_info_then_hidden
-  FAIL  TestU9PlaybackControls.test_start_stops_to_list_and_opens_menu_on_list
   FAIL  TestU9PlaybackControls.test_up_down_zap_channels_and_do_not_toggle_info
 
 ERROR on baseline (app crashed / API missing, so the regression is caught):
@@ -70,4 +71,3 @@ ERROR on baseline (app crashed / API missing, so the regression is caught):
   ERROR TestF3MalformedPlaylist.test_cleanText_handles_every_truncated_sequence
   ERROR TestF3MalformedPlaylist.test_lone_truncated_utf8_byte_does_not_crash_startup
   ERROR TestF3MalformedPlaylist.test_parse_error_is_caught_and_app_stays_usable
-  ERROR TestF4NonBlockingNetwork.test_add_source_rejects_html_download

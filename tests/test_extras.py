@@ -107,7 +107,7 @@ class TestF18HardwareLabels(AuditTestCase):
         h.press("DOWN", 5)  # 硬件解码（实验）
         text = plain(h.screen)
         self.assertIn("硬件解码（实验）", text)
-        self.assertIn("重新打开 Tern TV 后生效，当前使用：硬件解码 (rkmpp-copy)。", text)
+        self.assertIn("重启后生效；当前解码：硬件解码 (rkmpp-copy)。", text)
         self.assertIn("← 开 →", lines(h), "hardware decode is requested on")
 
     def test_requested_but_not_active_shows_restart_needed(self):
@@ -116,7 +116,7 @@ class TestF18HardwareLabels(AuditTestCase):
         open_settings(h, "play")
         h.press("DOWN", 5)
         text = plain(h.screen)
-        self.assertIn("重新打开 Tern TV 后生效，当前使用：软件解码。", text)
+        self.assertIn("重启后生效；当前解码：软件解码。", text)
         self.assertIn("← 开 →", lines(h), "requested setting is still 开 while the active decoder is software")
 
 
@@ -413,7 +413,7 @@ class TestSettingsTabsAndToggle(AuditTestCase):
                       "description should change with the focused row")
         h.press("DOWN"); h.press("DOWN")  # 画面比例 -> 码率上限
         self.assertIn("码率上限", lines(h))
-        self.assertIn("限制多码率 HLS 的最大带宽；单码率源不受影响，不限表示不限制。", plain(h.screen))
+        self.assertIn("限制多码率 HLS 的最大带宽；单码率源不受影响。", plain(h.screen))
         h.press("RIGHT")
         self.assertIn("bitrate=1000000", h.read_home("settings.txt") or "")
         self.assertIn("← 1 Mbps →", lines(h), "bitrate values are labelled in Mbps")
