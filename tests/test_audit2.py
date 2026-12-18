@@ -408,7 +408,8 @@ class TestUX1HintBars(AuditTestCase):
     def test_add_source_hint_bar_lists_b_back_and_truncates_nothing(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, preload_script=HINT_RECORDER)
         h.press("START")
-        h.press("A")  # source picker
+        h.press("DOWN")
+        h.press("A")  # source picker (搜索频道 is first)
         reset_hint_calls(h)
         h.press("X")  # add-source screen
         self.assertIn("添加节目源", plain(h.screen), "X on the source picker should open add-source")
@@ -456,23 +457,23 @@ class TestUX1HintBars(AuditTestCase):
         # The boot render already called U.hints once (the main list footer).
         step("main channel list", lambda: None, contains="全部分组")
         step("menu", lambda: h.press("START"), contains="Tern TV 菜单")
-        step("settings (play tab)", lambda: (h.press("DOWN", 2), h.press("A")), at_least=3, contains="设置")
+        step("settings (play tab)", lambda: (h.press("DOWN", 3), h.press("A")), at_least=3, contains="设置")
         step("settings tabs", lambda: [h.press("R1") for _ in range(3)], at_least=3)
         step("back to list", lambda: (h.press("B"), h.press("B")), at_least=2)
-        step("source picker", lambda: (h.press("START"), h.press("A")), contains="节目源")
+        step("source picker", lambda: (h.press("START"), h.press("DOWN"), h.press("A")), contains="节目源")
         step("add source", lambda: h.press("X"), contains="添加节目源")
         step("leave add source", lambda: (h.press("B"), h.press("B"), h.press("B")), at_least=2)
-        step("hidden groups", lambda: (h.press("START"), h.press("DOWN", 2), h.press("A"),
+        step("hidden groups", lambda: (h.press("START"), h.press("DOWN", 3), h.press("A"),
                                        h.press("R1"), h.press("DOWN", 2), h.press("A")),
              contains="隐藏分组")
         step("leave hidden groups", lambda: (h.press("B"), h.press("B"), h.press("B")), at_least=2)
-        step("log view", lambda: (h.press("START"), h.press("DOWN", 2), h.press("A"),
+        step("log view", lambda: (h.press("START"), h.press("DOWN", 3), h.press("A"),
                                   h.press("R1", 3), h.press("DOWN"), h.press("A")),
              contains="运行日志")
         step("leave log view", lambda: (h.press("B"), h.press("B"), h.press("B")), at_least=2)
-        step("about", lambda: (h.press("START"), h.press("DOWN", 3), h.press("A")), contains="关于 Tern TV")
+        step("about", lambda: (h.press("START"), h.press("DOWN", 4), h.press("A")), contains="关于 Tern TV")
         step("leave about", lambda: (h.press("B"), h.press("B")), at_least=1)
-        step("confirm reset", lambda: (h.press("START"), h.press("DOWN", 2), h.press("A"),
+        step("confirm reset", lambda: (h.press("START"), h.press("DOWN", 3), h.press("A"),
                                        h.press("R1", 3), h.press("DOWN", 2), h.press("A")),
              contains="恢复默认设置？")
         step("cancel reset", lambda: (h.press("B"), h.press("B"), h.press("B")), at_least=2)

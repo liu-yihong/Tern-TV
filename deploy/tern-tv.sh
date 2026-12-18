@@ -53,9 +53,32 @@ GPK_BIN="$GAMEDIR/bin/gptokeyb"
 if [ ! -x "$GPK_BIN" ]; then GPK_BIN="/usr/bin/gptokeyb"; fi
 echo "$(date '+%m-%d %H:%M:%S') gptokeyb_bin=$GPK_BIN" >> "$LOGFILE"
 GPK_SUP_PID=""
+# AUDIT-3 P1: if mpv crashed while listen-only had the screen off, the app left
+# $GAMEDIR/.backlight_saved behind.  Restore that brightness in every exit path
+# (EXIT/TERM/INT) and remove the marker, so a crash cannot leave the screen
+# black for good.  TERN_BACKLIGHT_PATH can redirect the sysfs file for tests.
+backlight_restore() {
+    local saved="$GAMEDIR/.backlight_saved"
+    local brightness="${TERN_BACKLIGHT_PATH:-/sys/class/backlight/backlight/brightness}"
+    [ -f "$saved" ] || return 0
+    local val=""
+    IFS= read -r val < "$saved" 2>/dev/null
+    case "$val" in
+        ''|*[!0-9]*) ;;
+        *)
+            # Never write 0/invalid back as the brightness.
+            if [ "$val" -gt 0 ] 2>/dev/null; then
+                printf '%s\n' "$val" > "$brightness" 2>/dev/null || true
+            fi
+            ;;
+    esac
+    rm -f "$saved" 2>/dev/null
+    return 0
+}
 cleanup() {
     if [ -n "$GPK_SUP_PID" ]; then kill -9 "$GPK_SUP_PID" 2>/dev/null; fi
     killall -9 gptokeyb 2>/dev/null
+    backlight_restore
     return 0
 }
 trap cleanup EXIT

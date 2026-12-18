@@ -52,9 +52,9 @@ UX9_PLAYLIST = m3u([
 CANVAS_RGB = (5, 9, 13)  # U.T.canvas = 05090D
 
 # ---------------------------------------------------------- retro text capture ---
-# Bitmap screens are painted with Bitmap.Canvas:text (glyph -> BGRA), then fail to
-# present on this Windows host (ffi.C.open is unavailable) and tv.lua falls back to
-# the modern renderer. Recording Canvas:text lets the retro wording be asserted.
+# Bitmap screens are painted with Bitmap.Canvas:text (glyph -> BGRA).  Since the
+# AUDIT-3 P2 TERN_FRAME_PATH redirect + Windows ffi.C shim the frame is really
+# written and presented in tests.  Recording Canvas:text lets the retro wording be asserted.
 
 BITMAP_RECORDER = r'''
 local ok, B = pcall(require, "bitmap")
@@ -113,7 +113,8 @@ class TestN6SourceListCounts(AuditTestCase):
         self.assertEqual(len(list(h.home.glob(".cache_*.dat"))), 1,
                          "boot should have cached the main source only")
         h.press("START")
-        h.press("A")  # source picker
+        h.press("DOWN")
+        h.press("A")  # source picker (搜索频道 is first)
         text = plain(h.screen)
         self.assertIn("节目源", text)
         self.assertIn("共 2 个", text)
@@ -137,6 +138,7 @@ class TestN6SourceListCounts(AuditTestCase):
                          "opening alt.m3u should create its cache")
 
         h.press("START")
+        h.press("DOWN")
         h.press("A")  # reopen the source picker in the same session
         text = plain(h.screen)
         self.assertIn("2 个频道", text,
@@ -446,7 +448,7 @@ class TestUX7About(AuditTestCase):
     def test_modern_about_content(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
         h.press("START")
-        h.press("DOWN", 3)
+        h.press("DOWN", 4)
         h.press("A")
         self._assert_about(plain(h.screen), "modern")
 
@@ -456,7 +458,7 @@ class TestUX7About(AuditTestCase):
                 h = self.boot(DEFAULT_PLAYLIST, settings=retro_settings(theme), preload_script=BITMAP_RECORDER)
                 reset_bitmap_texts(h)
                 h.press("START")
-                h.press("DOWN", 3)
+                h.press("DOWN", 4)
                 h.press("A")
                 self._assert_about("\n".join(bitmap_texts(h)), "retro " + theme)
 
@@ -481,7 +483,7 @@ class TestUX8ContentSizedPanels(AuditTestCase):
 
     def test_confirm_first_run_and_failure_panels_are_sized_to_content(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
-        h.press("START"); h.press("DOWN", 2); h.press("A"); h.press("R1", 3); h.press("DOWN", 2); h.press("A")
+        h.press("START"); h.press("DOWN", 3); h.press("A"); h.press("R1", 3); h.press("DOWN", 2); h.press("A")
         self.assertIn("恢复默认设置？", plain(h.screen))
         confirm_h = self._panel(h, "confirm reset")
         self.assertLess(confirm_h, 360, "UX8: confirm card should be sized to content, not the old fixed 360 px")
@@ -554,7 +556,7 @@ class TestUX10HiddenGroups(AuditTestCase):
 
     def test_hidden_group_state_words_and_order(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
-        h.press("START"); h.press("DOWN", 2); h.press("A")  # settings
+        h.press("START"); h.press("DOWN", 3); h.press("A")  # settings
         h.press("R1"); h.press("DOWN", 2); h.press("A")    # list tab -> 隐藏分组
         self.assertIn("隐藏分组", plain(h.screen))
 
@@ -588,7 +590,7 @@ class TestUX11AddSource(AuditTestCase):
 
     def test_smallest_font_is_26_and_key_grid_ends_at_960(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
-        h.press("START"); h.press("A"); h.press("X")  # add-source keyboard
+        h.press("START"); h.press("DOWN"); h.press("A"); h.press("X")  # add-source keyboard
         self.assertIn("添加节目源", plain(h.screen))
         items = ass_items(h.screen)
         texts = [it for it in items if not it["shape"]]
@@ -613,7 +615,7 @@ class TestUX11AddSource(AuditTestCase):
 
     def test_add_source_hint_order_puts_b_back_before_rarely_used_keys(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
-        h.press("START"); h.press("A"); h.press("X")
+        h.press("START"); h.press("DOWN"); h.press("A"); h.press("X")
         row = footer_texts(h)
         self.assertIn("B", row)
         self.assertIn("返回", row)
@@ -630,7 +632,7 @@ class TestUX12Wording(AuditTestCase):
 
     def test_log_view_toggle_label_says_what_y_switches_to(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
-        h.press("START"); h.press("DOWN", 2); h.press("A")  # settings
+        h.press("START"); h.press("DOWN", 3); h.press("A")  # settings
         h.press("R1", 3); h.press("DOWN"); h.press("A")    # maint tab -> 查看运行日志
         self.assertTrue(plain(h.screen).startswith("运行日志 · 应用"), "expected the app log view")
         footer = footer_texts(h)
@@ -645,7 +647,7 @@ class TestUX12Wording(AuditTestCase):
 
     def test_settings_a_hint_only_on_toggle_and_action_rows(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
-        h.press("START"); h.press("DOWN", 2); h.press("A")  # settings, play tab, row 1 = 自动换线 (toggle)
+        h.press("START"); h.press("DOWN", 3); h.press("A")  # settings, play tab, row 1 = 自动换线 (toggle)
 
         def a_hint(hh):
             footer = footer_texts(hh)
@@ -663,7 +665,7 @@ class TestUX12Wording(AuditTestCase):
                         "UX12: the hardware-decode toggle should offer A 切换; footer=%r" % (joined,))
 
         h2 = self.boot(DEFAULT_PLAYLIST, settings=FAST)
-        h2.press("START"); h2.press("DOWN", 2); h2.press("A")  # settings
+        h2.press("START"); h2.press("DOWN", 3); h2.press("A")  # settings
         h2.press("R1"); h2.press("DOWN", 2)                   # list tab -> 隐藏分组 (action row)
         has_a, joined = a_hint(h2)
         self.assertTrue(has_a and "确定" in joined,

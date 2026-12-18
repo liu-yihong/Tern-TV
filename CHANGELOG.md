@@ -1,3 +1,14 @@
+## 2026-12-18 — uiux14: AUDIT-3 remediation (P1–P10, UX-A–UX-J)
+
+Build `tern-tv-beta-20261218-uiux14` (`Tern TV 2026.12.18 (uiux14)`). Details: [docs/audit3-remediation.md](docs/audit3-remediation.md). P3 was fixed in uiux13.
+
+- **P1 backlight crash safety:** `$HOME/.backlight_saved` written before the screen goes off, restored at app start or by `tern-tv.sh` cleanup (EXIT/TERM/INT), never accept 0 (max_brightness/2 fallback). **P4:** sleep_end 停止播放/退出 Tern TV setting, 1-minute `即将停止 · 按任意键继续` warning with any-key cancel, listen-only stays dark after a sleep stop. **UX-F:** 3 s `只听模式 · 屏幕将在 3 秒后关闭 · B 停止` warning and 5 s wake-on-key peek. **UX-J:** `睡眠 N 分钟` in the info card and banner.
+- **P2 tests:** `TERN_FRAME_PATH` redirect into each test root (+ Windows UCRT ffi adapter in the stub), automatic fail-on-`retro bitmap render unavailable` after every boot, and the seven retro tests now read `_BITMAP_TEXTS`; new `test_audit3_p2_retro.py`. **P5/P8/UX-C:** line-check curl uses the playback `-A`/`-e`; `不支持测速` for non-http(s); `超时` vs `失败`; IPv6 hosts; `最快` + healthy-first display order with a display→original map; expired `line_times.txt` entries pruned.
+- **P6/P9/UX-A:** auto reload preserves the focused channel (immediate+deferred); shared update busy flag (`正在自动更新…`); 搜索频道 is now the **first START menu item** and the last query is remembered. **Low UI:** UX-B mono side-panel outline; UX-D retro search padding + whole-name 16 px fallback; UX-E real splash state (`准备就绪`, all ticks, 100 %); UX-G no hint bar behind the connecting card; UX-H zap cover + `→ name` pending banner through the 0.4–0.7 s gap; UX-I retro pinyin help line.
+- **Licences (P10 partial):** new `assets/licenses/` MPP-Apache-2.0, MPP-MIT, libdrm-MIT, libdisplay-info-MIT texts, shipped under `ports/tern-tv/licenses/`. Glyphs regenerated: unifont/fusion 926, `--check` 540 chars.
+- **Verification:** **255 tests, OK (1 skipped — bash launcher probe on Windows)**; old tests updated for the deliberate menu/splash/listen-only/picker changes. Clean-copy 255 tests, OK (1 skipped). Device: startup 240 ms / render 50 ms; menu shot 181 (搜索频道 first); listen-only 3 s warning → 0 with saved 204 → kill -9 hardware mpv → rc=137, stock fallback, `recovered saved backlight 204 after unclean exit`; 5 s peek then 0 again; 15-min sleep timer (`睡眠 15 分钟` shots 184, `即将停止 · 按任意键继续` shot 185, stop-to-list 40 ms shot 186); state restored. `verification/uiux14-audit3-20261218/INDEX.md`.
+- **Still open:** P7 `tv.lua` module split (deferred; ~4,821 lines), gptokeyb vendor source + complete runtime licence coverage, and no Linux/CI run of the new suite (WSL unavailable).
+
 ## 2026-12-18 — uiux13: `gate3a-mpv` rebuilt with LuaJIT 2.1 tip (ARM64 JIT fixes)
 
 Build `tern-tv-beta-20261218-uiux13` (`Tern TV 2026.12.18 (uiux13)`). Details: [docs/uiux13-luajit-rebuild.md](docs/uiux13-luajit-rebuild.md). No feature changes from uiux12.

@@ -17,11 +17,11 @@ compliance inventory, not legal advice.
 | gptokeyb (modified) | `ports/tern-tv/bin/gptokeyb` | EmuELEC 4.7 firmware build; stock sha256 `7da634f0…`, Tern sha256 `1ec6ebfb…` | GPL-2.0-or-later | `ports/tern-tv/licenses/GPL-2.0.txt`; also `gate3a-mpv/licenses/COPYING.GPLv2` |
 | mpv (modified) | `ports/tern-tv/gate3a-mpv/bin/mpv` | hbiyik/mpv `mpp` @ `a803550…` (mpv 0.42.0) | GPL-2.0-or-later (`-Dgpl=true`) | `gate3a-mpv/licenses/LICENSE.GPL`, `LICENSE.LGPL` |
 | FFmpeg / ffmpeg-rockchip (modified) | `gate3a-mpv/bin/ffmpeg`, `ffprobe`, `gate3a-mpv/lib/libav*`, `libsw*` | nyanmisaka/ffmpeg-rockchip `9f4b3ed…` (RELEASE 9.1) | GPL-3.0-or-later (`--enable-gpl --enable-version3`) | `gate3a-mpv/licenses/COPYING.GPLv3` (+ `COPYING.GPLv2`, `COPYING.LGPLv2.1`, `COPYING.LGPLv3`) |
-| Rockchip MPP (jellyfin-mpp fork) | `gate3a-mpv/lib/librockchip_mpp.so.1` | nyanmisaka/mpp `jellyfin-mpp` @ `848b885…` | Apache-2.0 and MIT | not copied into the bundle — see §2.6 |
+| Rockchip MPP (jellyfin-mpp fork) | `gate3a-mpv/lib/librockchip_mpp.so.1` | nyanmisaka/mpp `jellyfin-mpp` @ `848b885…` | Apache-2.0 and MIT | `ports/tern-tv/licenses/MPP-Apache-2.0.txt`, `MPP-MIT.txt` (added uiux14; see §2.6) |
 | Rockchip RGA (jellyfin-rga fork) | `gate3a-mpv/lib/librga.so.2` | nyanmisaka/rk-mirrors `jellyfin-rga` @ `1d330cc…` | Apache-2.0 | `gate3a-mpv/licenses/COPYING` |
 | libplacebo | `gate3a-mpv/lib/libplacebo.so.387` | haasn/libplacebo `275f7de…` (v7.387.0) | LGPL-2.1-or-later | `gate3a-mpv/licenses/LICENSE` |
-| libdrm | `gate3a-mpv/lib/libdrm.so.2` | 2.4.123 | MIT | not copied into the bundle — see §2.6 |
-| libdisplay-info | `gate3a-mpv/lib/libdisplay-info.so.1` | 0.1.1 | MIT | not copied into the bundle — see §2.6 |
+| libdrm | `gate3a-mpv/lib/libdrm.so.2` | 2.4.123 | MIT | `ports/tern-tv/licenses/libdrm-MIT.txt` (added uiux14; see §2.6) |
+| libdisplay-info | `gate3a-mpv/lib/libdisplay-info.so.1` | 0.1.1 | MIT | `ports/tern-tv/licenses/libdisplay-info-MIT.txt` (added uiux14; see §2.6) |
 | LuaJIT | `gate3a-mpv/lib/libluajit-5.1.so.2` | LuaJIT v2.1 tip `b82d612…` (reports `LuaJIT 2.1.1795877850`) | MIT | `gate3a-mpv/licenses/LuaJIT-COPYRIGHT.txt` |
 | SDL2 | **not bundled** | device SDL 2.28.5 (`SDL-release-2.28.5-0-g15ead9a40`) | zlib (system) | n/a — provided by the device firmware |
 | Fonts ×4 | `ports/tern-tv/fonts/` | see §3 | SIL OFL 1.1 ×3, Apache-2.0 ×1 | `ports/tern-tv/licenses/` (four texts) |
@@ -299,16 +299,23 @@ echo "mpv rkmpp copy-back device type + overlay registration patched"
 ### 2.6 Licence-text coverage gaps (read before wider redistribution)
 
 The bundle's `licenses/` directory has the nine texts above, not one text
-per binary. Specifically:
+per binary. uiux14 adds four more texts outside the bundle, under
+`ports/tern-tv/licenses/` (copied from `assets/licenses/` by the release
+build): `MPP-Apache-2.0.txt` (9,805 B, upstream `LICENSES/Apache-2.0`),
+`MPP-MIT.txt` (1,372 B, upstream `LICENSES/MIT`), `libdrm-MIT.txt` (1,364 B,
+the MIT notice from the 2.4.123 `xf86drm.c` header) and
+`libdisplay-info-MIT.txt` (1,089 B, upstream 0.1.1 `LICENSE`). Specifically:
 
 - **LuaJIT** (MIT) is now covered: its upstream `COPYRIGHT` text is shipped
   as `gate3a-mpv/licenses/LuaJIT-COPYRIGHT.txt` (added in uiux13; the old
   bundle had no LuaJIT text).
-- **Rockchip MPP** (jellyfin-mpp fork) is Apache-2.0 / MIT; its source tree
-  has `LICENSES/Apache-2.0` and `LICENSES/MIT`, but neither was copied into
-  `gate3a-mpv/licenses/`.
-- **libdrm** (2.4.123) and **libdisplay-info** (0.1.1) are MIT; their
-  upstream `LICENSE` texts were not copied into `gate3a-mpv/licenses/`.
+- **Rockchip MPP** (jellyfin-mpp fork) is Apache-2.0 / MIT; its source tree's
+  `LICENSES/Apache-2.0` and `LICENSES/MIT` are now shipped as
+  `ports/tern-tv/licenses/MPP-Apache-2.0.txt` / `MPP-MIT.txt` (uiux14; they
+  are not inside `gate3a-mpv/licenses/`).
+- **libdrm** (2.4.123) and **libdisplay-info** (0.1.1) are MIT; their texts
+  are now shipped as `ports/tern-tv/licenses/libdrm-MIT.txt` and
+  `libdisplay-info-MIT.txt` (uiux14; not inside `gate3a-mpv/licenses/`).
 - `gate3a-mpv/lib/` also holds the ldd dependency closure copied from the
   Ubuntu 22.04 build host (e.g. ALSA, libass, X11/xcb, PulseAudio, systemd,
   OpenSSL, libgcrypt, freetype, fontconfig, harfbuzz, fribidi, glib, dbus,
@@ -319,9 +326,10 @@ per binary. Specifically:
 - SDL2 is **not** bundled (device SDL 2.28.5, zlib licence); the stock
   `/usr/bin/mpv` 0.34 fallback is not bundled either. Both come from the
   device firmware and are outside this zip.
-- If the release is redistributed widely, add the missing MPP / libdrm /
-  libdisplay-info texts and the per-library licences of the copied runtime
-  libraries, or reduce the `lib/` payload to what is actually needed.
+- If the release is redistributed widely, add the remaining per-library
+  licences of the copied runtime libraries and resolve the gptokeyb vendor
+  source issue (§1), or reduce the `lib/` payload to what is actually needed.
+  The MPP / libdrm / libdisplay-info texts were added in uiux14.
 
 ### 2.7 Not shipped: samples and probe script (F22)
 
@@ -372,9 +380,17 @@ build; the font binary files are copied from `assets/fonts/`.
   `gate3a-mpv` hardware bundle is rebuilt with LuaJIT 2.1 tip (`2.1.1795877850`),
   adding `licenses/LuaJIT-COPYRIGHT.txt` and the five `luajit_*` evidence
   files; `libluajit-5.1.so.2` (`4a682d03…`), `bin/mpv`, ffmpeg/ffprobe and the
-  eight rebuilt libav*/libsw* libraries differ; all pins are unchanged except
+  six rebuilt libav*/libsw* libraries differ; all pins are unchanged except
   the new LuaJIT pin. App content otherwise equals uiux12 (only `APP_BUILD`
   becomes `uiux13`; the version-gated uiux12 JIT workaround stays in code and
   is dormant on this LuaJIT). The 2026-12-17 audit-remediation changes
   (fallback.conf, THIRD_PARTY.md, GPL-2.0.txt, launcher/updater/gptk, samples
   and probe exclusion) are unchanged from uiux12.
+- **Changes in the uiux14 release** (AUDIT-3 remediation, relative to uiux13):
+  the app fixes P1, P2, P4, P5, P6, P8, P9 and UX-A–UX-J (see
+  `docs/audit3-remediation.md`); `deploy/tern-tv.sh` gains the backlight
+  restore trap; `assets/licenses/` gains the four MPP / libdrm /
+  libdisplay-info texts above, copied to `ports/tern-tv/licenses/`; the
+  glyph atlases are regenerated to 926 entries for the new UI strings
+  (准备就绪, 即将停止, 睡眠结束后, 失败, 不支持测速, 最快 etc.). The gate3a-mpv
+  binary bundle and LuaJIT 2.1.1795877850 from uiux13 are unchanged.

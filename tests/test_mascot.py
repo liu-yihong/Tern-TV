@@ -17,7 +17,7 @@ if str(HERE) not in sys.path:
 from lua_harness import DEFAULT_PLAYLIST, lua_to_py  # noqa: E402
 from test_audit import AuditTestCase, plain, FAST  # noqa: E402
 from test_audit2 import ass_items  # noqa: E402
-from test_audit2_low import BITMAP_RECORDER, bitmap_texts  # noqa: E402
+from test_audit2_low import BITMAP_RECORDER, bitmap_texts, reset_bitmap_texts  # noqa: E402
 
 ORANGE = (255, 140, 26)          # modern palette O
 ORANGE_DIM = (150, 90, 40)       # modern_dim palette O
@@ -120,7 +120,7 @@ class TestMascotPlacements(AuditTestCase):
 
     def test_modern_about_firstrun_and_empty_lists_have_mascot(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
-        h.press("START"); h.press("DOWN", 3); h.press("A")  # About
+        h.press("START"); h.press("DOWN", 4); h.press("A")  # About (搜索频道 is first)
         about = shapes_in(h.screen, 850, 1000, 270, 380)
         self.assertTrue([s for s in about if s["rgb"] == ORANGE], "About idle_sleek missing")
         h.press("B"); h.press("B")
@@ -142,7 +142,7 @@ class TestMascotPlacements(AuditTestCase):
         self.assertTrue(any(e["x"] >= 350 and e["y"] >= 270 and e["hex"] in ("8C5600", "5F3A00", "C88200") for e in all_hex),
                         "dim glide missing from retro side panel")
         h.execute("_BITMAP_HEX = {}")
-        h.press("START"); h.press("DOWN", 3); h.press("A")  # About
+        h.press("START"); h.press("DOWN", 4); h.press("A")  # About (搜索频道 is first)
         about = hexes(h)
         self.assertIn("开源许可见 THIRD_PARTY.md", bitmap_texts(h))
         self.assertTrue(any(e["x"] >= 390 and e["y"] >= 250 and e["hex"] == "8C5500" for e in about),
@@ -170,8 +170,9 @@ class TestMascotPlacements(AuditTestCase):
         splash = hexes(h)
         self.assertTrue(any(e["x"] >= 400 and e["y"] < 100 and e["hex"] in ("2E1700", "FFD664", "8C5500") for e in splash),
                         "splash idle_sleek missing")
+        reset_bitmap_texts(h)
         h.advance(1.1)  # splash ends -> list
-        self.assertIn("全部分组", plain(h.screen))
+        self.assertIn("全部分组", "\n".join(bitmap_texts(h)), "retro list should replace the splash after 1 s")
         h.execute("_BITMAP_HEX = {}")
         h.press("A"); h.advance(0.35)
         items = ass_items(h.screen)

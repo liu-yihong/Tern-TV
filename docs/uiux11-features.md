@@ -4,7 +4,7 @@ Date: 2026-12-18. Build: `tern-tv-beta-20261218-uiux11` (`Tern TV 2026.12.18 (ui
 
 ## 1. Search — English + pinyin (菜单 → 搜索频道)
 
-**Entry:** `START → 搜索频道` is the new 6th item in the main menu (appended after 退出 so existing menu indexes/actions stay unchanged).
+**Entry:** `START → 搜索频道` is the new 6th item in the main menu (appended after 退出 so existing menu indexes/actions stay unchanged). **uiux14 update:** search is now the first START menu item and the last query is remembered — see [audit3-remediation.md](audit3-remediation.md) (UX-A).
 
 **UI:** a search input screen with the existing 5×10 keyboard (reused `SOURCE_KB_ROWS`), a live result count, then a results list. `A` on the keyboard appends a character; `X` deletes; `Y` toggles upper case; `SELECT` clears; `START` shows results; `B` returns. In results: ↑↓, L1/R1, `A 播放`, `B 返回搜索`. Search covers all visible groups (`allRows`); hidden groups stay hidden. `A` plays the selected result with the search result list as the zap list and sets `state.tab` to the result's group for a sensible return. Both modern and retro renderers are implemented.
 

@@ -157,7 +157,7 @@ class TestF1CacheInvalidation(AuditTestCase):
         # main.m3u lives inside TERN_TV_DIR so the picker lists both sources:
         # [main.m3u (index 1), other.m3u (index 2)].
         h = self.boot(DEFAULT_PLAYLIST, tv_files={"other.m3u": old_other}, playlist_in_tv=True)
-        h.press("START"); h.press("A")  # source picker
+        h.press("START"); h.press("DOWN"); h.press("A")  # source picker (搜索频道 is first)
         h.press("DOWN"); h.press("A")   # other.m3u
         self.assertIn("Other-旧", plain(h.screen))
         # change the other source on disk (mtime + size change)
@@ -167,9 +167,9 @@ class TestF1CacheInvalidation(AuditTestCase):
         os.utime(other, (old_mtime + 10, old_mtime + 10))
         h.refresh_sources()
         # switch to main, then back to other
-        h.press("START"); h.press("A"); h.press("A")            # index 1 = main.m3u
+        h.press("START"); h.press("DOWN"); h.press("A"); h.press("A")            # 节目源 -> index 1 = main.m3u
         self.assertIn("CCTV-2", h.screen)
-        h.press("START"); h.press("A"); h.press("DOWN"); h.press("A")  # other.m3u again
+        h.press("START"); h.press("DOWN"); h.press("A"); h.press("DOWN"); h.press("A")  # other.m3u again
         self.assertIn("Other-新", plain(h.screen), "source opened earlier kept stale cached channels")
         self.assertNotIn("Other-旧", plain(h.screen))
 
@@ -343,6 +343,7 @@ class TestF3MalformedPlaylist(AuditTestCase):
 class TestF4NonBlockingNetwork(AuditTestCase):
     def _open_picker(self, h):
         h.press("START")
+        h.press("DOWN")
         h.press("A")
         self.assertIn("节目源", h.screen)
 
@@ -777,7 +778,7 @@ class TestF10StateDurability(AuditTestCase):
         h.press("Y")                 # favourites.txt
         h.press("A"); h.finish_load()  # recents/goodlines/resume
         h.press("B")                 # stop -> list
-        h.press("START"); h.press("DOWN"); h.press("DOWN"); h.press("A")  # menu -> 设置
+        h.press("START"); h.press("DOWN", 3); h.press("A")  # menu -> 设置 (搜索频道 first)
         h.press("DOWN"); h.press("RIGHT")  # 连接超时 20 -> 30
         self.assertIn("timeout=30", h.read_home("settings.txt") or "")
         for name in ("settings.txt", "favorites.txt", "recents.txt", "goodlines.txt", "resume.txt"):
@@ -1127,7 +1128,7 @@ class TestU7ListScrolling(AuditTestCase):
     def test_source_list_scrolls_and_selection_stays_on_screen(self):
         tv_files = {("src%02d.m3u" % i): "#EXTM3U\n" for i in range(1, 20)}
         h = self.boot(DEFAULT_PLAYLIST, tv_files=tv_files)
-        h.press("START"); h.press("A")  # source picker: src01..src19 + main (20 entries)
+        h.press("START"); h.press("DOWN"); h.press("A")  # source picker: src01..src19 + main (20 entries)
         lines = self.plainLines(h)
         self.assertEqual(lines[0], "节目源")
         self.assertIn("共 20 个", lines)

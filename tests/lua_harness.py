@@ -60,6 +60,15 @@ TV_LUA = SRC_DIR / "tv.lua"
 
 KEEP = object()
 TV_PREFIX = "/storage/roms/TV/"
+# AUDIT-3 P2: logged by tv.lua when the retro bitmap frame cannot be drawn and
+# the app silently falls back to the modern ASS overlay.  A retro test that
+# sees this line did not exercise the retro renderer at all.
+RETRO_FALLBACK_LOG = "retro bitmap render unavailable"
+
+
+def retro_fallback_logged(h):
+    """True when tv.lua fell back from the retro bitmap renderer to modern."""
+    return RETRO_FALLBACK_LOG in h.logs
 
 # Semantic pad names -> raw mpv key names (same mapping as deploy/tern.gptk).
 KEYS = {
@@ -205,6 +214,9 @@ class LuaHarness:
         self.tv_dir = self.root / "storage_tv"
         self.home.mkdir(parents=True, exist_ok=True)
         self.tv_dir.mkdir(parents=True, exist_ok=True)
+        # AUDIT-3 P2: the retro bitmap frame is written under the test root (see
+        # TERN_FRAME_PATH below) instead of the device's hard-coded /tmp path.
+        self.frame_path = self.root / "tern_frame.raw"
 
         # ---- playlist fixture ----
         if playlist_in_tv:
@@ -259,6 +271,9 @@ class LuaHarness:
             "TERN_PLAYLIST": str(self.playlist_path).replace("\\", "/"),
             "TERN_TV_DIR": str(self.tv_dir).replace("\\", "/"),
             "TERN_SPLASH_MS": "0",
+            # AUDIT-3 P2: tv.lua writes the retro bitmap frame here instead of
+            # the fixed /tmp/tern_frame.raw (which does not exist on Windows).
+            "TERN_FRAME_PATH": str(self.frame_path).replace("\\", "/"),
         }
         if env:
             for k, v in env.items():
@@ -668,9 +683,32 @@ class HarnessTestCase(unittest.TestCase):
     maxDiff = None
 
     def boot(self, playlist=DEFAULT_PLAYLIST, **kwargs):
+        # AUDIT-3 P2: every boot is checked for a silent retro->modern fallback.
+        # A test that deliberately breaks the frame path passes
+        # expect_retro_fallback=True to assert the fallback log instead.
+        expect_fallback = bool(kwargs.pop("expect_retro_fallback", False))
         h = LuaHarness(playlist, **kwargs)
         self.addCleanup(h.cleanup)
+        if expect_fallback:
+            self.addCleanup(self.assertRetroFallbackLogged, h)
+        else:
+            self.addCleanup(self.assertNoRetroFallback, h)
         return h
+
+    # -- AUDIT-3 P2: retro bitmap fallback guards --------------------------
+    def assertNoRetroFallback(self, h, msg=None):
+        self.assertNotIn(
+            RETRO_FALLBACK_LOG, h.logs,
+            "tv.lua fell back from the retro bitmap renderer to the modern overlay "
+            "(TERN_FRAME_PATH=%r); a retro screen was not actually drawn. "
+            "log tail: %r %s" % (h.env.get("TERN_FRAME_PATH"), h.log_lines()[-8:], msg or ""),
+        )
+
+    def assertRetroFallbackLogged(self, h, msg=None):
+        self.assertIn(
+            RETRO_FALLBACK_LOG, h.logs,
+            "expected the retro bitmap fallback log when the frame path is unusable %s" % (msg or ""),
+        )
 
     # -- shared convenience predicates -------------------------------------
     def assertOnList(self, h, msg=None):

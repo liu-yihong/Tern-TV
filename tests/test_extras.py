@@ -48,7 +48,7 @@ def lines(h):
 def open_settings(h, tab="play"):
     """START -> menu -> 设置 (play tab); then L1/R1 to the requested tab."""
     h.press("START")
-    h.press("DOWN", 2)
+    h.press("DOWN", 3)  # UX-A: 搜索频道 is first; 设置 is now item 4
     h.press("A")
     for _ in range(SETTINGS_TABS.index(tab)):
         h.press("R1")
@@ -91,7 +91,7 @@ class TestF18HardwareLabels(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST, settings={"theme": "modern", "splash": "0", "hwdec": "1"})
         h.set_prop("hwdec", "rkmpp-copy")
         h.set_prop("hwdec-current", "rkmpp-copy")
-        h.press("START"); h.press("DOWN", 3); h.press("A")  # About
+        h.press("START"); h.press("DOWN", 4); h.press("A")  # About (搜索频道 is first)
         text = plain(h.screen)
         # AUDIT-2 UX7: About is for viewers: Tern TV's own version/build, then
         # the player version, decoder, data folder, sources and licence pointer.
@@ -145,7 +145,7 @@ class TestF9Extensions(AuditTestCase):
             "alt.m3u8": DEFAULT_PLAYLIST,
             "notes.txt": m3u([("Txt-1", "测试", "http://example.test/txt/1.m3u8")]),
         })
-        h.press("START"); h.press("A")
+        h.press("START"); h.press("DOWN"); h.press("A")
         text = plain(h.screen)
         self.assertIn("节目源", text)
         self.assertIn("共 3 个", text)
@@ -176,7 +176,7 @@ class TestU4U5U6ModernPresentation(AuditTestCase):
     def test_error_and_keyboard_colours_use_the_rgb_palette(self):
         h = self.boot(DEFAULT_PLAYLIST)
         h.set_env("TERN_SOURCE_ADD_PREFILL", "/no/such/file.m3u")
-        h.press("START"); h.press("A"); h.press("X"); h.press("START")
+        h.press("START"); h.press("DOWN"); h.press("A"); h.press("X"); h.press("START")
         text = plain(h.screen)
         self.assertIn("文件不存在或不可读", text)
         self.assertIn("9999FF", h.screen, "error text should be the soft-red ASS BGR")
@@ -204,11 +204,11 @@ class TestU4U5U6ModernPresentation(AuditTestCase):
         self.assertEqual(focus_lines(h), (True, True), "main list")
         h.press("START")
         self.assertEqual(focus_lines(h), (True, True), "menu")
-        h.press("DOWN"); h.press("DOWN"); h.press("A")
+        h.press("DOWN", 3); h.press("A")  # 搜索频道 first -> 设置 is item 4
         self.assertEqual(focus_lines(h), (True, True), "settings")
         h.press("B"); h.press("B")
         self.assertOnList(h)
-        h.press("START"); h.press("A")
+        h.press("START"); h.press("DOWN"); h.press("A")
         self.assertEqual(focus_lines(h), (True, True), "source picker")
         h.press("X")
         self.assertEqual(focus_lines(h), (True, True), "source add / keyboard")
@@ -431,9 +431,11 @@ class TestSettingsTabsAndToggle(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST)
         h.press("START")
         ls = lines(h)
-        for label in ("节目源", "重新读取当前源", "设置", "关于", "退出"):
+        for label in ("搜索频道", "节目源", "重新读取当前源", "设置", "关于", "退出"):
             self.assertIn(label, ls)
         self.assertNotIn("刷新当前源", ls, "menu item was renamed in UI-UX.md section 6")
+        self.assertLess(ls.index("搜索频道"), ls.index("节目源"),
+                        "UX-A: 搜索频道 must be the first START-menu item")
 
     def test_a_toggles_on_off_rows_and_left_right_changes_values(self):
         h = self.boot(DEFAULT_PLAYLIST)
@@ -451,7 +453,7 @@ class TestSettingsTabsAndToggle(AuditTestCase):
 
 class TestAddSourceDraftAndShortcuts(AuditTestCase):
     def _open_add(self, h):
-        h.press("START"); h.press("A")  # source picker
+        h.press("START"); h.press("DOWN"); h.press("A")  # source picker (搜索频道 first)
         h.press("X")
 
     def test_add_starts_with_https_filled_in(self):
@@ -540,7 +542,7 @@ class TestF4ProgressAppendAndSummary(AuditTestCase):
     def test_last_appended_progress_line_and_ok_status_are_shown(self):
         other = m3u([("Other-1", "其他", "http://example.test/other/1.m3u8")])
         h = self.boot(DEFAULT_PLAYLIST, tv_files={"other.m3u": other})
-        h.press("START"); h.press("A"); h.press("Y")
+        h.press("START"); h.press("DOWN"); h.press("A"); h.press("Y")
         prog = h.home / ".update_progress"
         prog.write_text("PROGRESS 0 8 starting\nPROGRESS 1 8 one.m3u\nPROGRESS 2 8 two.m3u ok\n", encoding="utf-8")
         h.advance(0.3)
@@ -552,7 +554,7 @@ class TestF4ProgressAppendAndSummary(AuditTestCase):
     def test_partial_update_summary_wording(self):
         other = m3u([("Other-1", "其他", "http://example.test/other/1.m3u8")])
         h = self.boot(DEFAULT_PLAYLIST, tv_files={"other.m3u": other})
-        h.press("START"); h.press("A"); h.press("Y")
+        h.press("START"); h.press("DOWN"); h.press("A"); h.press("Y")
         self.assertTrue(h.complete_subprocess(status=0, stdout="OK other.m3u\nFAIL bad.m3u\nSUMMARY ok=1 fail=1\n"))
         self.assertIn("已更新 1 个节目源，1 个未更新（保留原内容）", plain(h.screen))
 

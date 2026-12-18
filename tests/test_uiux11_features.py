@@ -49,8 +49,7 @@ class TestPinyinSearch(AuditTestCase):
     def test_search_menu_finds_pinyin_initials_and_plays_result(self):
         h = self.boot(SEARCH_PL, settings=FAST)
         h.press("START")
-        h.press("DOWN", 5)
-        h.press("A")
+        h.press("A")  # UX-A: 搜索频道 is the first menu item
         self.assertIn("搜索频道", plain(h.screen))
         # keyboard starts at a (row 1, col 1): c, c, q.
         h.press("RIGHT", 2); h.press("A")
@@ -66,7 +65,7 @@ class TestPinyinSearch(AuditTestCase):
     def test_search_english_query_and_retro_renderer(self):
         h = self.boot(SEARCH_PL, settings={"theme": "mono", "splash": "0", "timeout": 10},
                       preload_script=BITMAP_RECORDER)
-        h.press("START"); h.press("DOWN", 5); h.press("A")
+        h.press("START"); h.press("A")  # UX-A: 搜索频道 is first
         joined = "\n".join(bitmap_texts(h))
         self.assertIn("搜索频道", joined, "retro search input screen missing")
         # Type c c t v 5 on the 5x10 keyboard.
@@ -86,7 +85,7 @@ class TestPinyinSearch(AuditTestCase):
 
     def test_search_no_result_stays_safe_and_b_returns_to_input(self):
         h = self.boot(SEARCH_PL, settings=FAST)
-        h.press("START"); h.press("DOWN", 5); h.press("A")
+        h.press("START"); h.press("A")  # UX-A: 搜索频道 is first
         # 'x' (keyboard row 3 col 4) matches no name in this fixture.
         h.press("DOWN", 2); h.press("RIGHT", 3); h.press("A")
         h.press("START")
@@ -97,9 +96,14 @@ class TestPinyinSearch(AuditTestCase):
 
 
 class TestLineCheck(AuditTestCase):
-    def _open_and_probe(self, h):
+    def _open_and_probe(self, h, retro=False):
         h.press("X")
-        self.assertIn("线路选择", plain(h.screen))
+        if retro:
+            # Retro screens are painted as a bitmap, so the ASS overlay is empty.
+            self.assertTrue(any("线路选择" in t for t in bitmap_texts(h)),
+                            "retro line picker title missing from the bitmap frame")
+        else:
+            self.assertIn("线路选择", plain(h.screen))
         h.press("Y")
         self.assertEqual(len(h.async_calls), 1, "Y should start the first line probe")
 
@@ -110,12 +114,15 @@ class TestLineCheck(AuditTestCase):
         self.assertEqual(args[0], "curl")
         self.assertIn(ALPHA[0], args)
         self.assertIn("--max-time", args)
+        # AUDIT-3 P5: probe identity matches playback (default UA; no referrer).
+        self.assertEqual(args[args.index("-A") + 1], "Mozilla/5.0")
+        self.assertNotIn("-e", args)
         h.complete_subprocess(status=0, stdout="1.20\n")
         h.complete_subprocess(status=0, stdout="0.45\n")
         h.complete_subprocess(status=0, stdout="1.50\n")
         text = plain(h.screen)
         self.assertIn("线路 1 · 1.2 秒", text)
-        self.assertIn("线路 2 · 0.5 秒", text)
+        self.assertIn("线路 2 · 0.5 秒 · 最快", text, "AUDIT-3 UX-C: fastest line is marked")
         self.assertIn("线路 3 · 1.5 秒", text)
         self.assertTrue((h.home / "line_times.txt").exists())
         self.assertIn(ALPHA[1], (h.home / "line_times.txt").read_text(encoding="utf-8"))
@@ -131,6 +138,7 @@ class TestLineCheck(AuditTestCase):
         h.complete_subprocess(status=0, stdout="1.10\n")
         self.assertIn("线路 1 · 超时", plain(h.screen))
         self.assertIn("线路 2 · 0.8 秒", plain(h.screen))
+        self.assertIn("· 最快", plain(h.screen))
         h2 = h.restart()
         self.addCleanup(h2.cleanup)
         h2.press("X")
@@ -141,13 +149,14 @@ class TestLineCheck(AuditTestCase):
     def test_retro_picker_shows_line_time_and_y_hint(self):
         h = self.boot(MULTILINE_PLAYLIST, settings={"theme": "mono", "splash": "0", "timeout": 10},
                       preload_script=BITMAP_RECORDER)
-        self._open_and_probe(h)
+        self._open_and_probe(h, retro=True)
         h.complete_subprocess(status=0, stdout="0.90\n")
         h.complete_subprocess(status=0, stdout="0.40\n")
         h.complete_subprocess(status=0, stdout="1.30\n")
         joined = "\n".join(bitmap_texts(h))
         self.assertIn("线路 2 · 0.4 秒", joined)
-        self.assertIn("测线", joined)
+        self.assertIn("最快", joined, "AUDIT-3 UX-C: retro picker marks the fastest line")
+        self.assertIn("Y 测线", joined, "the retro picker hint should advertise Y 测线")
 
 
 class TestAudioAndListenOnly(AuditTestCase):
@@ -170,7 +179,7 @@ class TestAudioAndListenOnly(AuditTestCase):
         h.press("A"); h.finish_load(); h.advance(0.1)
         self.assertEqual(h.get_prop("af"), "dynaudnorm")
         h.press("B"); h.advance(0.1)
-        h.press("START"); h.press("DOWN", 2); h.press("A")
+        h.press("START"); h.press("DOWN", 3); h.press("A")
         h.press("DOWN", 7); h.press("A"); h.press("B"); h.press("B")
         self.assertIn("volume_level=0", h.read_home("settings.txt") or "")
         h.press("A"); h.finish_load(); h.advance(0.1)
@@ -187,8 +196,12 @@ class TestAudioAndListenOnly(AuditTestCase):
         self.assertIn("listen_only=1", h.read_home("settings.txt") or "")
         self.assertIn("只听模式: 开", plain(h.screen))
         h.press("B"); h.press("B")
-        h.press("A"); h.finish_load(); h.advance(0.1)
+        h.press("A"); h.finish_load()
         self.assertEqual(h.get_prop("vid"), "no")
+        # AUDIT-3 UX-F: the backlight now goes off after a 3 s warning, not at once.
+        self.assertIn("只听模式 · 屏幕将在 3 秒后关闭 · B 停止", plain(h.screen))
+        self.assertEqual(bl.read_text(encoding="utf-8").strip(), "204")
+        h.advance(3.1)
         self.assertEqual(bl.read_text(encoding="utf-8").strip(), "0")
         h.press("B"); h.advance(0.1)
         self.assertEqual(h.get_prop("vid"), "auto")

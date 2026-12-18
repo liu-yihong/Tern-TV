@@ -8,7 +8,7 @@ local W, H = 1024, 768
 local SHOW = 15
 local BUFFER_SWITCH_SECONDS = tonumber(os.getenv("TERN_BUFFER_TIMEOUT")) or 12
 local APP_VERSION = "2026.12.18"
-local APP_BUILD = "uiux13"
+local APP_BUILD = "uiux14"
 local BUFFER_LONG_SECONDS = tonumber(os.getenv("TERN_BUFFER_LONG_TIMEOUT")) or 60
 local STABLE_RESET_SECONDS = tonumber(os.getenv("TERN_STABLE_RESET_SECONDS")) or 30
 package.path = HOME .. "/src/?.lua;" .. package.path
@@ -120,17 +120,81 @@ status.read_line = function(path)
 end
 -- Listen-only mode saves the exact backlight brightness at load and restores
 -- that value when playback stops (or on shutdown).
+-- AUDIT-3 P1: a crash while the screen is off must never turn 0 into the
+-- "original" brightness on the next boot.  Before blanking we persist the real
+-- value to $HOME/.backlight_saved; the next start (or the launcher EXIT trap)
+-- restores it and removes the file.  0/missing is never accepted as an
+-- original: fall back to max_brightness/2 so the screen stays usable.
 status.backlight_path = os.getenv("TERN_BACKLIGHT_PATH") or "/sys/class/backlight/backlight/brightness"
-status.backlight_original = tonumber(status.read_line(status.backlight_path) or "")
+status.backlight_saved_path = HOME .. "/.backlight_saved"
+status.backlight_max_path = os.getenv("TERN_BACKLIGHT_MAX_PATH")
+  or (status.backlight_path:gsub("/brightness$", "/max_brightness"))
+status.backlight_original = nil
 status.backlight_off = false
+status.backlight_value = function(path)
+  local raw = status.read_line(path)
+  local v = tonumber((tostring(raw or "")):match("^%s*(%d+)"))
+  if v and v > 0 then return v end
+  return nil, raw
+end
+status.backlight_write = function(v)
+  local f = io.open(status.backlight_path, "w")
+  if not f then return false end
+  f:write(tostring(v) .. "\n"); f:close()
+  return true
+end
+status.init_backlight = function()
+  local saved, saved_raw = status.backlight_value(status.backlight_saved_path)
+  if saved then
+    -- Previous run blanked the screen and never restored it (crash/kill):
+    -- put the real brightness back and consume the marker.
+    if status.backlight_write(saved) then os.remove(status.backlight_saved_path) end
+    status.backlight_original = saved
+    log("listen-only: recovered saved backlight " .. tostring(saved) .. " after unclean exit")
+    return
+  end
+  if saved_raw ~= nil then
+    -- An invalid marker (0/blank/garbage) is never used as the original.
+    os.remove(status.backlight_saved_path)
+    log("listen-only: ignored invalid .backlight_saved")
+  end
+  local cur = status.backlight_value(status.backlight_path)
+  if cur then status.backlight_original = cur; return end
+  -- Brightness 0 or missing with no saved value: the old code would treat 0 as
+  -- the original forever.  Use max_brightness/2 and write it now so the screen
+  -- is usable.
+  local mx = status.backlight_value(status.backlight_max_path)
+  local mx_known = mx ~= nil
+  mx = mx or 255
+  local fb = math.max(1, math.floor(mx / 2))
+  if not status.backlight_write(fb) then
+    log("listen-only: cannot write backlight fallback " .. tostring(fb))
+  end
+  status.backlight_original = fb
+  log("listen-only: brightness 0/missing; fallback to max_brightness/2=" .. tostring(fb) .. (mx_known and "" or " (max_brightness unreadable; assumed 255)"))
+end
+status.init_backlight()
 status.set_backlight_off = function(off)
   if not status.backlight_original then return end
   if off and not status.backlight_off then
-    local f = io.open(status.backlight_path, "w")
-    if f then f:write("0\n"); f:close(); status.backlight_off = true; log("listen-only: backlight off (was " .. tostring(status.backlight_original) .. ")") end
+    -- Persist the original first: if that fails, do not blank the screen.
+    if not write_atomic(status.backlight_saved_path, tostring(status.backlight_original) .. "\n") then
+      log("listen-only: cannot write .backlight_saved; screen left on")
+      return
+    end
+    if status.backlight_write(0) then
+      status.backlight_off = true
+      log("listen-only: backlight off (was " .. tostring(status.backlight_original) .. ")")
+    else
+      os.remove(status.backlight_saved_path)
+      log("listen-only: cannot write backlight; screen left on")
+    end
   elseif (not off) and status.backlight_off then
-    local f = io.open(status.backlight_path, "w")
-    if f then f:write(tostring(status.backlight_original) .. "\n"); f:close(); status.backlight_off = false; log("listen-only: backlight restored " .. tostring(status.backlight_original)) end
+    if status.backlight_write(status.backlight_original) then
+      os.remove(status.backlight_saved_path)
+      status.backlight_off = false
+      log("listen-only: backlight restored " .. tostring(status.backlight_original))
+    end
   end
 end
 
@@ -196,7 +260,7 @@ local Mascot = nil
 do local ok, mod = pcall(require, "mascot"); if ok then Mascot = mod else log("mascot module unavailable: " .. tostring(mod)) end end
 local bitmap_present = false
 local BITMAP_ID = 55
-local BITMAP_RAW = "/tmp/tern_frame.raw"
+local BITMAP_RAW = os.getenv("TERN_FRAME_PATH") or "/tmp/tern_frame.raw"
 local function bitmap_remove()
   if bitmap_present then pcall(mp.commandv, "overlay-remove", BITMAP_ID); bitmap_present = false end
 end
@@ -241,15 +305,18 @@ local state = { tab = tabs[3] and tabs[3].id or (tabs[1] and tabs[1].id), row = 
   bufferTimerSeq = 0, volumeSaveSeq = 0, sourceAddSeq = 0,
   firstRun = nil, sourceDraft = nil, sourceShortcut = 1, bufferStarted = nil, bufferingVisible = false,
   bufferGiveUpAt = nil, bufferAnchor = nil,
-  zapPending = nil, zapSeq = 0, zapAt = 0, zapBurst = false,
+  zapPending = nil, zapStarting = false, zapSeq = 0, zapAt = 0, zapBurst = false,
   menu = nil, settings = nil, sourcePicker = nil, about = nil, settingsMsg = nil,
   confirm = nil, fail = nil, splash = false, splashStarted = 0, splashMs = 0, groups = nil, auto_start = false,
   banner = nil, playMsg = nil, bannerSeq = 0, playMsgSeq = 0,
   paused = false, connecting = nil, connectingSeq = 0, volumeOsd = nil, volumeSeq = 0,
   help = false, help_pending = false, logView = nil, sourceAdd = nil,
   stats = false, statsData = nil, lastRow = nil, prevPlay = nil, sleepSeq = 0, sleepDeadline = nil,
-  autoUpdateSeq = 0, autoUpdateBusy = false, autoReloadPending = false,
-  search = nil, lineCheck = nil, lineCheckSeq = 0, lineTimes = {}, lineTimesDisk = nil }
+  listenSeq = 0, listenPending = false, listenDark = false, listenPeek = false,
+  sleepWarn = false, sleepDark = false,
+  autoUpdateSeq = 0, updateBusy = false, autoReloadPending = false,
+  search = nil, lineCheck = nil, lineCheckSeq = 0, lineTimes = {}, lineTimesDisk = nil,
+  searchLast = "", searchLastPath = HOME .. "/search_last.txt" }
 do
   local f = io.open(HOME .. "/line_times.txt", "r")
   if f then
@@ -261,6 +328,16 @@ do
     end
   end
 end
+
+-- UX-A: the last search query is remembered across closing/reopening search
+-- and app restarts (a small file in HOME; queries are keyboard letters only).
+state.load_last_search = function()
+  local f = io.open(state.searchLastPath, "r")
+  if not f then return end
+  local raw = (f:read("*a") or ""):gsub("[%r%n]", ""); f:close()
+  if #raw > 0 and #raw <= 40 then state.searchLast = raw end
+end
+state.load_last_search()
 
 local SETTINGS_COUNT = 16
 local SETTINGS_SHOW = 13
@@ -332,7 +409,7 @@ local THEMES = {
   green = theme_from_pal("green", "Unifont", 0.68),
   mono = theme_from_pal("mono", "Unifont", 0.75),
 }
-local settings = { theme = "modern", timeout = 20, goodlines = true, show_numbers = true, row_mode = "channel", scanlines = false, splash = true, splash_seconds = 1, splash_detail = true, hide_groups = "", start_mode = "resume", channel_banner = true, play_hints = "on", volume_scope = "play", auto_failover = true, aspect = "keep", bitrate = 0, decode = "quality", play_info = "off", hwdec = false, sleep_timer = 0, auto_update = false, volume_level = false, listen_only = false, volume = 80, source = "" }
+local settings = { theme = "modern", timeout = 20, goodlines = true, show_numbers = true, row_mode = "channel", scanlines = false, splash = true, splash_seconds = 1, splash_detail = true, hide_groups = "", start_mode = "resume", channel_banner = true, play_hints = "on", volume_scope = "play", auto_failover = true, aspect = "keep", bitrate = 0, decode = "quality", play_info = "off", hwdec = false, sleep_timer = 0, auto_update = false, volume_level = false, listen_only = false, sleep_end = "stop", volume = 80, source = "" }
 do
   local f = io.open(SETTINGS_PATH, "r")
   if f then
@@ -363,7 +440,8 @@ do
       elseif k == "sleep_timer" then settings.sleep_timer = tonumber(v) or 0
       elseif k == "auto_update" then settings.auto_update = (v == "1" or v == "true")
       elseif k == "volume_level" then settings.volume_level = (v == "1" or v == "true")
-      elseif k == "listen_only" then settings.listen_only = (v == "1" or v == "true") end
+      elseif k == "listen_only" then settings.listen_only = (v == "1" or v == "true")
+      elseif k == "sleep_end" then settings.sleep_end = v end
     end
     f:close()
   end
@@ -387,6 +465,7 @@ if not SLEEP_TIMER_NAMES[tonumber(settings.sleep_timer) or 0] then settings.slee
 if settings.auto_update ~= true then settings.auto_update = false end
 if settings.volume_level ~= true then settings.volume_level = false end
 if settings.listen_only ~= true then settings.listen_only = false end
+if settings.sleep_end ~= "stop" and settings.sleep_end ~= "exit" then settings.sleep_end = "stop" end
 settings.volume = math.max(0, math.min(100, tonumber(settings.volume) or 80))
 local START_MODE_ORDER = { "resume", "auto", "first" }
 local TIMEOUT_VALUES = { 10, 15, 20, 30 }
@@ -513,6 +592,7 @@ local function save_settings()
     "auto_update=" .. (settings.auto_update and "1" or "0"),
     "volume_level=" .. (settings.volume_level and "1" or "0"),
     "listen_only=" .. (settings.listen_only and "1" or "0"),
+    "sleep_end=" .. tostring(settings.sleep_end or "stop"),
     "volume=" .. tostring(settings.volume), "source=" .. tostring(settings.source or ""),
   }
   write_atomic(SETTINGS_PATH, table.concat(lines, "\n") .. "\n")
@@ -572,10 +652,34 @@ local function goodline_index(row)
   end
   return nil
 end
+-- Line-check result sentinels stored in lt.ms (negative; healthy results are
+-- milliseconds >= 0). They persist and age out like real measurements, and
+-- fastest_line_index ignores them.
+state.LINE_TIMEOUT = -1
+state.LINE_FAILED = -2
+state.LINE_UNSUPPORTED = -3
+state.LINE_TTL = 7 * 24 * 60 * 60
+
+-- P5: curl can only time HTTP(S); other allowed schemes (rtmp, rtsp, udp, ...)
+-- are reported as 不支持测速 instead of a meaningless failure.
+state.line_probeable = function(url)
+  local scheme = tostring(url or ""):match("^(%a[%w+.-]*)://")
+  scheme = scheme and scheme:lower()
+  return scheme == "http" or scheme == "https"
+end
 state.save_line_times = function()
+  local now = os.time()
   local lines = {}
   for url, lt in pairs(state.lineTimes or {}) do
-    if type(lt) == "table" and tonumber(lt.ms) and tonumber(lt.at) then lines[#lines + 1] = string.format("%d\t%d\t%s", lt.ms, lt.at, url) end
+    local ms = type(lt) == "table" and tonumber(lt.ms) or nil
+    local at = type(lt) == "table" and tonumber(lt.at) or nil
+    -- P8: drop entries past the same 7-day TTL that line_time_for enforces, so
+    -- rotating-token URLs cannot grow line_times.txt without limit.
+    if ms and at and now - at <= state.LINE_TTL then
+      lines[#lines + 1] = string.format("%d\t%d\t%s", ms, at, url)
+    else
+      state.lineTimes[url] = nil
+    end
   end
   table.sort(lines)
   local content = table.concat(lines, "\n") .. (#lines > 0 and "\n" or "")
@@ -586,24 +690,77 @@ state.line_time_for = function(url)
   local lt = url and state.lineTimes[url]
   if type(lt) ~= "table" then return nil end
   local at = tonumber(lt.at) or 0; local ms = tonumber(lt.ms)
-  if not ms or os.time() - at > 7 * 24 * 60 * 60 then return nil end
+  if not ms or os.time() - at > state.LINE_TTL then return nil end
   return lt
 end
 state.line_time_text = function(url)
   local lt = state.line_time_for(url)
-  if not lt then return "" end
-  if lt.ms < 0 then return "超时" end
-  return string.format("%.1f 秒", lt.ms / 1000)
+  if lt then
+    local ms = tonumber(lt.ms) or 0
+    -- UX-C: differentiate a real timeout (curl exit 28) from other failures.
+    if ms == state.LINE_UNSUPPORTED then return "不支持测速" end
+    if ms == state.LINE_FAILED then return "失败" end
+    if ms < 0 then return "超时" end
+    return string.format("%.1f 秒", ms / 1000)
+  end
+  -- Non-HTTP(S) lines are never probed: say so even before a check runs.
+  if url and url ~= "" and url:match("^(%a[%w+.-]*)://") and not state.line_probeable(url) then return "不支持测速" end
+  return ""
 end
 state.fastest_line_index = function(row)
   local best, bestms = nil, nil
   for i, ci in ipairs(row.lines or {}) do
     local ch = channels[ci]; local lt = state.line_time_for(ch and ch.url)
-    if lt and lt.ms >= 0 then
-      if not bestms or lt.ms < bestms then best = i; bestms = lt.ms end
+    local ms = lt and tonumber(lt.ms)
+    -- Only healthy measurements can be the fastest line; -1/-2/-3 are sentinels.
+    if ms and ms >= 0 then
+      if not bestms or ms < bestms then best = i; bestms = ms end
     end
   end
   return best
+end
+-- UX-C: display order for the line picker once line-check data exists. Healthy
+-- lines come first (fastest first); failed/unsupported/unmeasured lines keep
+-- their original order behind them. The values stay original row.lines indices;
+-- row.lines itself is never reordered and the picker stores a display position.
+state.line_order = function(row)
+  local n = #(row and row.lines or {})
+  local order, msBy, any = {}, {}, false
+  for i = 1, n do
+    order[i] = i
+    local ch = channels[row.lines[i]]
+    local lt = state.line_time_for(ch and ch.url)
+    local ms = lt and tonumber(lt.ms)
+    if ms then
+      any = true
+      if ms >= 0 then msBy[i] = ms end
+    end
+  end
+  if any and n > 1 then
+    table.sort(order, function(a, b)
+      local ma, mb = msBy[a], msBy[b]
+      if ma and mb then if ma ~= mb then return ma < mb end
+      elseif ma then return true
+      elseif mb then return false end
+      return a < b
+    end)
+  end
+  return order
+end
+-- UX-C: line-picker host. Bracketed IPv6 literals must not be cut at their
+-- first ':' (the old pattern showed [2409 instead of [2409:...]:port).
+state.url_host = function(url)
+  local s = tostring(url or "")
+  local rest = s:match("^%a[%w+.-]*://(.*)$")
+  if not rest then return s end
+  if rest:sub(1, 1) == "[" then
+    local host = rest:match("^(%[[^%]]+%])")
+    if host then
+      local port = rest:match("^%[[^%]]+%]:(%d+)")
+      return port and (host .. ":" .. port) or host
+    end
+  end
+  return rest:match("^([^/:]+)") or s
 end
 -- Channel search across all visible groups (English or pinyin; see src/pinyin.lua).
 state.find_channels = function(query)
@@ -631,6 +788,11 @@ end
 
 local render
 local auto_update = {}
+
+-- UX-A: search is the first START-menu item (START, A).  This one table drives
+-- both the modern list and the retro bitmap menu; menu_key dispatches by label
+-- so reordering cannot silently change what A activates.
+local MENU_ITEMS = { "搜索频道", "节目源", "重新读取当前源", "设置", "关于", "退出" }
 
 local function list_sources()
   local list, seen = {}, {}
@@ -790,6 +952,13 @@ function draw_bitmap_list()
       while #cs > 0 and c:width(table.concat(cs)) > maxw do table.remove(cs) end
       return table.concat(cs)
     end
+    -- UX-D: channel names that miss the mono 12 px atlas are drawn whole in the
+    -- 16 px fallback face, so fit/measure them with the same atlas choice.
+    local function fit_name(s, maxw)
+      local cs = utf8chars(tostring(s or ""))
+      while #cs > 0 and ModernUI.name_width(c, table.concat(cs)) > maxw do table.remove(cs) end
+      return table.concat(cs)
+    end
     -- UX5: retro first run is the same card as modern: no tab strip, no empty
     -- side panel, title once, the 需要联网 and /storage/roms/TV/ lines, same buttons.
     if #channels == 0 then
@@ -913,28 +1082,30 @@ function draw_bitmap_list()
         if state.lastKey and r.key == state.lastKey then prefix = prefix .. "► " end
         if lib.isFavorite(r.key) then prefix = prefix .. "♦ " end
         local tx = settings.show_numbers and 46 or 6
-        local name = fit(prefix .. ModernUI.display_name(r.name or r.key or ""), 306 - tx - vw)
+        local pw = c:width(prefix)
+        local name = fit_name(ModernUI.display_name(r.name or r.key or ""), 306 - tx - vw - pw)
         if settings.show_numbers then
           local ns = tostring(i)
           c:text(38 - c:width(ns), y, ns, sel and "focusFg" or "dim")
         end
-        c:text(tx, y, name, fg)
+        if prefix ~= "" then c:text(tx, y, prefix, fg) end
+        ModernUI.name_text(c, tx + pw, y, name, fg)
         if value ~= "" then c:text(306 - c:width(value), y, value, sel and "focusFg" or "accent") end
       end
       local r = rows[state.row]
       if r then
         local nameLines, cur = {}, {}
         for _, ch in ipairs(utf8chars(ModernUI.display_name(r.name or r.key or ""))) do
-          if #cur > 0 and c:width(table.concat(cur) .. ch) > 178 then
+          if #cur > 0 and ModernUI.name_width(c, table.concat(cur) .. ch) > 178 then
             nameLines[#nameLines + 1] = table.concat(cur); cur = {}
           end
           cur[#cur + 1] = ch
         end
         if #cur > 0 then nameLines[#nameLines + 1] = table.concat(cur) end
         if #nameLines == 0 then nameLines[1] = "" end
-        if #nameLines > 4 then nameLines = { nameLines[1], nameLines[2], nameLines[3], fit(nameLines[4] .. "…", 178) } end
+        if #nameLines > 4 then nameLines = { nameLines[1], nameLines[2], nameLines[3], fit_name(nameLines[4] .. "…", 178) } end
         local dy = 58
-        for _, nl in ipairs(nameLines) do c:text(324, dy, nl, "title"); dy = dy + 22 end
+        for _, nl in ipairs(nameLines) do ModernUI.name_text(c, 324, dy, nl, "title"); dy = dy + 22 end
         dy = dy + 8
         local graw = r.group or "未分组"
         local gres = ModernUI.group_resolution(graw)
@@ -1001,6 +1172,13 @@ function draw_bitmap_modal()
       while #cs > 0 and c:width(table.concat(cs)) > maxw do table.remove(cs) end
       return table.concat(cs)
     end
+    -- UX-D: fit a channel name with the same font decision name_text() uses
+    -- (whole-name 16 px fallback in mono when any glyph misses the 12 px atlas).
+    local function fit_name(s, maxw)
+      local cs = utf8chars(tostring(s or ""))
+      while #cs > 0 and ModernUI.name_width(c, table.concat(cs)) > maxw do table.remove(cs) end
+      return table.concat(cs)
+    end
     local function shell(title, hint)
       c:fill(4, 4, 504, 376, "panel")
       c:frame(4, 4, 504, 376, "frame")
@@ -1027,11 +1205,17 @@ function draw_bitmap_modal()
           local sel = (i == s.index)
           if sel then c:fill(10, y - 2, 492, 20, "focusBg") end
           local nlines = tonumber(r.count) or #(r.lines or {})
+          -- UX-D: the count column ends at x=496: 8 px of right padding inside the
+          -- 504 px content area (the selected row band ends at x=501), so the last
+          -- glyph is never clipped white-on-white at the frame.  Names keep a 28 px gap.
           local val = fit(ModernUI.display_group(r.group or "未分组") .. " · " .. tostring(nlines) .. " 条", 120)
+          local vw = c:width(val)
           local pref = (state.lastRow and r.key == state.lastRow.key and (r.group or "") == (state.lastRow.group or "")) and "► " or ""
-          local nm = fit(ModernUI.display_name(r.name or r.key or ""), math.max(60, 460 - c:width(val) - c:width(pref)))
-          c:text(16, y, pref .. nm, sel and "focusFg" or "text")
-          c:text(504 - c:width(val), y, val, sel and "focusFg" or "accent")
+          local pw = c:width(pref)
+          local nm = fit_name(ModernUI.display_name(r.name or r.key or ""), math.max(60, 452 - vw - pw))
+          if pref ~= "" then c:text(16, y, pref, sel and "focusFg" or "text") end
+          ModernUI.name_text(c, 16 + pw, y, nm, sel and "focusFg" or "text")
+          c:text(496 - vw, y, val, sel and "focusFg" or "accent")
         end
         if n == 0 then c:text(16, 44, "没有找到匹配的频道", "dim") end
       else
@@ -1056,6 +1240,11 @@ function draw_bitmap_modal()
         local msg = s.text == "" and "支持英文、全拼和拼音首字母，空格和标点自动忽略"
           or (cnt > 0 and ("找到 " .. tostring(cnt) .. " 个频道 · START 查看") or "没有找到匹配的频道")
         c:text(16, 256, fit(msg, 480), cnt > 0 and "accent" or "dim")
+        -- UX-I: the same pinyin help line the modern search view shows, under the count.
+        local pinyinHint = "拼音可输入全拼、首字母或混合缩写（如 chongqing / cq / chongq）。"
+        local hintW = c:width(pinyinHint)
+        if hintW > 496 then pinyinHint = fit(pinyinHint, 496); hintW = c:width(pinyinHint) end
+        c:text(math.max(8, math.floor((512 - hintW) / 2)), 282, pinyinHint, "dim")
       end
     elseif state.confirm then
       local cf = state.confirm
@@ -1193,7 +1382,7 @@ function draw_bitmap_modal()
       end
     elseif state.menu then
       shell("Tern TV 菜单", "↑↓ 选择   A 确定   B 返回")
-      local items = { "节目源", "重新读取当前源", "设置", "关于", "退出", "搜索频道" }
+      local items = MENU_ITEMS
       for i, label in ipairs(items) do
         local y = 44 + (i - 1) * 34
         local sel = (i == state.menu.index)
@@ -1223,21 +1412,26 @@ function draw_bitmap_modal()
       local lc = state.lineCheck
       local phint = "↑↓ 选择  A 播放  Y 测线  B 返回  L1/R1 翻页"
       if lc and lc.row == pr and lc.busy then phint = "测线 " .. tostring(lc.done) .. "/" .. tostring(lc.total) .. "  " .. phint end
-      shell("线路选择 — " .. fit(ModernUI.display_name(pr.name or ""), 60), phint)
+      shell("线路选择 — " .. fit_name(ModernUI.display_name(pr.name or ""), 60), phint)
       local gi = goodline_index(pr)
+      local fastest = state.fastest_line_index(pr)
+      local order = state.line_order(pr)
       local n = #pr.lines
       local show = 12
       local top = math.max(1, math.min(state.picker.top or 1, math.max(1, n - show + 1)))
       local last = math.min(n, top + show - 1)
-      for i = top, last do
+      for d = top, last do
+        local i = order[d]
         local ci = pr.lines[i]
         local ch = channels[ci]
-        local y = 38 + (i - top) * 24
-        local sel = (i == state.picker.index)
+        local y = 38 + (d - top) * 24
+        local sel = (d == state.picker.index)
         if sel then c:fill(10, y - 2, 492, 20, "focusBg") end
-        local host = tostring(ch and ch.url or ""):match("^%a[%w+.-]*://([^/:]+)") or tostring(ch and ch.url or "")
+        local host = state.url_host(ch and ch.url or "")
         local tm = state.line_time_text(ch and ch.url)
-        local text = ((gi == i) and "► " or "") .. "线路 " .. tostring(i) .. (tm ~= "" and (" · " .. tm) or "") .. "    " .. fit(host, 300)
+        local prefix = ((gi == i) and "► " or "") .. "线路 " .. tostring(i) .. (tm ~= "" and (" · " .. tm) or "") .. ((i == fastest) and " · 最快" or "")
+        local gap = "    "
+        local text = prefix .. gap .. fit(host, math.max(40, 480 - c:width(prefix .. gap)))
         c:text(16, y, fit(text, 480), sel and "focusFg" or "text")
       end
     else
@@ -1267,7 +1461,6 @@ function draw_bitmap_splash()
     local started = state.splashStarted or uptime_ms()
     local ms = tonumber(state.splashMs) or 1000
     local elapsed = math.max(0, uptime_ms() - started)
-    local p = (ms > 0) and math.min(1, elapsed / ms) or 1
     local detail = settings.splash_detail and true or false -- Lua: 0 is truthy; use a real boolean
     local rowsNow = currentRows()
     local sel = rowsNow[state.row]
@@ -1286,11 +1479,12 @@ function draw_bitmap_splash()
       { "载入频道", (#channels > 0) and string.format("%d 个 · %d 行", #channels, #allRows) or (state.loadError or "还没有节目源") },
       { "恢复频道", resumeText },
     }
-    local stage
-    if ms <= 0 or p >= 0.95 then stage = #checks + 1
-    else stage = math.min(#checks, math.floor(p * #checks) + 1) end
-    local headlines = { "正在读取设置…", "正在读取节目源…", "正在载入频道…", "正在恢复频道…", "准备就绪" }
-    local headline = headlines[stage] or "准备就绪"
+    -- UX-E: everything the checklist names is already loaded before the first
+    -- frame is drawn.  Do not simulate a staged progress on a timer: all four
+    -- checks are complete from the first frame and the configured duration is
+    -- branding time only.
+    local stage = #checks + 1
+    local headline = "准备就绪"
     local remain = math.max(0, math.ceil((ms - elapsed) / 1000))
     local foot = (ms > 0) and string.format("按任意键立即进入 · %d 秒", remain) or "按任意键立即进入"
     -- Pixel frame + header, same chrome as the list/settings screens.
@@ -1302,8 +1496,8 @@ function draw_bitmap_splash()
     c:text(508 - c:width(tag), 8, tag, "accent")
     local t = "Tern TV"
     if detail then
-      -- Brand block at the top, then a checklist of the real boot stages and a
-      -- filling progress bar. Colours follow the active pixel theme.
+      -- Brand block at the top, then the real (already completed) boot checklist
+      -- and a full progress bar. Colours follow the active pixel theme.
       c:text(math.floor((512 - c:width(t)) / 2), 44, t, "title")
       c:fill(160, 66, 192, 1, "dim")
       if Mascot then
@@ -1334,11 +1528,10 @@ function draw_bitmap_splash()
         end
       end
       c:text(24, 256, "启动进度", "dim")
-      local pct = string.format("%d%%", math.floor(p * 100 + 0.5))
+      local pct = "100%"
       c:text(488 - c:width(pct), 256, pct, "accent")
       c:frame(24, 276, 464, 14, "frame")
-      local fw = math.floor(456 * p)
-      if fw > 0 then c:fill(28, 280, fw, 6, "accent") end
+      c:fill(28, 280, 456, 6, "accent")
     else
       -- Splash detail off: the original compact brand card, but with the new
       -- duration and stage wording.
@@ -1367,6 +1560,8 @@ end
 SettingsKit = (function()
 local SETTINGS_TAB_ORDER = { "play", "list", "appearance", "maint" }
 local SETTINGS_TAB_NAMES = { play = "播放", list = "列表", appearance = "外观", maint = "维护" }
+local SLEEP_END_ORDER = { "stop", "exit" }
+local SLEEP_END_NAMES = { stop = "停止播放", exit = "退出 Tern TV" }
 
 local function settings_cycle(order, current, dir)
   local idx = 1
@@ -1390,6 +1585,7 @@ local function settings_rows(tab)
     add("sleep_timer", "睡眠定时", SLEEP_TIMER_NAMES[tonumber(settings.sleep_timer) or 0] or "关", "开始播放后计时，到点自动停止播放；每次从列表开始播放重新计时。")
     add("volume_level", "音量均衡", settings.volume_level and "开" or "关", "平衡不同频道的音量（mpv dynaudnorm）。")
     add("listen_only", "只听模式", settings.listen_only and "开" or "关", "只听声音：关闭视频并熄灭屏幕，按 B 停止恢复。")
+    add("sleep_end", "睡眠结束后", SLEEP_END_NAMES[settings.sleep_end] or "停止播放", "睡眠定时到点后：停止播放并保留列表，或退出 Tern TV 回到 EmulationStation。")
   elseif tab == "list" then
     add("row_mode", "列表模式", settings.row_mode == "line" and "每条线路一行" or "每频道一行", "每条线路一行时，同一频道的线路会分别列出。")
     add("show_numbers", "显示序号", settings.show_numbers and "开" or "关", "在频道前显示当前列表的序号。")
@@ -1444,6 +1640,7 @@ local function settings_change(id, dir)
   elseif id == "auto_update" then settings.auto_update = not settings.auto_update; state.settingsMsg = "自动更新节目源: " .. (settings.auto_update and "开（最多每 6 小时一次）" or "关")
   elseif id == "volume_level" then settings.volume_level = not settings.volume_level; state.settingsMsg = "音量均衡: " .. (settings.volume_level and "开" or "关")
   elseif id == "listen_only" then settings.listen_only = not settings.listen_only; state.settingsMsg = "只听模式: " .. (settings.listen_only and "开（下次播放生效）" or "关")
+  elseif id == "sleep_end" then settings.sleep_end = settings_cycle(SLEEP_END_ORDER, settings.sleep_end, dir); state.settingsMsg = "睡眠结束后: " .. tostring(SLEEP_END_NAMES[settings.sleep_end] or "停止播放")
   else changed = false end
   if not changed then return false end
   save_settings(); log("setting changed")
@@ -1455,7 +1652,6 @@ end
 return { order = SETTINGS_TAB_ORDER, names = SETTINGS_TAB_NAMES, rows = settings_rows, change = settings_change }
 end)()
 
-local MENU_ITEMS = { "节目源", "重新读取当前源", "设置", "关于", "退出", "搜索频道" }
 ModernUI = (function()
 local MODERN_LIST_SHOW = 13
 local function m_panel(out, x, y, w, h, fill, line)
@@ -1533,10 +1729,6 @@ local function source_channel_count(path)
   if data.cacheCount then count = data.cacheCount(sf) end
   if count then SOURCE_COUNT_CACHE[key] = count end
   return count
-end
-local function url_host(url)
-  local s = tostring(url or "")
-  return s:match("^%a[%w+.-]*://([^/:]+)") or s
 end
 local function content_group_tabs()
   local out = {}
@@ -1775,7 +1967,8 @@ local function render_modern()
     if sc.index < 1 or sc.index > #rows then sc.index = 1 end
     local items = {}
     for i, r in ipairs(rows) do items[i] = { label = r.label, value = r.value } end
-    sc.top = U.list(out, 24, 118, 976, 52, #rows, items, sc.index, sc.top or 1, { arrows = true })
+    -- P4 adds a 10th play-tab row: tighten the pitch so all rows stay above the divider.
+    sc.top = U.list(out, 24, 118, 976, (#rows > 9) and 50 or 52, #rows, items, sc.index, sc.top or 1, { arrows = true })
     U.rect(out, 26, 636, 972, 2, T.line)
     local desc = state.settingsMsg or (rows[sc.index] and rows[sc.index].desc) or ""
     U.text(out, 34, 668, U.fit(desc, 26, 936), 26, state.settingsMsg and T.accent or T.dim, 4, false)
@@ -1854,13 +2047,16 @@ local function render_modern()
     m_title(out, "线路选择 — " .. U.fit(ModernUI.display_name(pr.name or pr.key or ""), 36, 720), title_right)
     m_panel(out, 24, 80, 976, 618)
     local gi = goodline_index(pr)
+    local fastest = state.fastest_line_index(pr)
+    local order = state.line_order(pr)
     local items = {}
-    for i, ci in ipairs(pr.lines) do
-      local ch = channels[ci]
-      local label = "线路 " .. tostring(i)
+    for d, oi in ipairs(order) do
+      local ch = channels[pr.lines[oi]]
+      local label = "线路 " .. tostring(oi)
       local tm = state.line_time_text(ch and ch.url)
       if tm ~= "" then label = label .. " · " .. tm end
-      items[i] = { label = label, value = url_host(ch and ch.url or ""), mark = (i == gi) and "playing" or nil }
+      if oi == fastest then label = label .. " · 最快" end
+      items[d] = { label = label, value = state.url_host(ch and ch.url or ""), mark = (oi == gi) and "playing" or nil }
     end
     p.top = U.list(out, 24, 80, 976, 44, 13, items, p.index, p.top or 1, {})
     m_footer(out, { { "↑↓", "选择" }, { "L1/R1", "翻页" }, { "Y", "测线" }, { "A", "播放此线路" }, { "B", "返回" } })
@@ -1963,7 +2159,59 @@ local function render_modern()
   if not ok then log("overlay update error: " .. tostring(err)) end
 end
 
-  return { render = render_modern, display_name = display_name, display_group = display_group, group_resolution = group_resolution, message_box = m_message_box, group_tabs = content_group_tabs, row_value = row_value, group_counts = group_counts, active_tab_index = active_tab_index }
+-- UX-D: mono fallback name metrics.  The curated 12 px Fusion atlas covers all UI
+-- strings but not every channel-name glyph (e.g. U+7762).  Without this a missing
+-- glyph falls back to the 16 px Unifont per character and mixes two font sizes
+-- inside one name.  For a name that misses the atlas, draw the whole name in
+-- the 16 px face and measure it with the same atlas so fit() stays exact.
+local MONO_ATLAS = nil
+local function mono_atlases()
+  if MONO_ATLAS == nil then
+    local ok1, fusion = pcall(require, "glyphs_fusion")
+    local ok2, unifont = pcall(require, "glyphs_unifont")
+    MONO_ATLAS = { fusion = ok1 and fusion or false, unifont = ok2 and unifont or false }
+  end
+  return MONO_ATLAS.fusion or nil, MONO_ATLAS.unifont or nil
+end
+local function utf8cp(ch)
+  local b1 = ch:byte(1)
+  if not b1 then return nil end
+  if b1 < 0x80 then return b1 end
+  if b1 < 0xE0 then return (b1 - 0xC0) * 64 + (ch:byte(2) or 0x80) - 0x80 end
+  if b1 < 0xF0 then return ((b1 - 0xE0) * 64 + (ch:byte(2) or 0x80) - 0x80) * 64 + (ch:byte(3) or 0x80) - 0x80 end
+  return ((b1 - 0xF0) * 64 + (ch:byte(2) or 0x80) - 0x80) * 4096 + ((ch:byte(3) or 0x80) - 0x80) * 64 + (ch:byte(4) or 0x80) - 0x80
+end
+local function mono_needs_fallback(s)
+  if settings.theme ~= "mono" then return false end
+  local fusion, unifont = mono_atlases()
+  if not fusion or not unifont then return false end
+  for _, ch in ipairs(utf8chars(s)) do
+    local cp = utf8cp(ch)
+    if cp and not fusion[cp] then return true end
+  end
+  return false
+end
+local function name_width(c, s)
+  if mono_needs_fallback(s) then
+    local _, unifont = mono_atlases()
+    local saved = c.glyphs; c.glyphs = unifont
+    local w = c:width(s)
+    c.glyphs = saved
+    return w
+  end
+  return c:width(s)
+end
+local function name_text(c, x, y, s, key)
+  if mono_needs_fallback(s) then
+    local _, unifont = mono_atlases()
+    local saved = c.glyphs; c.glyphs = unifont
+    local ex = c:text(x, y, s, key)
+    c.glyphs = saved
+    return ex
+  end
+  return c:text(x, y, s, key)
+end
+  return { render = render_modern, display_name = display_name, display_group = display_group, group_resolution = group_resolution, message_box = m_message_box, group_tabs = content_group_tabs, row_value = row_value, group_counts = group_counts, active_tab_index = active_tab_index, name_width = name_width, name_text = name_text }
 end)()
 render = function()
   if state.playing then
@@ -2177,7 +2425,8 @@ function draw_play_stats(lines, st)
   -- Retro info card: same seven rows and wording as the modern card (UI-UX §5.3/§7),
   -- painted through the legacy ASS/Unifont overlay path to keep the pixel look.
   local d = state.statsData or {}
-  local x, y, w, h = 598, 24, 402, 296
+  local sleep_txt = state.sleep_remaining_text()
+  local x, y, w, h = 598, 24, 402, sleep_txt and 332 or 296
   add_overlay_box(lines, x, y, w, h, st)
   lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs30\b1\bord0\shad0\fn%s\c&H%s&}播放信息]], x + 18, y + 24, st.font, st.fg)
   chrome_rect(lines, x + 16, y + 54, w - 32, 1, st.border)
@@ -2192,18 +2441,26 @@ function draw_play_stats(lines, st)
     lines[#lines + 1] = string.format([[{\an9\pos(%d,%d)\fs26\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + w - 18, ry, st.font, st.accent, esc(r[2]))
     ry = ry + 31
   end
+  if sleep_txt then
+    lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs26\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 18, ry, st.font, st.accent, esc(sleep_txt))
+  end
 end
 function draw_modern_overlay()
   local T = U.T
   local out = {}
   local connecting_shown = state.connecting and state.connecting.visible
+  -- UX-H: state.zapPending is set from the zap press until the connecting card
+  -- appears (or playback starts).  Cover the old picture and keep a pending
+  -- banner up for that whole window, not just after the card becomes visible.
+  local zap_wait = state.zapPending ~= nil
   -- UX3: do not leave the previous channel's picture under the new name while
   -- connecting; cover the video with the canvas colour first.  The banner and
   -- the connecting card are drawn afterwards and stay on top.
-  if connecting_shown then U.rect(out, 0, 0, W, H, T.canvas) end
-  if state.stats and state.loaded and not connecting_shown then
+  if connecting_shown or zap_wait then U.rect(out, 0, 0, W, H, T.canvas) end
+  if state.stats and state.loaded and not connecting_shown and not zap_wait then
     local d = state.statsData or {}
-    local x, y, w, h = 598, 24, 402, 296
+    local sleep_txt = state.sleep_remaining_text()
+    local x, y, w, h = 598, 24, 402, sleep_txt and 332 or 296
     U.box(out, x, y, w, h, T.panel, T.line)
     U.text(out, x + 18, y + 24, "播放信息", 30, T.text, 4, true)
     local rows = {
@@ -2216,16 +2473,28 @@ function draw_modern_overlay()
       U.text(out, x + w - 18, ry, r[2], 26, T.accent, 6, false)
       ry = ry + 31
     end
+    if sleep_txt then U.text(out, x + 18, ry, sleep_txt, 26, T.accent, 4, false) end
   end
-  if state.banner and settings.channel_banner then
-    local bx, by, bw, bh = 24, 24, 400, 58
+  -- UX-H: during the zap wait/load-start window draw a pending banner (→ name)
+  -- even though play_line has already cleared the normal channel banner.
+  local pv = state.banner
+  if not pv and zap_wait and settings.channel_banner and state.connecting and not state.connecting.visible then
+    pv = { name = state.connecting.name or "", line = state.connecting.li or 1, count = state.connecting.count or 1 }
+  end
+  if pv and settings.channel_banner then
+    local bx, by, bw = 24, 24, 400
+    local sleep_txt = state.sleep_remaining_text()
+    local bh = sleep_txt and 84 or 58
     U.box(out, bx, by, bw, bh, T.panel, T.line)
-    U.text(out, bx + 18, by + 29, U.fit(ModernUI.display_name(state.banner.name or ""), 28, 236), 28, T.text, 4, true)
-    U.text(out, bx + bw - 18, by + 29, string.format("线路 %d/%d", tonumber(state.banner.line) or 1, tonumber(state.banner.count) or 1), 24, T.accent, 6, false)
+    local bname = ModernUI.display_name(pv.name or "")
+    if zap_wait then bname = "→ " .. bname end
+    U.text(out, bx + 18, by + 29, U.fit(bname, 28, 236), 28, T.text, 4, true)
+    U.text(out, bx + bw - 18, by + 29, string.format("线路 %d/%d", tonumber(pv.line) or 1, tonumber(pv.count) or 1), 24, T.accent, 6, false)
+    if sleep_txt then U.text(out, bx + 18, by + 60, sleep_txt, 24, T.accent, 4, false) end
   end
   -- START is the previous-channel button.  It has its own top-centre chip (the
   -- 7-item hint bar is already full); it obeys the hint visibility toggle.
-  if state.prevPlay and state.help and not connecting_shown then
+  if state.prevPlay and state.help and not connecting_shown and not zap_wait then
     U.box(out, 432, 30, 160, 46, T.panel, T.line)
     U.text(out, 512, 53, "START 上一台", 24, T.accent, 5, false)
   end
@@ -2277,8 +2546,22 @@ function draw_modern_overlay()
     U.text(out, 512, y + 36, "已暂停", 30, T.text, 5, true)
     U.hints(out, x + 100, y + 78, w - 200, { { "A", "继续" }, { "B", "返回" } }, true)
   end
+  if state.listenPending and state.playing then
+    local w, h = 620, 58
+    local x, y = math.floor((W - w) / 2), 124
+    U.box(out, x, y, w, h, T.panel, T.line)
+    U.text(out, 512, y + 29, state.listen_warn_text, 28, T.text, 5, true)
+  end
+  if state.sleepWarn and state.playing then
+    local w, h = 520, 58
+    local x, y = math.floor((W - w) / 2), 124
+    U.box(out, x, y, w, h, T.panel, T.line)
+    U.text(out, 512, y + 29, "即将停止 · 按任意键继续", 28, T.text, 5, true)
+  end
   if state.playMsg then ModernUI.message_box(out, state.playMsg) end
-  if state.help then
+  -- UX-G: the connecting card carries its own B/→ hints; hide the bottom hint
+  -- bar while it is up so the two rows cannot disagree.
+  if state.help and not connecting_shown then
     -- N3: the hint bar needs a panel behind it; bare text disappeared on bright
     -- video (yellow key names on yellow picture).  The info/volume boxes are above.
     U.box(out, 24, 704, 976, 52, T.panel, T.line)
@@ -2301,21 +2584,33 @@ function draw_play_overlay()
   local c = state.connecting
   local cshow = c and c.visible
   local bshow = state.buffering and state.bufferingVisible and not cshow
+  -- UX-H: cover and pending banner stay up from the zap press until the
+  -- connecting card appears (state.zapPending covers both windows).
+  local zap_wait = state.zapPending ~= nil
   -- UX3: cover the previous channel's picture with the canvas first; banner/card follow.
-  if cshow then chrome_rect(lines, 0, 0, W, H, st.bg) end
-  if state.stats and state.loaded and not cshow then draw_play_stats(lines, st) end
-  if state.banner and settings.channel_banner then
-    local suffix = string.format("   线路 %d/%d", tonumber(state.banner.line) or 1, tonumber(state.banner.count) or 1)
-    local full = ModernUI.display_name(state.banner.name or "")
+  if cshow or zap_wait then chrome_rect(lines, 0, 0, W, H, st.bg) end
+  if state.stats and state.loaded and not cshow and not zap_wait then draw_play_stats(lines, st) end
+  local pv = state.banner
+  if not pv and zap_wait and settings.channel_banner and c and not c.visible then
+    pv = { name = c.name or "", line = c.li or 1, count = c.count or 1 }
+  end
+  if pv and settings.channel_banner then
+    local suffix = string.format("   线路 %d/%d", tonumber(pv.line) or 1, tonumber(pv.count) or 1)
+    local full = ModernUI.display_name(pv.name or "")
+    if zap_wait then full = "→ " .. full end
     local n = 18
     while n > 1 and ass_text_units(uth(full, n), 28) + ass_text_units(suffix, 28) > 350 do n = n - 1 end
     local name = uth(full, n)
     local fs = 28
-    local x, y, w, h = 24, 24, 400, 58
+    local sleep_txt = state.sleep_remaining_text()
+    local x, y, w, h = 24, 24, 400, sleep_txt and 84 or 58
     add_overlay_box(lines, x, y, w, h, st)
     lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs%d\b1\bord0\shad0\fn%s\c&H%s&}%s{\c&H%s&}%s]], x + 18, y + 14, fs, st.font, st.fg, esc(name), st.accent, esc(suffix))
+    if sleep_txt then
+      lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs24\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 18, y + 56, st.font, st.accent, esc(sleep_txt))
+    end
   end
-  if state.prevPlay and state.help and not cshow then
+  if state.prevPlay and state.help and not cshow and not zap_wait then
     add_overlay_box(lines, 432, 30, 160, 46, st)
     lines[#lines + 1] = string.format([[{\an5\pos(512,53)\fs24\b1\bord0\shad0\fn%s\c&H%s&}START 上一台]], st.font, st.accent)
   end
@@ -2365,7 +2660,21 @@ function draw_play_overlay()
     lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs30\b1\bord0\shad0\fn%s\c&H%s&}已暂停]], y + 36, st.font, st.fg)
     lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs24\b1\bord0\shad0\fn%s}{\c&H%s&}A{\c&H%s&} 继续    {\c&H%s&}B{\c&H%s&} 返回列表]], y + 78, st.font, kc, st.fg, kc, st.fg)
   end
-  if state.help then
+  if state.listenPending and state.playing then
+    local w, h = 620, 58
+    local x, y = math.floor((W - w) / 2), 124
+    add_overlay_box(lines, x, y, w, h, st)
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 29, st.font, st.fg, esc(state.listen_warn_text))
+  end
+  if state.sleepWarn and state.playing then
+    local w, h = 520, 58
+    local x, y = math.floor((W - w) / 2), 124
+    add_overlay_box(lines, x, y, w, h, st)
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs28\b1\bord0\shad0\fn%s\c&H%s&}即将停止 · 按任意键继续]], y + 29, st.font, st.fg)
+  end
+  -- UX-G: hide the bottom hint bar while the connecting card (with its own
+  -- B/→ hints) is up, same as the modern overlay.
+  if state.help and not cshow then
     add_overlay_box(lines, 26, 710, 972, 46, st)
     lines[#lines + 1] = string.format([[{\an5\pos(512,733)\fs24\b1\bord0\shad0\fn%s}%s]], st.font, play_help_text(st))
   end
@@ -2639,7 +2948,12 @@ local function apply_playback_options()
   if not ok4 then log("set vd-lavc-skiploopfilter failed: " .. tostring(e4)) end
   if not ok5 then log("set af failed: " .. tostring(e5)) end
   if not ok6 then log("set vid failed: " .. tostring(e6)) end
-  status.set_backlight_off(listen or false)
+  if listen then
+    state.listen_enter()
+  else
+    state.listen_leave()
+    if not state.sleepDark then status.set_backlight_off(false) end
+  end
   log(string.format("playback options: aspect=%s bitrate=%s decode=%s failover=%s volume_level=%s listen_only=%s", tostring(settings.aspect), bitrate > 0 and tostring(bitrate) or "max", tostring(settings.decode), settings.auto_failover and "on" or "off", settings.volume_level and "on" or "off", listen and "on" or "off"))
 end
 
@@ -2665,9 +2979,13 @@ end
 local function fail_list(msg, reason)
   local row = state.playRow
   state.playing = false; state.stopping = false; state.loaded = false
+  state.sleepSeq = state.sleepSeq + 1
+  state.sleepDeadline = nil
+  state.sleepWarn = false
   state.playRow = nil; state.tried = nil; state.watchSeq = state.watchSeq + 1
   state.entryId = nil
   state.connecting = nil; state.paused = false; state.connectingSeq = state.connectingSeq + 1
+  state.zapPending = nil; state.zapStarting = false
   state.buffering = false; state.bufferingVisible = false; state.bufferStarted = nil; state.bufferSeq = state.bufferSeq + 1
   state.bufferGiveUpAt = nil; state.bufferAnchor = nil
   state.banner = nil; state.playMsg = nil; state.bannerSeq = state.bannerSeq + 1; state.playMsgSeq = state.playMsgSeq + 1
@@ -2743,8 +3061,12 @@ play_line = function(row, li, isSameLineRetry)
   state.paused = false
   state.connectingSeq = state.connectingSeq + 1
   local cseq = state.connectingSeq
-  state.connecting = { name = ModernUI.display_name(row.name or row.key or ""), tick = 0, seq = cseq, started = uptime_ms(), visible = false, li = li, count = #row.lines }
-  state.zapPending = nil
+  -- UX-H: the zap timer sets zapStarting just before play_row: keep the pending
+  -- banner/cover for this load until the connecting card is allowed to show.
+  local zap_load = state.zapStarting == true
+  state.zapStarting = false
+  state.connecting = { name = ModernUI.display_name(row.name or row.key or ""), tick = 0, seq = cseq, started = uptime_ms(), visible = false, li = li, count = #row.lines, zap = zap_load, zapSeq = zap_load and state.zapSeq or nil }
+  if not zap_load then state.zapPending = nil end
   mp.set_property_bool("pause", false)
   state.bench_play = uptime_ms()
   log("play " .. tostring(row.name) .. " line " .. tostring(li) .. "/" .. tostring(row.count) .. " " .. tostring(ch.url))
@@ -2765,6 +3087,8 @@ play_line = function(row, li, isSameLineRetry)
   mp.add_timeout(0.3, function()
     if state.playing and not state.stopping and state.connecting and state.connecting.seq == cseq then
       state.connecting.visible = true
+      -- UX-H: the card now shows the channel name; drop the pending zap banner.
+      if state.connecting.zap and state.connecting.zapSeq == state.zapSeq then state.zapPending = nil end
       draw_play_overlay()
     end
   end)
@@ -2860,9 +3184,49 @@ local function maybe_auto_start()
   end
 end
 
+-- P6: an automatic reload must not drop the list back to row 1.  Capture the
+-- focused row (tab, index, top, key+group) before load_source and restore the
+-- same channel afterwards; resume uses the same key+group identity.  In
+-- per-line mode lineNo disambiguates rows that share one key.
+state.capture_list_focus = function()
+  local rows = currentRows()
+  local r = rows[state.row]
+  return { tab = state.tab, row = state.row, top = state.top or 1,
+    key = r and r.key or nil, group = r and r.group or nil,
+    lineNo = r and r.lineNo or nil, id = r and r.id or nil }
+end
+
+state.restore_list_focus = function(f)
+  if not f then return false end
+  local hasTab = false
+  for _, t in ipairs(tabs) do if t.id == f.tab then hasTab = true; break end end
+  if hasTab then state.tab = f.tab end
+  local rows = currentRows()
+  local idx, fallback
+  if f.key ~= nil then
+    for i, r in ipairs(rows) do
+      if r.key == f.key and (r.group or "") == (f.group or "") then
+        if f.lineNo == nil or r.lineNo == nil or r.lineNo == f.lineNo then idx = i; break end
+        fallback = fallback or i
+      end
+    end
+    idx = idx or fallback
+  end
+  if not idx and f.id ~= nil then
+    for i, r in ipairs(rows) do if r.id == f.id then idx = i; break end end
+  end
+  if idx then state.row = idx else state.row = math.min(f.row or 1, math.max(1, #rows)) end
+  state.top = f.top or 1
+  clamp_view(rows)
+  return idx ~= nil
+end
+
 local function finish_stop()
   if not state.playing and not state.stopping then return end
   state.playing = false; state.stopping = false; state.loaded = false
+  state.sleepSeq = state.sleepSeq + 1
+  state.sleepDeadline = nil
+  state.sleepWarn = false
   apply_playback_options()
   state.playRow = nil; state.tried = nil; state.entryId = nil
   state.connecting = nil; state.paused = false; state.connectingSeq = state.connectingSeq + 1
@@ -2876,10 +3240,11 @@ local function finish_stop()
   state.playList = nil; state.playListIndex = nil
   if state.autoReloadPending then
     state.autoReloadPending = false
-    local oldtab = state.tab
+    local focus = state.capture_list_focus()
     if load_source(PLAYLIST, true) then
-      for _, t in ipairs(tabs) do if t.id == oldtab then state.tab = oldtab; break end end
+      local preserved = state.restore_list_focus(focus)
       log("auto update: deferred source reload applied")
+      log("auto update: focus " .. (preserved and "preserved" or "row not found; clamped") .. " tab=" .. tostring(state.tab) .. " row=" .. tostring(state.row))
     end
   end
   -- In 最近 the played channel moved to the top; follow it on return.
@@ -2898,7 +3263,9 @@ end
 local function stop_playback()
   if state.playing or state.connecting then
     state.stopping = true; state.watchSeq = state.watchSeq + 1
-    status.set_backlight_off(false)
+    state.listenSeq = state.listenSeq + 1
+    state.listenPending = false; state.listenDark = false; state.listenPeek = false
+    if not state.sleepDark then status.set_backlight_off(false) end
     state.bench_stop = uptime_ms()
     state.banner = nil; state.playMsg = nil
     state.bannerSeq = state.bannerSeq + 1; state.playMsgSeq = state.playMsgSeq + 1
@@ -2926,24 +3293,115 @@ local function stop_playback()
   end
 end
 
+-- AUDIT-3 UX-F: listen-only screen state machine.  A fresh listen-only start
+-- shows a warning for 3 s before the backlight is blanked; while the screen is
+-- off any key wakes it for 5 s (channel banner + hints) before blanking again.
+--   state.listenPending  the initial 3 s warning/delay is running
+--   state.listenDark     the screen is blanked for listen-only
+--   state.listenPeek     the screen is temporarily awake (5 s)
+--   state.sleepDark      after a sleep-timer stop the list stays dark until a key
+state.listen_warn_text = "只听模式 · 屏幕将在 3 秒后关闭 · B 停止"
+state.listen_wake = function()
+  if not (state.playing and settings.listen_only) then return end
+  state.listenSeq = state.listenSeq + 1
+  local seq = state.listenSeq
+  state.listenPending = false
+  state.listenDark = false
+  state.listenPeek = true
+  status.set_backlight_off(false)
+  state.help = true
+  log("listen-only: screen woken for 5 s")
+  if settings.channel_banner then show_channel_banner() else draw_play_overlay() end
+  mp.add_timeout(5.0, function()
+    if state.listenSeq ~= seq or not state.listenPeek then return end
+    if not state.playing or state.stopping or not settings.listen_only then return end
+    state.listenPeek = false
+    state.listenDark = true
+    status.set_backlight_off(true)
+    log("listen-only: peek ended; screen off again")
+    draw_play_overlay()
+  end)
+end
+state.listen_enter = function()
+  if state.listenDark or state.listenPeek or state.listenPending then return end
+  state.listenPending = true
+  state.listenSeq = state.listenSeq + 1
+  local seq = state.listenSeq
+  log("listen-only: warning shown; screen off in 3 s")
+  draw_play_overlay()
+  mp.add_timeout(3.0, function()
+    if state.listenSeq ~= seq or not state.listenPending then return end
+    state.listenPending = false
+    if not state.playing or state.stopping or not settings.listen_only then return end
+    state.listenDark = true
+    status.set_backlight_off(true)
+    log("listen-only: screen off after 3 s warning")
+    draw_play_overlay()
+  end)
+end
+state.listen_leave = function()
+  state.listenSeq = state.listenSeq + 1
+  state.listenPending = false; state.listenDark = false; state.listenPeek = false
+end
+
+-- AUDIT-3 UX-J: remaining sleep time for the info card and channel banner.
+-- Derived from state.sleepDeadline every draw (no extra timer); hidden when
+-- unset or not playing.
+state.sleep_remaining_text = function()
+  if not state.playing or not state.sleepDeadline then return nil end
+  local remain = state.sleepDeadline - uptime_ms()
+  if remain <= 0 then return nil end
+  local mins = math.max(1, math.ceil(remain / 60000))
+  return string.format("睡眠 %d 分钟", mins)
+end
+
 -- Sleep timer: starts when playback begins from the list (not on zapping or a
 -- line switch); repeated starts replace the previous deadline.  The setting is
 -- the viewing-session length, so the next session counts the full value again.
+-- AUDIT-3 P4: one minute before the end the 即将停止 warning is shown; any key
+-- then cancels the pending stop.  sleep_end=exit quits to EmulationStation;
+-- otherwise playback stops and, in listen-only, the screen stays dark.
 arm_sleep_timer = function()
   state.sleepSeq = state.sleepSeq + 1
   local seq = state.sleepSeq
   state.sleepDeadline = nil
+  state.sleepWarn = false
   local mins = tonumber(settings.sleep_timer) or 0
   if mins <= 0 then return end
   state.sleepDeadline = uptime_ms() + mins * 60000
   log("sleep timer armed: " .. tostring(mins) .. " min")
+  local warn_after = mins * 60 - 60
+  if warn_after > 0 then
+    mp.add_timeout(warn_after, function()
+      if state.sleepSeq ~= seq then return end
+      if not state.playing or state.stopping then return end
+      state.sleepWarn = true
+      log("sleep timer warning: 1 min left")
+      if state.listenDark then state.listen_wake() end
+      draw_play_overlay()
+    end)
+  end
   mp.add_timeout(mins * 60, function()
     if state.sleepSeq ~= seq then return end
     state.sleepSeq = state.sleepSeq + 1
     state.sleepDeadline = nil
+    state.sleepWarn = false
     if not state.playing or state.stopping then return end
+    if settings.sleep_end == "exit" then
+      log("sleep timer fired: exiting Tern TV")
+      state.listenSeq = state.listenSeq + 1
+      state.listenPending = false; state.listenDark = false; state.listenPeek = false
+      save_settings()
+      status.set_backlight_off(false)
+      mp.command("quit")
+      return
+    end
     log("sleep timer fired: stopping playback")
     set_toast("睡眠定时已到，已停止播放")
+    if settings.listen_only then
+      state.sleepDark = true
+      if not status.backlight_off then status.set_backlight_off(true) end
+    end
     stop_playback()
   end)
 end
@@ -2989,10 +3447,17 @@ local function zap(dir)
     if state.zapSeq ~= zseq or not state.playing or state.stopping then return end
     local p = state.zapPending
     if not p then return end
-    state.zapPending = nil
     local rows2 = state.playList or currentRows()
     local target = rows2[p.idx] or p.row
-    if target then play_row(target, p.idx, state.playList ~= nil) end
+    if target then
+      -- UX-H: keep state.zapPending (cover + pending banner) through the 0.3 s
+      -- window before the connecting card appears; play_line consumes the flag.
+      state.zapStarting = true
+      play_row(target, p.idx, state.playList ~= nil)
+      state.zapStarting = false
+    else
+      state.zapPending = nil
+    end
   end)
 end
 
@@ -3028,11 +3493,16 @@ local function open_picker()
   if count <= 1 then toast_render("这个频道只有 1 条线路"); return end
   local idx = goodline_index(logical)
   if not idx and logical.key == state.lastKey and state.lineIdx and state.lineIdx <= count then idx = state.lineIdx end
-  idx = idx or 1
+  idx = idx or state.fastest_line_index(logical) or 1
+  -- UX-C: the picker is drawn in line-check order, so `index` is a display
+  -- position. Map the remembered/good/fastest original line onto it.
+  local order = state.line_order(logical)
+  local index = 1
+  for d, oi in ipairs(order) do if oi == idx then index = d; break end end
   local show = (settings.theme == "modern") and 13 or 12
-  local top = math.max(1, math.min(idx - math.floor(show / 2), math.max(1, count - show + 1)))
+  local top = math.max(1, math.min(index - math.floor(show / 2), math.max(1, count - show + 1)))
   state.lineCheckSeq = state.lineCheckSeq + 1; state.lineCheck = nil
-  state.picker = { row = logical, sourceRow = r, index = idx, top = top }
+  state.picker = { row = logical, sourceRow = r, index = index, top = top }
   render()
 end
 
@@ -3054,7 +3524,11 @@ local function picker_key(k)
   elseif k == "f" then
     state.start_line_check(p)
   elseif k == "c" or k == "ENTER" then
-    local li = p.index; local row = p.sourceRow or p.row
+    -- UX-C: p.index is a display position in the sorted picker; convert it back
+    -- to the original row.lines index (row.lines itself is never reordered).
+    local order = state.line_order(p.row)
+    local li = order[p.index] or p.index
+    local row = p.sourceRow or p.row
     state.lineCheckSeq = state.lineCheckSeq + 1; state.lineCheck = nil
     state.picker = nil
     arm_play_help()
@@ -3246,7 +3720,7 @@ local function settings_key(k)
       state.confirm = { title = "恢复默认设置？", text = "收藏和播放记录会保留。", cancel_label = "取消", ok_label = "恢复默认", index = 1, on_ok = function()
         settings.theme = "modern"; settings.timeout = 20; settings.goodlines = true; settings.show_numbers = true; settings.row_mode = "channel"; settings.scanlines = false; settings.splash = true; settings.splash_seconds = 1; settings.splash_detail = true
         settings.hide_groups = ""; settings.start_mode = "resume"; settings.channel_banner = true; settings.play_hints = "on"; settings.volume_scope = "play"
-        settings.auto_failover = true; settings.aspect = "keep"; settings.bitrate = 0; settings.decode = "quality"; settings.play_info = "off"; settings.hwdec = false; settings.sleep_timer = 0; settings.auto_update = false; settings.volume_level = false; settings.listen_only = false
+        settings.auto_failover = true; settings.aspect = "keep"; settings.bitrate = 0; settings.decode = "quality"; settings.play_info = "off"; settings.hwdec = false; settings.sleep_timer = 0; settings.auto_update = false; settings.volume_level = false; settings.listen_only = false; settings.sleep_end = "stop"
         state.help = false; state.help_pending = false; state.stats = false; state.statsData = nil
         rebuild_row_mode(); save_settings(); apply_playback_options(); state.settingsMsg = "已恢复默认设置"; log("settings reset")
         if state.settings then state.settings.tab = "play"; state.settings.index = 1; state.settings.top = 1 end
@@ -3269,27 +3743,51 @@ local function refresh_current_source()
   return true
 end
 
+-- UX-A: open search with the last query prefilled; when one exists, show its
+-- results immediately (B returns to the keyboard to edit it).  A fresh query
+-- still opens on the keyboard exactly as before.
+state.open_search = function()
+  local q = state.searchLast or ""
+  local s = { text = q, row = 1, col = 1, shift = false, index = 1, top = 1, results = nil }
+  if q ~= "" then s.results = state.find_channels(q) end
+  state.search = s
+  log("search open" .. (q ~= "" and (" (last query " .. q .. ")") or ""))
+  render()
+end
+
+state.remember_search = function(q)
+  q = tostring(q or ""):gsub("[%r%n]", "")
+  if q == "" then return end
+  state.searchLast = q
+  write_atomic(state.searchLastPath, q .. "\n")
+end
+
+state.forget_search = function()
+  if (state.searchLast or "") == "" then return end
+  state.searchLast = ""
+  write_atomic(state.searchLastPath, "")
+end
+
 local function menu_key(k)
   local m = state.menu
   if k == "UP" then m.index = ((m.index - 2) % #MENU_ITEMS) + 1; render(); return end
   if k == "DOWN" then m.index = (m.index % #MENU_ITEMS) + 1; render(); return end
   if k == "c" or k == "ENTER" then
-    if m.index == 1 then
+    local item = MENU_ITEMS[m.index]
+    if item == "搜索频道" then
+      state.menu = nil
+      state.open_search()
+    elseif item == "节目源" then
       state.sourcePicker = { index = 1, top = 1, list = list_sources() }; render()
-    elseif m.index == 2 then
+    elseif item == "重新读取当前源" then
       state.menu = nil
       if refresh_current_source() then toast_render("已重新读取当前源（" .. #channels .. " 个频道）") else toast_render("重新读取失败：无法读取节目源") end
-    elseif m.index == 3 then
+    elseif item == "设置" then
       new_settings_state("play"); render()
-    elseif m.index == 4 then
+    elseif item == "关于" then
       state.about = true; render()
-    elseif m.index == 5 then
+    elseif item == "退出" then
       state.confirm = { title = "退出 Tern TV？", text = "", cancel_label = "继续看", ok_label = "退出", index = 1, on_ok = function() log("quit from menu"); save_settings(); status.set_backlight_off(false); mp.command("quit") end }
-      render()
-    elseif m.index == 6 then
-      state.menu = nil
-      state.search = { text = "", row = 1, col = 1, shift = false, index = 1, top = 1, results = nil }
-      log("search open")
       render()
     end
     return
@@ -3316,6 +3814,7 @@ state.search_key = function(k)
     elseif k == "c" or k == "ENTER" then
       local row = s.results[s.index]
       if row then
+        state.remember_search(s.text)
         state.search = nil
         state.playList = s.results; state.playListIndex = s.index
         for _, t in ipairs(tabs) do if t.id == (row.group or "") then state.tab = t.id; break end end
@@ -3335,10 +3834,15 @@ state.search_key = function(k)
   elseif k == "p" then
     local cs = utf8chars(s.text or ""); table.remove(cs); s.text = table.concat(cs); render()
   elseif k == "z" then s.text = ""; render()
-  elseif k == "x" then state.search = nil; render()
+  elseif k == "x" then
+    -- UX-A: closing the keyboard remembers what was typed (or forgets an
+    -- explicitly cleared query) so reopening search can prefill it.
+    if (s.text or "") ~= "" then state.remember_search(s.text) else state.forget_search() end
+    state.search = nil; render()
   elseif k == "q" then
     s.results = state.find_channels(s.text)
     s.index = 1; s.top = 1
+    state.remember_search(s.text)
     log("search: " .. tostring(s.text) .. " -> " .. tostring(#s.results) .. " channels")
     render()
   elseif k == "c" or k == "ENTER" then
@@ -3419,6 +3923,16 @@ state.start_line_check = function(p)
   state.lineCheck = lc
   log("line check: start " .. tostring(lc.total) .. " lines")
   if lc.total == 0 then lc.busy = false; return end
+  local function record(i, url, ms)
+    state.lineTimes[url] = { ms = ms, at = os.time() }
+    state.save_line_times()
+    lc.done = i
+    local label = (ms >= 0 and (tostring(ms) .. " ms"))
+      or (ms == state.LINE_TIMEOUT and "timeout")
+      or (ms == state.LINE_UNSUPPORTED and "unsupported") or "failed"
+    log("line check: line " .. tostring(i) .. "/" .. tostring(lc.total) .. " " .. label)
+    if state.picker and state.picker.row == row then render() end
+  end
   local function next_probe(i)
     if state.lineCheckSeq ~= seq or state.lineCheck ~= lc then return end
     if i > lc.total then
@@ -3429,18 +3943,39 @@ state.start_line_check = function(p)
     end
     local ci = row.lines[i]; local ch = channels[ci]; local url = ch and ch.url or ""
     if url == "" then lc.done = i; next_probe(i + 1); return end
-    local args = { "curl", "-fsSL", "--connect-timeout", "4", "--max-time", "8", "--range", "0-65535", "-o", "/dev/null", "-w", "%{time_starttransfer}", url }
-    run_subprocess_async(args, function(ok, result, err)
+    if not state.line_probeable(url) then
+      -- P5: curl cannot time rtmp/rtsp/udp/... lines; skip instead of failing.
+      record(i, url, state.LINE_UNSUPPORTED)
+      next_probe(i + 1)
+      return
+    end
+    -- P5: probe with the same HTTP identity as playback (apply_http_options):
+    -- channel UA, else Mozilla/5.0; channel Referer only when one is set.
+    local ua = ch.ua or ""
+    if ua == "" then ua = DEFAULT_USER_AGENT end
+    local ref = ch.ref or ""
+    local args = { "curl", "-fsSL", "--connect-timeout", "4", "--max-time", "8", "--range", "0-65535", "-o", "/dev/null", "-w", "%{time_starttransfer}", "-A", ua }
+    if ref ~= "" then args[#args + 1] = "-e"; args[#args + 1] = ref end
+    args[#args + 1] = url
+    run_subprocess_async(args, function(ok, result, err, success, status)
       if state.lineCheckSeq ~= seq or state.lineCheck ~= lc then return end
       local out = tostring(result.stdout or "")
       local t = tonumber(out:match("([%d%.]+)"))
-      local ms = -1
-      if ok and t then ms = math.floor(t * 1000 + 0.5) end
-      state.lineTimes[url] = { ms = ms, at = os.time() }
-      state.save_line_times()
-      lc.done = i
-      log("line check: line " .. tostring(i) .. "/" .. tostring(lc.total) .. " " .. (ms >= 0 and (tostring(ms) .. " ms") or "failed"))
-      if state.picker and state.picker.row == row then render() end
+      local ms
+      if ok and t then
+        ms = math.floor(t * 1000 + 0.5)
+      else
+        -- UX-C: curl exit 28 is a timeout; refused/not-found/HTTP errors etc.
+        -- are plain failures. error_string may carry a timeout wording.
+        local st = tonumber(status) or tonumber(result.status) or -1
+        local errs = tostring(result.error_string or err or ""):lower()
+        if st == 28 or errs:find("timeout", 1, true) or errs:find("timed out", 1, true) then
+          ms = state.LINE_TIMEOUT
+        else
+          ms = state.LINE_FAILED
+        end
+      end
+      record(i, url, ms)
       next_probe(i + 1)
     end)
   end
@@ -3624,7 +4159,15 @@ function update_all_sources()
   local sp = state.sourcePicker
   if not sp then return end
   if sp.busy then return end
-  sp.busy = true; sp.cancelRequested = false
+  if state.updateBusy then
+    -- P9: the automatic update owns the shared busy state; do not start a
+    -- second updater.  Tell the user why Y did nothing.
+    sp.msg = "正在自动更新…"
+    log("source update: skipped (auto update in progress)")
+    render()
+    return
+  end
+  sp.busy = true; state.updateBusy = true; sp.cancelRequested = false
   sp.msg = "正在准备更新…"
   state.updateSeq = (state.updateSeq or 0) + 1
   local seq = state.updateSeq
@@ -3660,7 +4203,7 @@ function update_all_sources()
   mp.add_timeout(0.25, poll_progress)
   run_subprocess_async({ "sh", HOME .. "/update_sources.sh", UPDATE_PROGRESS, UPDATE_CANCEL }, function(ok, result, err)
     if state.updateSeq ~= seq then return end
-    sp.busy = false
+    sp.busy = false; state.updateBusy = false
     local out = tostring(result.stdout or "") .. "\n" .. tostring(result.stderr or "")
     for line in out:gmatch("[^\n]+") do
       if line:match("^OK ") or line:match("^FAIL ") then log("source update: " .. line) end
@@ -3750,18 +4293,26 @@ auto_update.due = function()
   return true
 end
 auto_update.run = function()
-  if state.autoUpdateBusy then return end
+  if state.updateBusy then
+    -- P9: manual Y 全部更新 and automatic updates share one busy state.
+    if state.sourcePicker and state.sourcePicker.busy then log("auto update: skipped (manual source update in progress)") end
+    return
+  end
   if not settings.auto_update then return end
   if #channels == 0 then return end
   if not auto_update.due() then log("auto update: skipped (last run within 6h)"); return end
-  state.autoUpdateBusy = true
+  state.updateBusy = true
   state.autoUpdateSeq = state.autoUpdateSeq + 1
   local seq = state.autoUpdateSeq
   os.remove(auto_update.progress); os.remove(auto_update.cancel)
   log("auto update: start")
   run_subprocess_async({ "sh", HOME .. "/update_sources.sh", auto_update.progress, auto_update.cancel }, function(ok, result, err)
     if state.autoUpdateSeq ~= seq then return end
-    state.autoUpdateBusy = false
+    state.updateBusy = false
+    if state.sourcePicker and state.sourcePicker.msg == "正在自动更新…" then
+      state.sourcePicker.msg = nil
+      render()  -- do not leave the waiting message on screen after the auto update ends
+    end
     local out = tostring(result.stdout or "") .. "\n" .. tostring(result.stderr or "")
     local okn, failn = out:match("SUMMARY ok=(%d+) fail=(%d+)")
     if not failn then
@@ -3785,11 +4336,12 @@ auto_update.run = function()
       log("auto update: current source updated; reload deferred until playback stops")
       return
     end
-    local oldtab = state.tab
+    local focus = state.capture_list_focus()
     if load_source(PLAYLIST, true) then
-      for _, t in ipairs(tabs) do if t.id == oldtab then state.tab = oldtab; break end end
+      local preserved = state.restore_list_focus(focus)
       state.autoReloadPending = false
       log("auto update: current source reloaded (" .. tostring(#channels) .. " channels)")
+      log("auto update: focus " .. (preserved and "preserved" or "row not found; clamped") .. " tab=" .. tostring(state.tab) .. " row=" .. tostring(state.row))
       local quiet = not (state.settings or state.menu or state.sourcePicker or state.about or state.logView or state.groups or state.sourceAdd or state.search or state.tabPicker or state.confirm or state.fail)
       if quiet then set_toast("节目源已自动更新") end
       render()
@@ -3935,6 +4487,30 @@ open_add_source = function()
 end
 
 local function key_handler(k)
+  -- AUDIT-3 P4: after a sleep-timer stop in listen-only the list stays dark
+  -- until the user deliberately wakes the screen with any key.
+  if state.sleepDark and not state.playing then
+    state.sleepDark = false
+    status.set_backlight_off(false)
+    log("sleep timer: screen woken by key")
+    render()
+    return
+  end
+  -- AUDIT-3 P4: any key while the one-minute warning is active cancels the
+  -- pending stop and continues playback.
+  if state.sleepWarn and state.playing and not state.stopping then
+    state.sleepSeq = state.sleepSeq + 1
+    state.sleepDeadline = nil
+    state.sleepWarn = false
+    log("sleep timer cancelled by key: " .. tostring(k))
+    if state.listenDark then state.listen_wake() end
+    show_play_message("已取消睡眠定时，继续播放")
+    return
+  end
+  -- AUDIT-3 UX-F: in listen-only with the screen off, any key wakes it for 5 s.
+  if state.playing and settings.listen_only and state.listenDark then
+    state.listen_wake()
+  end
   -- Analog sticks use separate raw keys (i/k/j/m) so drift cannot zap channels
   -- while playing; outside playback they behave like the D-pad (UI-UX.md §4).
   local analog = ({ i = "UP", k = "DOWN", j = "LEFT", m = "RIGHT" })[k]
@@ -4027,6 +4603,7 @@ local function handle_stream_failure(reason)
   state.buffering = false; state.bufferingVisible = false; state.bufferStarted = nil; state.bufferSeq = state.bufferSeq + 1
   state.bufferGiveUpAt = nil; state.bufferAnchor = nil
   state.connecting = nil; state.connectingSeq = state.connectingSeq + 1
+  state.zapPending = nil; state.zapStarting = false
   state.paused = false
   local row = state.playRow
   if reason == "eof" and row and not state.retrySameLine then
@@ -4061,6 +4638,7 @@ mp.register_event("playback-restart", function(e)
   if state.loaded then return end
   state.loaded = true
   state.connecting = nil; state.connectingSeq = state.connectingSeq + 1
+  state.zapPending = nil; state.zapStarting = false
   state.buffering = false; state.bufferSeq = state.bufferSeq + 1
   log("playback-restart")
   -- N1: after a stable period, forget earlier failed lines and allow the next
@@ -4215,7 +4793,8 @@ if settings.splash and settings.theme ~= "modern" and settings.theme ~= "mono" t
   mp.add_timeout(math.max(0, splash_ms) / 1000, function()
     if state.splash then state.splash = false; if not state.playing then render() end; maybe_auto_start() end
   end)
-  -- Animate the progress bar/checklist at ~12 fps while the splash is visible.
+  -- Repaint the splash (~12 fps) so its mascot idle animation stays alive; the
+  -- checklist/progress itself is static and real (all complete, UX-E).
   local function splash_tick()
     if not state.splash then return end
     if not state.playing then render() end

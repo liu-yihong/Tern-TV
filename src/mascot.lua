@@ -308,7 +308,16 @@ function M.dim_palette(theme)
   local bg = BG_RGB[theme] or { 0, 0, 0 }
   local out = {}
   for k, v in pairs(p) do
-    if k == "outline" then out[k] = nil
+    if k == "outline" then
+      -- UX-B: dropping the outline makes the mono side-panel glide fall apart:
+      -- the dim palette leaves the body and bill white on the white background,
+      -- so only the grey head/wing/tail remain.  Keep a light-grey (blended)
+      -- outline for mono_dim; the other computed dim palettes keep no outline.
+      if theme == "mono" then
+        local r, g, b = hex_rgb(v)
+        local f = 0.62
+        out[k] = rgb_hex(math.floor(r + (bg[1] - r) * f + 0.5), math.floor(g + (bg[2] - g) * f + 0.5), math.floor(b + (bg[3] - b) * f + 0.5))
+      else out[k] = nil end
     elseif v == "dither" then out[k] = "808080"
     else
       local r, g, b = hex_rgb(v)

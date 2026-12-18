@@ -52,6 +52,51 @@ local function map_path(p)
 end
 H.map_path = map_path
 
+-- ------------------------- Windows ffi.C compatibility ---------------------
+-- The device (and Linux CI) expose POSIX open/write/close through ffi.C; on
+-- Windows LuaJIT binds ffi.C to the UCRT, which only exports the underscore
+-- CRT names (_open/_write/_close/_commit).  Without this adapter the real
+-- frame write in bitmap.lua Canvas:present throws "cannot resolve symbol
+-- 'open'" and tv.lua falls back to the modern renderer (AUDIT-3 P2), so the
+-- retro tests would keep exercising the fallback here.  Map the POSIX names
+-- onto the UCRT ones so both platforms run the same retro bitmap path.
+do
+  local okf, ffi = pcall(require, "ffi")
+  if okf and ffi and ffi.os == "Windows" then
+    pcall(ffi.cdef, [[
+      int _open(const char *pathname, int flags, ...);
+      int _write(int fd, const void *buf, unsigned int count);
+      int _close(int fd);
+      int _commit(int fd);
+    ]])
+    local bit = require("bit")
+    local realC = ffi.C
+    -- POSIX O_* flags used by bitmap.lua/tv.lua -> Windows _O_* values.
+    local function win_flags(flags)
+      local out = 0x8000 -- _O_BINARY (POSIX open has no text mode)
+      local acc = bit.band(flags, 3) -- O_RDONLY 0 / O_WRONLY 1 / O_RDWR 2
+      if acc ~= 0 then out = bit.bor(out, acc) end
+      if bit.band(flags, 0x40) ~= 0 then out = bit.bor(out, 0x100) end -- O_CREAT -> _O_CREAT
+      if bit.band(flags, 0x80) ~= 0 then out = bit.bor(out, 0x400) end -- O_EXCL -> _O_EXCL
+      if bit.band(flags, 0x200) ~= 0 then out = bit.bor(out, 0x200) end -- O_TRUNC -> _O_TRUNC
+      if bit.band(flags, 0x400) ~= 0 then out = bit.bor(out, 0x8) end -- O_APPEND -> _O_APPEND
+      return out
+    end
+    ffi.C = setmetatable({}, { __index = function(_, k)
+      if k == "open" then
+        return function(path, flags, ...)
+          local w = win_flags(tonumber(flags) or 0)
+          local mode = ...
+          if mode == nil then return realC._open(path, w) end
+          return realC._open(path, w, mode)
+        end
+      elseif k == "write" then return realC._write
+      elseif k == "close" then return realC._close
+      elseif k == "fsync" then return realC._commit end
+      return realC[k]
+    end })
+  end
+end
 -- ------------------------------ small helpers ------------------------------
 function H.reader(text)
   text = tostring(text or "")
