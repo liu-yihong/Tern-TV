@@ -10,8 +10,9 @@ Guards:
   * tv.lua is clearly smaller than the 4,821-line audit baseline and still
     compiles with 30 extra top-level locals appended (LuaJIT allows 200; the
     pre-split main chunk only had 4 slots left);
-  * a real tv.lua boot loads every new module through the harness and keeps
-    the global renderer names the other suites rely on.
+  * a real tv.lua boot loads every new module through the harness and exposes
+    the renderer names through the harness test interface (AUDIT-5 S3; tv.lua
+    writes no globals).
 """
 from __future__ import annotations
 
@@ -34,7 +35,7 @@ if str(HERE) not in sys.path:
 
 from lupa.luajit21 import LuaRuntime  # noqa: E402
 
-from lua_harness import DEFAULT_PLAYLIST, HarnessTestCase, lua_to_py  # noqa: E402
+from lua_harness import DEFAULT_PLAYLIST, HarnessTestCase, lua_to_py, test_api  # noqa: E402
 from test_audit import FAST  # noqa: E402
 
 MODULES = ["config", "util", "power", "linecheck", "search", "autoupdate", "overlays"]
@@ -199,15 +200,21 @@ class TestAudit4R2TvWiring(HarnessTestCase):
             "return out"))
         for name in MODULES:
             self.assertTrue(loaded.get(name), "tv.lua boot did not load src/%s.lua" % name)
-        self.assertEqual(h.eval("type(draw_play_overlay)"), "function")
-        self.assertEqual(h.eval("type(draw_modern_overlay)"), "function")
-        self.assertEqual(h.eval("type(draw_bitmap_modal)"), "function")
-        self.assertEqual(h.eval("type(show_channel_banner)"), "function")
-        has_state = h.eval(
-            "(function() for i = 1, 60 do local n, v = debug.getupvalue(draw_play_overlay, i); "
-            "if n == 'state' then return type(v) end end return 'missing' end)()")
-        self.assertEqual(has_state, "table", "draw_play_overlay must keep the state upvalue the state-reading tests use")
-        rows = lua_to_py(h.eval("SettingsKit.rows('play')"))
+        # AUDIT-5 S3: tv.lua keeps its renderers/scaffolding local; the harness
+        # reaches them through src/testapi.lua, never through globals.
+        api = test_api(h)
+        for name in ("draw_play_overlay", "draw_modern_overlay", "draw_bitmap_modal",
+                     "draw_bitmap_list", "draw_bitmap_splash", "show_channel_banner",
+                     "render", "toggle_fav", "play_line", "try_next_line",
+                     "build_log_view", "source_add_submit", "update_all_sources",
+                     "open_add_source"):
+            self.assertEqual(h.eval("type(require('testapi').get().%s)" % name), "function",
+                             "test interface is missing %s" % name)
+        self.assertEqual(h.eval("type(require('testapi').get().state)"), "table")
+        self.assertEqual(h.eval("type(require('testapi').get().SettingsKit)"), "table")
+        self.assertEqual(h.eval("type(require('testapi').get().ModernUI)"), "table")
+        self.assertIsNotNone(api.state, "the test interface must expose tv.lua's state table")
+        rows = lua_to_py(api.SettingsKit.rows("play"))
         ids = [str(r["id"]) for r in rows]
         self.assertEqual(ids[0], "auto_failover")
         self.assertIn("listen_only", ids)

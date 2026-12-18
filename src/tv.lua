@@ -182,7 +182,7 @@ local HWDEC_BUNDLE_ABSENT = (os.getenv("TERN_HWDEC_BUNDLE") == "0")
 local EDITION_LABEL = HWDEC_BUNDLE_ABSENT and "精简版" or "完整版"
 if settings.splash_seconds ~= 1 and settings.splash_seconds ~= 2 and settings.splash_seconds ~= 3 and settings.splash_seconds ~= 5 then settings.splash_seconds = 1 end
 if settings.splash_detail ~= true then settings.splash_detail = false end
-local render
+local render, SettingsKit, ModernUI
 
 -- AUDIT-4 R2: shared context for the feature modules.  Tables are shared;
 -- callbacks are attached after their definitions below (late-bound via Ctx).
@@ -208,8 +208,8 @@ Search.load_last()
 
 -- Backwards-compatible state.* entry points.  The implementations now live in
 -- the feature modules; keeping the old names on the shared state table means
--- existing callers and tests (which reach it through a renderer upvalue) work
--- unchanged.
+-- existing callers and tests (reached through the src/testapi.lua interface)
+-- work unchanged.
 state.line_probeable = LineCheck.probeable
 state.save_line_times = LineCheck.save_times
 state.line_time_for = LineCheck.time_for
@@ -528,7 +528,7 @@ local function draw_bitmap_volume(c)
   c:text(x + w - 8 - c:width(pct), y + 5, pct, "text")
 end
 
-function draw_bitmap_list()
+local function draw_bitmap_list()
   if not Bitmap then return false end
   local ok, err = xpcall(function()
     local rows = currentRows(); clamp_view(rows)
@@ -752,7 +752,7 @@ function draw_bitmap_list()
   log("bitmap list render failed: " .. tostring(err))
   return false
 end
-function draw_bitmap_modal()
+local function draw_bitmap_modal()
   if not Bitmap then return false end
   local ok, err = xpcall(function()
     local c = Bitmap.new(settings.theme, { scanlines = settings.scanlines })
@@ -1087,7 +1087,7 @@ function draw_bitmap_modal()
   return false
 end
 
-function draw_bitmap_splash()
+local function draw_bitmap_splash()
   if not Bitmap then return false end
   local ok, err = pcall(function()
     local c = Bitmap.new(settings.theme, { scanlines = settings.scanlines })
@@ -1201,7 +1201,6 @@ function draw_bitmap_splash()
   log("bitmap splash render failed: " .. tostring(err)); return false
 end
 
-
 SettingsKit = (function()
 local SETTINGS_TAB_ORDER = { "play", "list", "appearance", "maint" }
 local SETTINGS_TAB_NAMES = { play = "播放", list = "列表", appearance = "外观", maint = "维护" }
@@ -1307,7 +1306,6 @@ local function settings_change(id, dir)
   if id == "auto_update" and settings.auto_update and AutoUpdate.run then AutoUpdate.run() end
   return true
 end
-
 
 return { order = SETTINGS_TAB_ORDER, names = SETTINGS_TAB_NAMES, rows = settings_rows, change = settings_change }
 end)()
@@ -1871,6 +1869,7 @@ local function name_text(c, x, y, s, key)
 end
   return { render = render_modern, display_name = display_name, display_group = display_group, group_resolution = group_resolution, message_box = m_message_box, group_tabs = content_group_tabs, row_value = row_value, group_counts = group_counts, active_tab_index = active_tab_index, name_width = name_width, name_text = name_text }
 end)()
+Ctx.ModernUI = ModernUI
 render = function()
   if state.playing then
     bitmap_remove()
@@ -1906,25 +1905,24 @@ render = function()
 end
 
 -- AUDIT-4 R2: the overlay/status-card implementation lives in src/overlays.lua.
--- These globals keep the public names tests and older code expect
--- (draw_play_overlay also keeps state as an upvalue); tv.lua calls the
--- module directly through Overlays elsewhere.
+-- AUDIT-5 S3: these wrappers are locals; tests reach them through the harness
+-- interface (src/testapi.lua, registered near the end of this chunk).
 Ctx.render = render
-function overlay_style(...) return Overlays.overlay_style(...) end
-function add_overlay_box(...) return Overlays.add_overlay_box(...) end
-function play_help_text(...) return Overlays.play_help_text(...) end
-function draw_play_stats(...) return Overlays.draw_play_stats(...) end
-function draw_modern_overlay() return Overlays.draw_modern_overlay() end
-function draw_play_overlay()
+local function overlay_style(...) return Overlays.overlay_style(...) end
+local function add_overlay_box(...) return Overlays.add_overlay_box(...) end
+local function play_help_text(...) return Overlays.play_help_text(...) end
+local function draw_play_stats(...) return Overlays.draw_play_stats(...) end
+local function draw_modern_overlay() return Overlays.draw_modern_overlay() end
+local function draw_play_overlay()
   if not state.playing then return end
   return Overlays.draw_play_overlay()
 end
-function toggle_play_info() return Overlays.toggle_play_info() end
-function show_channel_banner() return Overlays.show_channel_banner() end
-function toggle_play_help() return Overlays.toggle_play_help() end
-function draw_modern_volume_osd() return Overlays.draw_modern_volume_osd() end
-function draw_volume_osd() return Overlays.draw_volume_osd() end
-function show_volume_osd(v) return Overlays.show_volume_osd(v) end
+local function toggle_play_info() return Overlays.toggle_play_info() end
+local function show_channel_banner() return Overlays.show_channel_banner() end
+local function toggle_play_help() return Overlays.toggle_play_help() end
+local function draw_modern_volume_osd() return Overlays.draw_modern_volume_osd() end
+local function draw_volume_osd() return Overlays.draw_volume_osd() end
+local function show_volume_osd(v) return Overlays.show_volume_osd(v) end
 
 local function move_row(d)
   local rows = currentRows(); local n = #rows
@@ -1953,7 +1951,7 @@ local function switch_tab(dir)
   render()
 end
 
-function toggle_fav()
+local function toggle_fav()
   local r
   if state.playing then r = state.playRow else r = currentRows()[state.row] end
   if not r then return end
@@ -1963,7 +1961,6 @@ function toggle_fav()
   local rows2 = currentRows(); clamp_view(rows2); render()
   Overlays.toast(msg)
 end
-
 
 -- Apply per-channel HTTP metadata parsed from #EXTVLCOPT / #EXTHTTP. Old TVLive
 -- passed --user-agent (default Mozilla/5.0) and optional --referrer to mpv; Tern now
@@ -2564,7 +2561,7 @@ local function on_play_key(k)
   return false
 end
 
-function build_log_view(source)
+local function build_log_view(source)
   source = source or "tern.log"
   local records = {}
   local f = io.open(Config.HOME .. "/" .. source, "r")
@@ -2866,7 +2863,7 @@ local function source_add_finish(dest, message)
   render()
 end
 
-function source_add_submit()
+local function source_add_submit()
   local ad = state.sourceAdd
   if not ad or ad.busy then return end
   local txt = tostring(ad.text or "")
@@ -3005,7 +3002,7 @@ local function source_add_key(k)
   end
 end
 
-function update_all_sources() return AutoUpdate.update_all_sources() end
+local function update_all_sources() return AutoUpdate.update_all_sources() end
 
 local open_add_source
 
@@ -3429,6 +3426,13 @@ Ctx.clear_channels = function()
   state.tab = tabs[1] and tabs[1].id or "fav"; state.row = 1; state.top = 1
   state.loadError = nil; sourceName = Util.basename("")
 end
+
+-- AUDIT-5 S3: harness-only test interface (src/testapi.lua); no UI code reads it.
+require("testapi").register({ state = state, settings = settings, SettingsKit = SettingsKit, ModernUI = ModernUI, render = render,
+  draw_bitmap_list = draw_bitmap_list, draw_bitmap_modal = draw_bitmap_modal, draw_bitmap_splash = draw_bitmap_splash, draw_bitmap_volume = draw_bitmap_volume, draw_play_overlay = draw_play_overlay, draw_modern_overlay = draw_modern_overlay,
+  draw_play_stats = draw_play_stats, draw_modern_volume_osd = draw_modern_volume_osd, draw_volume_osd = draw_volume_osd, show_volume_osd = show_volume_osd, overlay_style = overlay_style, add_overlay_box = add_overlay_box, play_help_text = play_help_text, toggle_play_info = toggle_play_info, toggle_play_help = toggle_play_help,
+  show_channel_banner = show_channel_banner, toggle_fav = toggle_fav, play_line = play_line, try_next_line = try_next_line, build_log_view = build_log_view, source_add_submit = source_add_submit, update_all_sources = update_all_sources, open_add_source = open_add_source,
+  Overlays = Overlays, AutoUpdate = AutoUpdate, get_channels = function() return channels end, get_rows = function() return allRows end, currentRows = currentRows })
 
 mp.set_property_number("volume", settings.volume)
 apply_playback_options()

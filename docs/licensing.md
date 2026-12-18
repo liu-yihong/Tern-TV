@@ -85,19 +85,9 @@ The repo-side package is complete, but the generated artefacts are not:
    built or published; `SOURCE_URL` / `SOURCE_SHA256` in `SOURCE.txt` cannot
    be filled truthfully until it is. Run `make_source_archive.sh` on the
    runner (the workflow does) and publish the artifact next to the full zip.
-3. **`SOURCE.txt` placeholders are not auto-filled.** `tools/build_release.py`
-   (release work in this pass; not edited here) now ships `LICENSE` →
-   `ports/tern-tv/LICENSE` and `assets/SOURCE.txt` → `ports/tern-tv/SOURCE.txt`
-   in both variants (`tests/test_audit5_release.py` covers this), but it copies
-   the template as-is. A zip built before the placeholders are filled contains
-   literal `{BUILD_ID}` etc. — fill them before publishing.
-4. **SPDX headers are not applied yet.** Other agents are editing `src/`,
-   `tests/` and `deploy/` in this pass, so `tools/add_spdx_headers.py` was
-   created and tested (`--list`, `--check`) but **not run** on the tree.
-5. **`assets/bin/gptokeyb` is deleted from the repository** (and from the
-   release payload) in this pass; the empty `assets/bin/` directory is gone.
-   Earlier builds (through uiux15) still contain the vendor binary and must
-   not be redistributed.
+3. **`SOURCE.txt` placeholders are auto-filled per zip.** `tools/build_release.py` ships `LICENSE` → `ports/tern-tv/LICENSE` and `assets/SOURCE.txt` → `ports/tern-tv/SOURCE.txt` in both variants and substitutes `{BUILD_ID}`, `{VARIANT}`, `{GPL_COMPONENTS}` per artifact and `{SOURCE_URL}` / `{SOURCE_SHA256}` / `{CONTACT}` from `TERN_SOURCE_URL` / `TERN_SOURCE_SHA256` / `TERN_CONTACT`. Without those env values the built uiux16 zips carry the honest defaults `（本版本尚未随附源码包）` / `（尚未提供）` / `Tern TV 维护者（见仓库提交记录）`; set the env values for a real public release. Leftover braces fail the build.
+4. **SPDX headers are applied.** `python tools/add_spdx_headers.py --check` prints OK for all 74 covered files (uiux16); `tests/test_audit5_s3.py` confirms the new `src/testapi.lua` carries one too. The separately generated glyph/pinyin files carry OFL-1.1 / MIT identifiers.
+5. **`assets/bin/gptokeyb` is deleted from the repository** (and from the release payload); the empty `assets/bin/` directory is gone. Earlier builds (through uiux15) still contain the vendor binary and must not be redistributed.
 6. **Glyph atlases / pinyin data** keep their source licences and carry their
    own SPDX identifiers: `src/glyphs_*.lua` start with
    `-- SPDX-License-Identifier: OFL-1.1` plus the font attribution, and
@@ -127,18 +117,11 @@ python tools/add_spdx_headers.py --check    # must print OK before release
 python tools/add_spdx_headers.py --dry-run  # preview
 ```
 
-State at hand-off: **not applied**. The final `--check` reported 66 of 72
-covered files missing the header (the count moves while other agents add
-files). Only `src/hiddenlines.lua` and files added by this pass
-(`tools/add_spdx_headers.py`, `collect_runtime_licenses.sh`,
-`gate3a_make_bundle.sh`, `make_source_archive.sh`, `tests/test_audit5_licensing.py`)
-already carried one. Run it after all code edits are merged; `--check` must
-exit 0 afterwards.
+State after uiux16: **applied** — 74 of 74 covered files carry an SPDX line and `python tools/add_spdx_headers.py --check` prints OK. The script stays idempotent for later files.
 
 ## Finishing the full release
 
-1. Merge code changes; run `python tools/add_spdx_headers.py` and
-   `python tools/add_spdx_headers.py --check` (expect `OK`).
+1. Run `python tools/add_spdx_headers.py --check` after any code additions (expect OK); apply with the script if new files were added.
 2. Push `github-build/` and run the **Gate 1b** workflow. It now runs the
    collector before `SHA256SUMS`/tar and uploads `gate3a-mpv` plus
    `tern-tv-source`. Check the collector prints `problems: 0` and the bundle

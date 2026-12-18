@@ -218,7 +218,7 @@ Sixteen rows plus a six-row subpage become four tabs, switched with L1/R1. No ta
 | Clear lines | 确定清除记忆线路？ 取消 · 确定 | 清除所有记忆线路？下次播放会从第 1 条线路开始。 保留 · 清除 |
 | Reset | 确定恢复默认设置？ 取消 · 确定 | 恢复默认设置？收藏和播放记录会保留。 取消 · 恢复默认 |
 | Menu item | 刷新当前源 | 重新读取当前源 |
-| Update result | 已更新 7 个，1 个失败（原文件保留） | 已更新 7 个节目源，1 个未更新（保留原内容） |
+| Update result | 已更新 7 个节目源，1 个节目源更新失败，可能没有联网。 | AUDIT-5 UX-T: first run `下载失败。请检查网络后重试，或选 输入链接。`; all failed `N 个节目源都没有更新成功，可能没有联网。原节目源仍可使用。` |
 | Bad download | 链接下载失败，请检查地址 | 没有下载成功。请检查网络和地址，再按 START 重试。 |
 | Hardware decoding | 开(重启) | 开 / explained below the list: 重新打开 Tern TV 后生效，当前使用：软件解码 |
 | Resolution cap | 最高 | 不限 |

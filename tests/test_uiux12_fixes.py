@@ -13,9 +13,10 @@ from test_audit import AuditTestCase, FAST, MULTILINE_PLAYLIST, plain  # noqa: E
 
 class TestUiux12Fixes(AuditTestCase):
     def _flags(self, h):
-        code = ('(function() for i=1,200 do local n,v=debug.getupvalue(draw_play_overlay,i); '
-                'if n=="state" then return tostring(v.help)..","..tostring(v.stats)..","..tostring(v.statsData~=nil) end end end)()')
-        return h.eval(code)
+        # AUDIT-5 S3: tv.lua's state is read through the harness test interface
+        # (src/testapi.lua); the old renderer-upvalue walk is gone with the globals.
+        return h.eval('(function() local st=require("testapi").get().state; '
+                      'return tostring(st.help)..","..tostring(st.stats)..","..tostring(st.statsData~=nil) end)()')
 
     def test_old_arm64_luajit_disables_render_jit_new_keeps_it(self):
         old = self.boot(None, settings=FAST,

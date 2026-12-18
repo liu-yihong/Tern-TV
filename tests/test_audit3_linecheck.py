@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from lua_harness import lua_to_py, MULTILINE_PLAYLIST  # noqa: E402
+from lua_harness import lua_to_py, MULTILINE_PLAYLIST, test_api  # noqa: E402
 from test_audit import (  # noqa: E402
     AuditTestCase, FAST, ALPHA, channel_urls, plain, ass_lines, m3u,
 )
@@ -70,33 +70,12 @@ IPV6_PLAYLIST = m3u([
 FIVE_LINE_URLS = channel_urls("Alpha", 5)
 FIVE_LINE_PLAYLIST = m3u([("Alpha", "测试", FIVE_LINE_URLS)])
 
-# tv.lua keeps `state` local; read it through a global renderer's upvalue, the
-# same way the retro tests read _BITMAP_TEXTS.  Used only for deep assertions
-# (lineTimes sentinels, picker display index, unmodified row.lines).
-STATE_EXPR = (
-    "(function()\n"
-    "  local fns = { draw_bitmap_modal, draw_play_overlay, draw_bitmap_list, draw_bitmap_splash }\n"
-    "  for _, f in ipairs(fns) do\n"
-    "    if type(f) == 'function' then\n"
-    "      for i = 1, 80 do\n"
-    "        local n, v = debug.getupvalue(f, i)\n"
-    "        if not n then break end\n"
-    "        if n == 'state' then return v end\n"
-    "      end\n"
-    "    end\n"
-    "  end\n"
-    "end)()"
-)
-
 ROW_RE = re.compile(r"^线路 (\d+)")
 
 
 def state_table(h):
-    """Reach tv.lua's local `state` via a global renderer's upvalue (test only)."""
-    st = h.eval(STATE_EXPR)
-    if st is None:
-        raise AssertionError("tv.lua state upvalue not found on a global renderer")
-    return st
+    """tv.lua's live `state` table via the harness test interface (test only)."""
+    return test_api(h).state
 
 
 def modern_rows(h):

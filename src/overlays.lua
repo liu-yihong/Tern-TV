@@ -11,6 +11,7 @@ function M.new(env)
   local state, settings = env.state, env.settings
   local Config, Util, log = env.Config, env.Util, env.log
   local U, Mascot = env.U, env.Mascot
+  -- env.ModernUI is read late (env lookup at call time): tv.lua sets it after .new().
   local api = {}
 
   -- Shared constants/helpers used throughout the drawing code (local aliases keep
@@ -243,7 +244,7 @@ function M.new(env)
       local sleep_txt = env.power.sleep_remaining_text()
       local bh = sleep_txt and 84 or 58
       U.box(out, bx, by, bw, bh, T.panel, T.line)
-      local bname = ModernUI.display_name(pv.name or "")
+      local bname = env.ModernUI.display_name(pv.name or "")
       if zap_wait then bname = "→ " .. bname end
       U.text(out, bx + 18, by + 29, U.fit(bname, 28, 236), 28, T.text, 4, true)
       U.text(out, bx + bw - 18, by + 29, string.format("线路 %d/%d", tonumber(pv.line) or 1, tonumber(pv.count) or 1), 24, T.accent, 6, false)
@@ -315,7 +316,7 @@ function M.new(env)
       U.box(out, x, y, w, h, T.panel, T.line)
       U.text(out, 512, y + 29, "即将停止 · 按任意键继续", 28, T.text, 5, true)
     end
-    if state.playMsg then ModernUI.message_box(out, state.playMsg) end
+    if state.playMsg then env.ModernUI.message_box(out, state.playMsg) end
     -- UX-G/UX-Q: the connecting card carries its own B/→ hints; hide the bottom
     -- hint bar from the first zap press (zap_wait) and while the card is up so
     -- the two rows cannot disagree.
@@ -354,7 +355,7 @@ function M.new(env)
     end
     if pv and settings.channel_banner then
       local suffix = string.format("   线路 %d/%d", tonumber(pv.line) or 1, tonumber(pv.count) or 1)
-      local full = ModernUI.display_name(pv.name or "")
+      local full = env.ModernUI.display_name(pv.name or "")
       if zap_wait then full = "→ " .. full end
       local n = 18
       while n > 1 and ass_text_units(uth(full, n), 28) + ass_text_units(suffix, 28) > 350 do n = n - 1 end
@@ -375,7 +376,7 @@ function M.new(env)
     if cshow then
       local count = tonumber(c.count) or 1
       local elapsed = math.max(0, math.floor((uptime_ms() - (c.started or uptime_ms())) / 1000))
-      local title = "正在连接 " .. uth(ModernUI.display_name(c.name or ""), 18)
+      local title = "正在连接 " .. uth(env.ModernUI.display_name(c.name or ""), 18)
       local detail = string.format("线路 %d/%d，已等待 %d 秒（最多 %d 秒）", tonumber(c.li) or 1, count, elapsed, tonumber(settings.timeout) or 20)
       local kc = st.key or st.accent
       local hint = string.format("{\\c&H%s&}B{\\c&H%s&} 返回列表", kc, st.fg)
@@ -638,7 +639,8 @@ function M.new(env)
     end)
   end
 
-  -- Public API (tv.lua wraps the global names the tests and older code expect).
+  -- Public API (tv.lua's local wrappers and the src/testapi.lua test interface
+  -- expose these; tv.lua calls the module directly through Overlays).
   api.decoder_label = decoder_label
   api.toast = toast
   api.sample_play_stats = sample_play_stats

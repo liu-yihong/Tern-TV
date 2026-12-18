@@ -2,7 +2,8 @@
 """AUDIT-5 F2 + L1 regression tests: full/lean release zips, launcher contract,
 and the lean-zip hardware-decode UI (dimmed row, no-op toggle, About edition).
 
-The release tests build both variants into tests/.tmp (never release/) and run
+The release tests build both variants into tests/.tmp (never release/; the full-variant
+tests skip when the git-ignored hardware bundle is not present in the checkout) and run
 the real tools/build_release.py; verify failures are exercised on tampered
 copies. The app tests drive the real src/tv.lua through the LuaJIT harness with
 TERN_HWDEC_BUNDLE=0. The launcher bash probe is skipped where bash is unusable
@@ -31,7 +32,7 @@ PROJECT = HERE.parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from lua_harness import DEFAULT_PLAYLIST, lua_to_py  # noqa: E402
+from lua_harness import DEFAULT_PLAYLIST, lua_to_py, test_api  # noqa: E402
 from test_audit import AuditTestCase, FAST, ass_lines, plain  # noqa: E402
 from test_audit2_low import BITMAP_RECORDER, bitmap_texts, reset_bitmap_texts  # noqa: E402
 from test_audit3_ui import bm_records, bm_width  # noqa: E402
@@ -48,6 +49,7 @@ def _load_build_release():
 BR = _load_build_release()
 BUILD_ID = "tern-tv-beta-20261218-uiux16"
 BUNDLE_ARC = "ports/tern-tv/gate3a-mpv"
+HAVE_BUNDLE = (BR.BUNDLE_SRC / "bin" / "mpv").is_file()
 LEAN_DESC = "精简版不含硬件解码组件；需要时请安装完整版。"
 LEAN_MSG = "精简版不支持硬件解码"
 BUNDLE_ONLY = ("MPP-Apache-2.0.txt", "MPP-MIT.txt", "libdrm-MIT.txt", "libdisplay-info-MIT.txt")
@@ -140,15 +142,17 @@ class TestReleaseBuildVariants(unittest.TestCase):
         # Pin the SOURCE.txt source fields to their defaults for this baseline build.
         with mock.patch.dict(os.environ, {"TERN_SOURCE_URL": "", "TERN_SOURCE_SHA256": "", "TERN_CONTACT": ""}), \
                 contextlib.redirect_stdout(out):
-            rc = BR.build_release(BUILD_ID, cls.tmp, variant="both")
+            rc = BR.build_release(BUILD_ID, cls.tmp, variant=("both" if HAVE_BUNDLE else "lean"))
         if rc != 0:
             raise AssertionError("build_release(both) returned %r: %s" % (rc, out.getvalue()))
         cls.build_stdout = out.getvalue()
-        cls.full = cls.tmp / (BUILD_ID + "-full.zip")
+        cls.have_bundle = HAVE_BUNDLE
+        cls.full = cls.tmp / (BUILD_ID + "-full.zip") if HAVE_BUNDLE else None
         cls.lean = cls.tmp / (BUILD_ID + "-lean.zip")
         cls.tamper = cls.tmp / "tampered"
         cls.tamper.mkdir(exist_ok=True)
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_both_variants_built_with_names_sidecars_and_manifest(self):
         for path, variant in ((self.full, "full"), (self.lean, "lean")):
             with self.subTest(variant=variant):
@@ -166,6 +170,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
         self.assertIn(BUILD_ID + "-full.zip", self.build_stdout)
         self.assertIn(BUILD_ID + "-lean.zip", self.build_stdout)
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_verify_accepts_both_variants(self):
         for path, variant in ((self.full, "full"), (self.lean, "lean")):
             with self.subTest(variant=variant):
@@ -174,6 +179,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
                 self.assertIn("VERIFY OK", out)
                 self.assertIn("(%s)" % variant, out)
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_lean_has_no_bundle_and_no_bundle_only_licences(self):
         lean_names = set(_names(self.lean))
         full_names = set(_names(self.full))
@@ -196,6 +202,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
             self.assertFalse([n for n in names if "gptokeyb" in n], "gptokeyb must not be shipped")
             self.assertNotIn("ports/tern-tv/bin/gptokeyb", names)
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_gpl2_text_comes_from_assets_and_ships_in_both(self):
         asset = PROJECT / "assets" / "licenses" / "GPL-2.0.txt"
         self.assertTrue(asset.is_file(), "assets/licenses/GPL-2.0.txt is missing")
@@ -204,6 +211,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
             with self.subTest(zip=path.name):
                 self.assertEqual(_read_member(path, "ports/tern-tv/licenses/GPL-2.0.txt"), expected)
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_license_ships_in_both(self):
         src = PROJECT / "LICENSE"
         if not src.is_file():
@@ -214,6 +222,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
                 self.assertIn("ports/tern-tv/LICENSE", _names(path))
                 self.assertEqual(_read_member(path, "ports/tern-tv/LICENSE"), expected)
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_source_txt_is_filled_per_variant_in_both(self):
         src = PROJECT / "assets" / "SOURCE.txt"
         if not src.is_file():
@@ -270,6 +279,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
         with self.assertRaises(SystemExit):
             BR.render_source_text(template, "bid", "both")
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_executable_bits_and_required_lists_are_variant_specific(self):
         for path, variant in ((self.full, "full"), (self.lean, "lean")):
             with zipfile.ZipFile(path) as zf:
@@ -292,6 +302,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
         self.assertTrue(BR.is_executable("ports/tern-tv/gate3a-mpv/bin/mpv"))
         self.assertTrue(BR.is_executable("ports_scripts/tern-tv.sh"))
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_full_zip_bundle_sha256sums_still_match_shipped_files(self):
         with zipfile.ZipFile(self.full) as zf:
             names = zf.namelist()
@@ -336,6 +347,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
         finally:
             BR.BUNDLE_SRC = old
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_verify_rejects_lean_with_any_gate3a_mpv_path(self):
         # A full zip relabelled as lean: many gate3a paths (and bundle texts).
         a = _rewrite_zip(self.full, self.tamper / (BUILD_ID + "-lean.zip"), variant="lean")
@@ -361,6 +373,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
         self.assertIn("full zip is missing the gate3a-mpv hardware-decode bundle", out)
         self.assertIn("missing required payload file: " + BUNDLE_ARC + "/bin/mpv", out)
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_verify_requires_license_and_source_in_both_variants(self):
         for variant, src in (("full", self.full), ("lean", self.lean)):
             with self.subTest(variant=variant):
@@ -373,6 +386,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
                 self.assertIn("missing required payload file: ports/tern-tv/LICENSE", out)
                 self.assertIn("missing required payload file: ports/tern-tv/SOURCE.txt", out)
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_verify_requires_manifest_variant(self):
         d = self.tamper / "novariant"
         d.mkdir(exist_ok=True)
@@ -397,6 +411,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
         self.assertNotEqual(rc, 0)
         self.assertIn("does not match zip name suffix", out)
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_explicit_id_refuses_existing_zip_or_sidecar_without_writing(self):
         hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in self.tmp.glob("*.zip*") if "tampered" not in p.name}
         for variant in ("both", "full", "lean"):
@@ -407,6 +422,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
         after = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in self.tmp.glob("*.zip*") if "tampered" not in p.name}
         self.assertEqual(hashes, after, "a refused build must not touch existing artifacts")
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_explicit_id_refuses_preexisting_sidecar_alone(self):
         d = _tmpdir("audit5-sidecar")
         self.addCleanup(shutil.rmtree, d, True)
@@ -416,6 +432,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
         self.assertIn("refusing to overwrite existing release", str(cm.exception))
         self.assertEqual(sorted(p.name for p in d.iterdir()), [BUILD_ID + "-lean.zip.sha256"])
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_auto_id_bumps_when_any_variant_zip_or_sidecar_exists(self):
         d = _tmpdir("audit5-auto")
         self.addCleanup(shutil.rmtree, d, True)
@@ -441,6 +458,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
         finally:
             BR.make_build_id = old
 
+    @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_cli_single_variant_and_verify(self):
         d = _tmpdir("audit5-cli")
         self.addCleanup(shutil.rmtree, d, True)
@@ -689,7 +707,7 @@ class TestLeanAppEdition(AuditTestCase):
     """TERN_HWDEC_BUNDLE=0: dimmed 硬件解码 row, no-op L/R, 精简版 in About."""
 
     def _hw_row(self, h):
-        rows = lua_to_py(h.eval("SettingsKit.rows('play')"))
+        rows = lua_to_py(test_api(h).SettingsKit.rows("play"))  # AUDIT-5 S3: src/testapi.lua
         return {str(r["id"]): r for r in rows}
 
     def test_lean_settings_row_value_description_dim(self):

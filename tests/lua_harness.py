@@ -165,6 +165,19 @@ class HarnessError(RuntimeError):
     pass
 
 
+def test_api(h):
+    """AUDIT-5 S3: tv.lua's locals through its harness-only interface.
+
+    When the UI changes, the tests read state, settings, SettingsKit, ModernUI
+    and the renderer/helper entry points from the table tv.lua registers in
+    src/testapi.lua at boot.  Returns the live Lua table (read/write).
+    """
+    api = h.eval("require('testapi').get()")
+    if api is None:
+        raise HarnessError("tv.lua did not register its test interface (src/testapi.lua)")
+    return api
+
+
 class LuaHarness:
     """One fresh LuaJIT state running the real tern-tv/src/tv.lua."""
 

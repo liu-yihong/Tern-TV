@@ -94,7 +94,9 @@ def bm_width(h, theme, text):
 
 def mono_name_width(h, text):
     """The mono channel-name width: every mono name is measured in 16 px Unifont."""
-    code = ("(function() local B=require('bitmap'); local c=B.new('mono'); return ModernUI.name_width(c, %s) end)()" %
+    # AUDIT-5 S3: ModernUI is a local in tv.lua; reach it via src/testapi.lua.
+    code = ("(function() local B=require('bitmap'); local c=B.new('mono'); "
+            "return require('testapi').get().ModernUI.name_width(c, %s) end)()" %
             json.dumps(text, ensure_ascii=False))
     return int(h.eval(code))
 

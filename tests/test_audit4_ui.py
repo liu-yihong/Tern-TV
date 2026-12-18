@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from lua_harness import DEFAULT_PLAYLIST, MULTILINE_PLAYLIST, lua_to_py  # noqa: E402
+from lua_harness import DEFAULT_PLAYLIST, MULTILINE_PLAYLIST, lua_to_py, test_api  # noqa: E402
 from test_audit import AuditTestCase, FAST, m3u, plain, ass_lines  # noqa: E402
 from test_audit2_low import BITMAP_RECORDER, bitmap_texts, reset_bitmap_texts  # noqa: E402
 from test_audit3 import SPLASH_RECORDER  # noqa: E402
@@ -40,14 +40,13 @@ PLAY_ROW_IDS = ["auto_failover", "timeout", "aspect", "bitrate", "decode",
 
 
 def settings_rows(h):
-    """All SettingsKit rows for all four tabs in the current theme."""
-    code = ("(function() local out={}; for _,tab in ipairs({'play','list','appearance','maint'}) "
-            "do out[tab]=SettingsKit.rows(tab) end; return out end)()")
-    return lua_to_py(h.eval(code))
+    """All SettingsKit rows for all four tabs in the current theme (src/testapi.lua)."""
+    sk = test_api(h).SettingsKit
+    return {tab: lua_to_py(sk.rows(tab)) for tab in ("play", "list", "appearance", "maint")}
 
 
 def play_row_ids(h):
-    return [str(r["id"]) for r in lua_to_py(h.eval("SettingsKit.rows('play')"))]
+    return [str(r["id"]) for r in lua_to_py(test_api(h).SettingsKit.rows("play"))]
 
 
 # ============================================================== UX-M descriptions ==

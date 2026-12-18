@@ -27,7 +27,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
-from lua_harness import LuaRuntime, SRC_DIR, lua_to_py  # noqa: E402
+from lua_harness import LuaRuntime, SRC_DIR, lua_to_py, test_api  # noqa: E402
 from test_audit import AuditTestCase, FAST, m3u, plain, ass_lines  # noqa: E402
 from test_audit2_low import BITMAP_RECORDER, bitmap_texts, reset_bitmap_texts  # noqa: E402
 from test_audit3_linecheck import focused_line, modern_rows, seed_line_times  # noqa: E402
@@ -67,7 +67,7 @@ def focused(h):
 
 
 def setting_row(h, tab, rid):
-    rows = lua_to_py(h.eval("SettingsKit.rows('%s')" % tab)) or []
+    rows = lua_to_py(test_api(h).SettingsKit.rows(tab)) or []  # AUDIT-5 S3: src/testapi.lua
     if isinstance(rows, dict):
         rows = list(rows.values())
     for r in rows:
