@@ -2,6 +2,16 @@
 
 All notable changes to Tern TV, newest first. Dates are the pass dates (2026). Build IDs are the release build IDs; the per-finding maps and device evidence live in `docs/`. Earlier phase records are in `docs/phase-*.md`.
 
+## 2026-12-18 — follow-up: settings-tab underline, stop-log wording, splash (`uiux7`)
+
+Three issues reported after `uiux6`; build: `tern-tv-beta-20261218-uiux7` (Tern TV `2026.12.18 (uiux7)`). Details and evidence: [docs/followup-20261218-uiux7.md](docs/followup-20261218-uiux7.md).
+
+- **Settings-tab underline** — bitmap settings tabs had labels at y32–47 under an underline at y46–47 and lost their bottom two glyph rows. Labels now sit at y30–45 and the underline at y47–48, leaving a clear row (same rule as channel group tabs). Modern tabs already had clear space.
+- **`end-file reason=stop error=`** — this is mpv's normal end-file after the app requested a stop; `error=` was an empty field, not an error. Log now says `end-file reason=stop error=none (stop requested; normal)`; non-stop reasons keep `reason=<reason> error=<error|none>`.
+- **Startup splash** — default duration 250 ms → **1 s**; new 外观 rows **启动画面时长** (`1 / 2 / 3 / 5 秒`, default 1) and **启动画面详情** (`开/关`, default 开). Detail mode draws a pixel-theme checklist of the boot stages (`读取设置`, `读取节目源`, `载入频道`, `恢复频道`) with real values, a filling progress bar/percentage and `按任意键立即进入 · N 秒`; detail off keeps the compact card. Any key still skips; `TERN_SPLASH_MS` overrides; modern/mono still omit splash (per UI-UX spec).
+- **Verification:** 160/160 tests — the 152 prior tests plus 8 new `tests/test_audit3.py` tests. Atlases regenerated for the new splash strings (898 Unifont + 898 Fusion, 507 UI-source chars covered). Device 2026-12-18 (uiux7): shots 90–93 (3 s detailed splash mid-animation at 42%, list after, appearance rows, fixed settings tabs); default log `splash: duration=1000ms detail=on`; stop log confirmed; 0 Lua errors; state restored to amber / guovin_api / CCTV-2 and ES active. Evidence: `verification/followup-device-20261218/INDEX.md` (local, gitignored).
+- **Not separately device-observed (off-device tests):** any-key skip, 1 s visual capture (3 s setting used for shot), new-setting cycling on device.
+
 ## 2026-12-18 — AUDIT-2 remediation (`uiux6`)
 
 Second external audit: [AUDIT-2.md](AUDIT-2.md), against git `e137750` / build `tern-tv-beta-20261217-uiux5`. Remediation build: `tern-tv-beta-20261217-uiux6` (Tern TV `2026.12.17 (uiux6)`). Finding-by-finding disposition, verification and the open device checks: [docs/audit2-remediation.md](docs/audit2-remediation.md).

@@ -8,12 +8,13 @@ From the repository root (a clean clone needs only the one dev dependency):
 
 ```sh
 python -m pip install -r requirements-dev.txt
-python tests/run_tests.py                 # all 152 tests
+python tests/run_tests.py                 # all 160 tests
 python tests/test_audit.py -v             # 64 audit tests
 python tests/test_extras.py -v            # 36 UI/UX + extra coverage tests
 python tests/test_modules.py -v           # 18 module tests
 python tests/test_audit2.py -v            # 12 AUDIT-2 regression tests
 python tests/test_audit2_low.py -v        # 22 AUDIT-2 low/UX regression tests
+python tests/test_audit3.py -v             # 8 follow-up tests (tab underline, stop log, splash)
 python tests/run_baseline.py              # audit suite vs pre-audit snapshots
 ```
 
@@ -35,6 +36,7 @@ The same checks run in GitHub Actions on every push, pull request and manual dis
 | `test_audit2.py` | 12 tests for the second audit (`AUDIT-2.md`): N1 long-session recovery (2), N2 channel in two groups and cross-group failover (3), N3 hint-bar panel (1), UX1 hint bars never truncated (4, incl. retro), UX4 glyph atlases (2). |
 | `test_audit2_low.py` | 22 further AUDIT-2 tests: N6 source-list counts (1), N9 group counts (1), N10 SELECT cycle (1), N12/UX2 info card (3), N13 write amplification (2), UX3 connecting cover (1), UX5 retro first run/hints (2), UX6 empty lists (2), UX7 About (2), UX8 content-sized panels (1), UX9 group display (1), UX10 hidden groups (1), UX11 add-source geometry/hint order (2), UX12 wording (2). |
 | `test_extras.py` | 36 tests for fonts/palette/static files, tabbed settings, analog safety, drafts/shortcuts, U17 labels, empty wording, confirms, F4 progress, U8 cards, U10 geometry, retro playback overlays (amber/mono), About (UX7), hidden-group ordering (UX10) and the AUDIT-2 wording changes. |
+| `test_audit3.py` | 8 follow-up tests for uiux7: retro settings-tab label/underline geometry, clarified `end-file` stop log, splash duration (1 s default/3 s), staged checklist/progress detail, detail-off compact card, any-key skip, splash settings cycle/persist, modern still omits splash rows. |
 | `test_modules.py` | 18 focused module tests (parser, allowlist, atomic cache, row grouping incl. per-(group, channel) rows and group counts, logical row/failover, bitmap FFI/canvas). |
 | `run_tests.py` | Runs all `test_*.py`. |
 | `run_baseline.py` | Builds `tests/.tmp/baseline_src` from `tests/baseline/*.orig.lua` plus the other live `src/*.lua` and runs the 64-test audit suite against the pre-audit code. |
@@ -67,17 +69,18 @@ Key details tests rely on:
 - Overlays: `h.screen` = main ASS overlay; `h.volume_screen` = volume OSD. Modern `U.text` splits Latin/CJK into separate ASS font runs, so use `plain()` / `h.plain_overlay()` for mixed-language assertions.
 - Zaps load after **0.4 s without another press** (AUDIT-2 N5): tests that press UP/DOWN/L1/R1 and expect a load advance ~0.45 s. The buffering card waits 60 s when there is no other line to try (N4); multi-line rows still switch at 12 s.
 
-## Coverage (152 tests)
+## Coverage (160 tests)
 
 - **AUDIT-2 regressions (`test_audit2.py`, 12):** N1 — a 3-line channel with one drop every 30 min for 4 hours keeps recovering and never shows the false failure screen; a drop after a stable session reconnects the same line first. N2 — a channel listed in two groups appears in both (17 rows in 体育频道), and failover from either group uses all 4 lines. N3 — the modern playback hint bar has an opaque panel behind the text. UX1 — playback lists `L2/R2 音量` and truncates nothing; add-source lists `B 返回`; no footer hint list is truncated on any screen (modern and retro). UX4 — every Chinese character and every non-ASCII character used in UI strings exists in both glyph atlases.
 - **AUDIT-2 low/UX regressions (`test_audit2_low.py`, 22):** N6 — uncached source shows `—`, count after opening, without a playlist parse; N9 — `全部分组` counts channels (央视 2 个 / 体育 2 个), not stream lines; N10 — info-only SELECT → both → hidden → hints; N12/UX2 — unknown codec `-`, info card 296 px, short codec names and long-description fallback; N13 — one log handle, only changed state files written, replay skips unchanged goodlines/resume; UX3 — full-screen canvas drawn before the connecting card; UX5 — retro first run matches modern without tabs, retro hints include L1/R1 paging and 全部分组; UX6 — empty favourites/recents hide the side panel and offer working hints, retro footer offers a jump; UX7 — modern and retro About content; UX8 — confirm/first-run/failure panels sized to content; UX9 — `Music · Religious` label, `未分类` and resolution tag; UX10 — `显示中`/`已隐藏` words and hidden-last order; UX11 — minimum font 26 px, key grid ends at 960, B 返回 before rare keys; UX12 — log Y target label and settings A hint only on toggle/action rows.
+- **Follow-up regressions (`test_audit3.py`, 8):** retro settings-tab label at y30 and underline at y47–48 with a clear row (no overlap); `end-file reason=stop error=none (stop requested; normal)`; default 1 s splash with the four staged rows/progress/percentage and 1→2→3→4→ready transitions; detail off keeps the compact card; 3 s duration respected; any key skips; appearance rows cycle/persist and footer A hints follow row kind; modern omits splash rows.
 - **Audit core (`test_audit.py`, 64):** F1 cache, F2 EOF/stall recovery (1 s buffering card + 12 s multi-line countdown; 60 s single-line/auto-failover-off wait with `60 秒后停止`), F3 malformed/parse fallback, F4 async add/update/cancel/validation, F5/F6 entry identity and playback-restart (including real-mpv events without entry ids), F7/F8 feedback/recents, F10 durability and startup log, F11 resume fallback, F13 URL allowlist, F16/F17 grouping/failover, U3 first run, U7 scrolling incl. L1/R1 13-row paging, U9 playback controls (0.4 s zap debounce, SELECT cycle, pause), startup-log format (`Tern TV 2026.dd.dd (uiuxN) start`).
 - **UI/UX + extras (`test_extras.py`, 36):** static launcher/gptk checks, Noto absence + Droid/Liberation runs, palette tokens, focus bars across dialogs, tabbed settings and A-toggle, first-run buttons, add-source draft/shortcuts, U10 lower-centre zone, U11 omitted scanline/splash, U12 content-only group picker, U15–U17, wording/confirmations, F4 progress summary, U8 connecting/failure cards, retro (amber/mono) seven-row overlay, buffering/paused/volume/message zones and Unifont pixel rendering; AUDIT-2 updates for UX7 About, UX10 hidden-group order/labels, UX12 `B 返回列表` / `卡顿时降低画质`, and N15 `Noto` removal.
 - **Modules (`test_modules.py`, 18):** cleanText bounds, URL allowlist, atomic cache, row grouping (`buildRows`, `rowAtChannel`, non-adjacent merging, per-line mode, virtual tabs), logical row/failover, bitmap `ffi.cast('int', 420)`. There is no dedicated module-level assertion for AUDIT-2 N2/N9; N2 is covered by `test_audit2.py` and N9 is reviewed in code (no dedicated count assertion).
 
 ## Results
 
-- `tests/run_tests.py`: **152 / 152 pass** (64 audit + 36 extras + 18 modules + 12 + 22 AUDIT-2), deterministic rerun.
+- `tests/run_tests.py`: **160 / 160 pass** (64 audit + 36 extras + 18 modules + 12 + 22 AUDIT-2 + 8 follow-up), deterministic rerun.
 - `tests/run_baseline.py`: **4 pass / 55 fail / 5 error** of 64 audit tests against `tests/baseline/*.orig.lua` — the tests exercise the reported regressions on the pre-audit code. `--expect-regressions` exits 0 for that expected outcome.
-- Clean-clone check (only git-tracked plus new non-ignored files, no `.tools/`, lupa 2.9 installed from `requirements-dev.txt`): 152/152 and baseline 4/55/5.
-- Not a device test: real NGP45HT checks are listed in the README and in [docs/audit2-remediation.md](../docs/audit2-remediation.md#device-checks-audit-2); the 2026-12-17 pass is recorded in [docs/device-uiux-20261217.md](../docs/device-uiux-20261217.md), and the 2026-12-18 `uiux6` device evidence is in `verification/audit2-device-20261218/INDEX.md` (local, gitignored).
+- Clean-clone check (only git-tracked plus new non-ignored files, no `.tools/`, lupa 2.9 installed from `requirements-dev.txt`): **152/152** for uiux6 (then 160/160 after uiux7) and baseline 4/55/5.
+- Not a device test: real NGP45HT checks are listed in the README and in [docs/audit2-remediation.md](../docs/audit2-remediation.md#device-checks-audit-2); the 2026-12-17 pass is recorded in [docs/device-uiux-20261217.md](../docs/device-uiux-20261217.md), the 2026-12-18 `uiux6` evidence in `verification/audit2-device-20261218/INDEX.md`, and the `uiux7` follow-up evidence in `verification/followup-device-20261218/INDEX.md` and [docs/followup-20261218-uiux7.md](../docs/followup-20261218-uiux7.md) (both local, gitignored).

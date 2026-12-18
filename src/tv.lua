@@ -7,8 +7,8 @@ local TV_DIR = os.getenv("TERN_TV_DIR") or "/storage/roms/TV"
 local W, H = 1024, 768
 local SHOW = 15
 local BUFFER_SWITCH_SECONDS = tonumber(os.getenv("TERN_BUFFER_TIMEOUT")) or 12
-local APP_VERSION = "2026.12.17"
-local APP_BUILD = "uiux6"
+local APP_VERSION = "2026.12.18"
+local APP_BUILD = "uiux7"
 local BUFFER_LONG_SECONDS = tonumber(os.getenv("TERN_BUFFER_LONG_TIMEOUT")) or 60
 local STABLE_RESET_SECONDS = tonumber(os.getenv("TERN_STABLE_RESET_SECONDS")) or 30
 package.path = HOME .. "/src/?.lua;" .. package.path
@@ -177,7 +177,7 @@ local state = { tab = tabs[3] and tabs[3].id or (tabs[1] and tabs[1].id), row = 
   bufferGiveUpAt = nil, bufferAnchor = nil,
   zapPending = nil, zapSeq = 0, zapAt = 0, zapBurst = false,
   menu = nil, settings = nil, sourcePicker = nil, about = nil, settingsMsg = nil,
-  confirm = nil, fail = nil, splash = false, groups = nil, auto_start = false,
+  confirm = nil, fail = nil, splash = false, splashStarted = 0, splashMs = 0, groups = nil, auto_start = false,
   banner = nil, playMsg = nil, bannerSeq = 0, playMsgSeq = 0,
   paused = false, connecting = nil, connectingSeq = 0, volumeOsd = nil, volumeSeq = 0,
   help = false, help_pending = false, logView = nil, sourceAdd = nil,
@@ -253,7 +253,7 @@ local THEMES = {
   green = theme_from_pal("green", "Unifont", 0.68),
   mono = theme_from_pal("mono", "Unifont", 0.75),
 }
-local settings = { theme = "modern", timeout = 20, goodlines = true, show_numbers = true, row_mode = "channel", scanlines = false, splash = true, hide_groups = "", start_mode = "resume", channel_banner = true, play_hints = "on", volume_scope = "play", auto_failover = true, aspect = "keep", bitrate = 0, decode = "quality", play_info = "off", hwdec = false, volume = 80, source = "" }
+local settings = { theme = "modern", timeout = 20, goodlines = true, show_numbers = true, row_mode = "channel", scanlines = false, splash = true, splash_seconds = 1, splash_detail = true, hide_groups = "", start_mode = "resume", channel_banner = true, play_hints = "on", volume_scope = "play", auto_failover = true, aspect = "keep", bitrate = 0, decode = "quality", play_info = "off", hwdec = false, volume = 80, source = "" }
 do
   local f = io.open(SETTINGS_PATH, "r")
   if f then
@@ -268,6 +268,8 @@ do
       elseif k == "row_mode" then settings.row_mode = v
       elseif k == "scanlines" then settings.scanlines = (v == "1" or v == "true")
       elseif k == "splash" then settings.splash = (v == "1" or v == "true")
+      elseif k == "splash_seconds" then settings.splash_seconds = tonumber(v) or settings.splash_seconds
+      elseif k == "splash_detail" then settings.splash_detail = (v == "1" or v == "true")
       elseif k == "hide_groups" then settings.hide_groups = v
       elseif k == "start_mode" then settings.start_mode = v
       elseif k == "channel_banner" then settings.channel_banner = (v == "1" or v == "true")
@@ -294,6 +296,8 @@ if settings.bitrate ~= 0 and settings.bitrate ~= 1000000 and settings.bitrate ~=
 if settings.decode ~= "quality" and settings.decode ~= "smooth" then settings.decode = "quality" end
 if settings.play_info ~= "on" and settings.play_info ~= "off" then settings.play_info = "off" end
 if settings.hwdec ~= true then settings.hwdec = false end
+if settings.splash_seconds ~= 1 and settings.splash_seconds ~= 2 and settings.splash_seconds ~= 3 and settings.splash_seconds ~= 5 then settings.splash_seconds = 1 end
+if settings.splash_detail ~= true then settings.splash_detail = false end
 settings.volume = math.max(0, math.min(100, tonumber(settings.volume) or 80))
 local START_MODE_ORDER = { "resume", "auto", "first" }
 local TIMEOUT_VALUES = { 10, 15, 20, 30 }
@@ -308,7 +312,9 @@ local BITRATE_ORDER = { 1000000, 2500000, 5000000, 0 }
 local BITRATE_NAMES = { [1000000] = "1 Mbps", [2500000] = "2.5 Mbps", [5000000] = "5 Mbps", [0] = "不限" }
 local DECODE_ORDER = { "quality", "smooth" }
 local DECODE_NAMES = { quality = "画质优先", smooth = "流畅优先" }
-local SETTINGS_TOGGLE_IDS = { auto_failover = true, show_numbers = true, goodlines = true, scanlines = true, splash = true, channel_banner = true, play_info = true, hwdec = true, play_hints = true }
+local SETTINGS_TOGGLE_IDS = { auto_failover = true, show_numbers = true, goodlines = true, scanlines = true, splash = true, splash_detail = true, channel_banner = true, play_info = true, hwdec = true, play_hints = true }
+local SPLASH_SECONDS_ORDER = { 1, 2, 3, 5 }
+local SPLASH_SECONDS_NAMES = { [1] = "1 秒", [2] = "2 秒", [3] = "3 秒", [5] = "5 秒" }
 local SOURCE_KB_ROWS = {
   { "a", "b", "c", "d", "e", "f", "g", "h", "i", "j" },
   { "k", "l", "m", "n", "o", "p", "q", "r", "s", "t" },
@@ -407,7 +413,8 @@ local function save_settings()
     "theme=" .. tostring(settings.theme), "timeout=" .. tostring(settings.timeout),
     "goodlines=" .. (settings.goodlines and "1" or "0"), "show_numbers=" .. (settings.show_numbers and "1" or "0"),
     "row_mode=" .. tostring(settings.row_mode), "scanlines=" .. (settings.scanlines and "1" or "0"),
-    "splash=" .. (settings.splash and "1" or "0"), "hide_groups=" .. tostring(settings.hide_groups or ""),
+    "splash=" .. (settings.splash and "1" or "0"), "splash_seconds=" .. tostring(settings.splash_seconds or 1),
+    "splash_detail=" .. (settings.splash_detail and "1" or "0"), "hide_groups=" .. tostring(settings.hide_groups or ""),
     "start_mode=" .. tostring(settings.start_mode or "resume"), "channel_banner=" .. (settings.channel_banner and "1" or "0"),
     "play_hints=" .. tostring(settings.play_hints or "on"), "volume_scope=" .. tostring(settings.volume_scope or "play"),
     "auto_failover=" .. (settings.auto_failover and "1" or "0"), "aspect=" .. tostring(settings.aspect or "keep"),
@@ -892,8 +899,10 @@ function draw_bitmap_modal()
       for i, id in ipairs(SettingsKit.order) do
         local on = (id == tab)
         local label = SettingsKit.names[id]
-        c:text(tx, 32, label, on and "title" or "accent")
-        if on then c:fill(tx - 1, 46, c:width(label) + 2, 2, "accent") end
+        -- Raise the tab label 2 virtual px (glyph rows 30-45) and put the 2-row
+        -- underline at y47-48: row 46 is a clear gap, same rule as group tabs.
+        c:text(tx, 30, label, on and "title" or "accent")
+        if on then c:fill(tx - 1, 47, c:width(label) + 2, 2, "accent") end
         tx = tx + c:width(label) + 12
       end
       for i, row in ipairs(rows) do
@@ -1022,21 +1031,92 @@ function draw_bitmap_splash()
   if not Bitmap then return false end
   local ok, err = pcall(function()
     local c = Bitmap.new(settings.theme, { scanlines = settings.scanlines })
+    local function fit(s, maxw)
+      local cs = utf8chars(tostring(s or ""))
+      while #cs > 0 and c:width(table.concat(cs)) > maxw do table.remove(cs) end
+      return table.concat(cs)
+    end
+    local started = state.splashStarted or uptime_ms()
+    local ms = tonumber(state.splashMs) or 1000
+    local elapsed = math.max(0, uptime_ms() - started)
+    local p = (ms > 0) and math.min(1, elapsed / ms) or 1
+    local detail = settings.splash_detail and true or false -- Lua: 0 is truthy; use a real boolean
+    local rowsNow = currentRows()
+    local sel = rowsNow[state.row]
+    local selname = sel and ModernUI.display_name(sel.name or sel.key or "") or "-"
+    local tlabel = state.tab or ""
+    for _, t in ipairs(tabs) do if t.id == state.tab then tlabel = t.label or t.id; break end end
+    tlabel = ModernUI.display_group(tlabel)
+    local resumeText
+    if #channels == 0 then resumeText = "等待添加节目源"
+    elseif settings.start_mode == "first" then resumeText = "从第一个频道开始"
+    elseif settings.start_mode == "auto" then resumeText = "自动播放 · " .. selname
+    else resumeText = (tlabel ~= "" and (tlabel .. " · ") or "") .. selname end
+    local checks = {
+      { "读取设置", THEME_NAMES[settings.theme] or tostring(settings.theme) },
+      { "读取节目源", sourceName or "?" },
+      { "载入频道", (#channels > 0) and string.format("%d 个 · %d 行", #channels, #allRows) or (state.loadError or "还没有节目源") },
+      { "恢复频道", resumeText },
+    }
+    local stage
+    if ms <= 0 or p >= 0.95 then stage = #checks + 1
+    else stage = math.min(#checks, math.floor(p * #checks) + 1) end
+    local headlines = { "正在读取设置…", "正在读取节目源…", "正在载入频道…", "正在恢复频道…", "准备就绪" }
+    local headline = headlines[stage] or "准备就绪"
+    local remain = math.max(0, math.ceil((ms - elapsed) / 1000))
+    local foot = (ms > 0) and string.format("按任意键立即进入 · %d 秒", remain) or "按任意键立即进入"
+    -- Pixel frame + header, same chrome as the list/settings screens.
     c:frame(0, 0, 512, 384, "frame")
     c:fill(4, 4, 504, 24, "panel2")
     c:frame(4, 4, 504, 24, "frame")
     c:text(10, 8, "Tern TV", "title")
-    local tag = "启动中"
+    local tag = (stage > #checks) and "准备就绪" or "启动中"
     c:text(508 - c:width(tag), 8, tag, "accent")
     local t = "Tern TV"
-    c:text(math.floor((512 - c:width(t)) / 2), 128, t, "title")
-    c:fill(160, 154, 192, 1, "dim")
-    local sub = "准备就绪"
-    c:text(math.floor((512 - c:width(sub)) / 2), 170, sub, "text")
-    local s = string.format("源: %s   %d 个频道   %d 行", sourceName, #channels, #allRows)
-    if c:width(s) > 480 then s = string.format("源: %s   %d 个频道", sourceName, #channels) end
-    c:text(math.floor((512 - c:width(s)) / 2), 198, s, "accent")
-    local foot = "按任意键继续"
+    if detail then
+      -- Brand block at the top, then a checklist of the real boot stages and a
+      -- filling progress bar. Colours follow the active pixel theme.
+      c:text(math.floor((512 - c:width(t)) / 2), 44, t, "title")
+      c:fill(160, 66, 192, 1, "dim")
+      c:text(math.floor((512 - c:width(headline)) / 2), 78, fit(headline, 480), "accent")
+      local px, py, pw, ph = 24, 104, 464, 140
+      c:fill(px, py, pw, ph, "panel")
+      c:frame(px, py, pw, ph, "frame")
+      for i, row in ipairs(checks) do
+        local y = py + 12 + (i - 1) * 30
+        local label, val = row[1], fit(row[2], 300)
+        local vx = px + pw - 14 - c:width(val)
+        if i < stage or stage > #checks then
+          c:fill(px + 14, y + 5, 6, 6, "accent")
+          c:text(px + 28, y, label, "text")
+          c:text(vx, y, val, "accent")
+        elseif i == stage then
+          c:text(px + 12, y, "►", "title")
+          c:text(px + 28, y, label, "title")
+          c:text(vx, y, val, "title")
+        else
+          c:frame(px + 14, y + 5, 6, 6, "dim")
+          c:text(px + 28, y, label, "dim")
+          c:text(vx, y, val, "dim")
+        end
+      end
+      c:text(24, 256, "启动进度", "dim")
+      local pct = string.format("%d%%", math.floor(p * 100 + 0.5))
+      c:text(488 - c:width(pct), 256, pct, "accent")
+      c:frame(24, 276, 464, 14, "frame")
+      local fw = math.floor(456 * p)
+      if fw > 0 then c:fill(28, 280, fw, 6, "accent") end
+    else
+      -- Splash detail off: the original compact brand card, but with the new
+      -- duration and stage wording.
+      c:text(math.floor((512 - c:width(t)) / 2), 128, t, "title")
+      c:fill(160, 154, 192, 1, "dim")
+      local sub = (stage > #checks) and "准备就绪" or headline
+      c:text(math.floor((512 - c:width(sub)) / 2), 170, fit(sub, 480), "text")
+      local s = string.format("源: %s   %d 个频道   %d 行", sourceName, #channels, #allRows)
+      if c:width(s) > 480 then s = string.format("源: %s   %d 个频道", sourceName, #channels) end
+      c:text(math.floor((512 - c:width(s)) / 2), 198, fit(s, 480), "accent")
+    end
     c:text(math.floor((512 - c:width(foot)) / 2), 352, foot, "dim")
     local pok, perr = c:present(BITMAP_RAW, BITMAP_ID)
     if not pok then error(perr or "present failed") end
@@ -1044,6 +1124,7 @@ function draw_bitmap_splash()
   if ok then bitmap_present = true; pcall(function() ov:remove() end); return true end
   log("bitmap splash render failed: " .. tostring(err)); return false
 end
+
 
 SettingsKit = (function()
 local SETTINGS_TAB_ORDER = { "play", "list", "appearance", "maint" }
@@ -1080,7 +1161,9 @@ local function settings_rows(tab)
       add("scanlines", "扫描线", settings.scanlines and "开" or "关", "在复古画面上叠加扫描线效果。")
     end
     if THEMES[settings.theme] and settings.theme ~= "mono" then
-      add("splash", "启动画面", settings.splash and "开" or "关", "启动时先显示 Tern TV 画面，按任意键继续。")
+      add("splash", "启动画面", settings.splash and "开" or "关", "启动时先显示 Tern TV 画面，按任意键可立即进入。")
+      add("splash_seconds", "启动画面时长", SPLASH_SECONDS_NAMES[tonumber(settings.splash_seconds) or 1] or "1 秒", "启动画面停留的时间；按任意键可以立即进入，无需等待。")
+      add("splash_detail", "启动画面详情", settings.splash_detail and "开" or "关", "在启动画面上显示读取设置、节目源、频道和恢复步骤的进度。")
     end
     add("channel_banner", "频道名牌", settings.channel_banner and "开" or "关", "切换频道时在左上角短暂显示频道名和线路。")
     add("play_hints", "操作提示", HINT_MODE_NAMES[settings.play_hints] or "开", "播放时在底部显示按钮提示；SELECT 也会控制它。")
@@ -1109,6 +1192,8 @@ local function settings_change(id, dir)
   elseif id == "theme" then settings.theme = settings_cycle(THEME_ORDER, settings.theme, dir); state.settingsMsg = "主题: " .. tostring(THEME_NAMES[settings.theme])
   elseif id == "scanlines" then settings.scanlines = not settings.scanlines; state.settingsMsg = "扫描线: " .. (settings.scanlines and "开" or "关")
   elseif id == "splash" then settings.splash = not settings.splash; state.settingsMsg = "启动画面: " .. (settings.splash and "开" or "关")
+  elseif id == "splash_seconds" then settings.splash_seconds = settings_cycle(SPLASH_SECONDS_ORDER, settings.splash_seconds, dir); state.settingsMsg = "启动画面时长: " .. (SPLASH_SECONDS_NAMES[tonumber(settings.splash_seconds) or 1] or tostring(settings.splash_seconds) .. " 秒")
+  elseif id == "splash_detail" then settings.splash_detail = not settings.splash_detail; state.settingsMsg = "启动画面详情: " .. (settings.splash_detail and "开" or "关")
   elseif id == "channel_banner" then settings.channel_banner = not settings.channel_banner; state.settingsMsg = "频道名牌: " .. (settings.channel_banner and "开" or "关")
   elseif id == "play_hints" then settings.play_hints = settings_cycle(HINT_MODE_ORDER, settings.play_hints, dir); state.settingsMsg = "操作提示: " .. tostring(HINT_MODE_NAMES[settings.play_hints])
   elseif id == "play_info" then settings.play_info = (settings.play_info == "on") and "off" or "on"; state.settingsMsg = "播放信息: " .. (settings.play_info == "on" and "开" or "关")
@@ -2695,7 +2780,7 @@ local function settings_key(k)
       render()
     elseif row.id == "reset_defaults" then
       state.confirm = { title = "恢复默认设置？", text = "收藏和播放记录会保留。", cancel_label = "取消", ok_label = "恢复默认", index = 1, on_ok = function()
-        settings.theme = "modern"; settings.timeout = 20; settings.goodlines = true; settings.show_numbers = true; settings.row_mode = "channel"; settings.scanlines = false; settings.splash = true
+        settings.theme = "modern"; settings.timeout = 20; settings.goodlines = true; settings.show_numbers = true; settings.row_mode = "channel"; settings.scanlines = false; settings.splash = true; settings.splash_seconds = 1; settings.splash_detail = true
         settings.hide_groups = ""; settings.start_mode = "resume"; settings.channel_banner = true; settings.play_hints = "on"; settings.volume_scope = "play"
         settings.auto_failover = true; settings.aspect = "keep"; settings.bitrate = 0; settings.decode = "quality"; settings.play_info = "off"; settings.hwdec = false
         state.help = false; state.help_pending = false; state.stats = false; state.statsData = nil
@@ -3445,7 +3530,16 @@ end)
 
 mp.register_event("end-file", function(e)
   local reason = tostring(e.reason or "")
-  log("end-file reason=" .. reason .. " error=" .. tostring(e.error or ""))
+  -- AUDIT-3 log clarity: mpv's empty error field is not an error.  Say so
+  -- explicitly and mark app-requested stops as normal, instead of printing
+  -- `error=` (which reads like "stop=error").
+  local err = tostring(e.error or "")
+  if err == "" then err = "none" end
+  if reason == "stop" then
+    log("end-file reason=stop error=" .. err .. " (stop requested; normal)")
+  else
+    log("end-file reason=" .. reason .. " error=" .. err)
+  end
   if state.stopping then finish_stop(); return end
   if not state.playing then return end
   if not event_current(e) then
@@ -3474,12 +3568,25 @@ else
   resume_apply()
 end
 log("Tern TV " .. APP_VERSION .. " (" .. APP_BUILD .. ") start — source=" .. PLAYLIST .. " channels=" .. #channels .. " rows=" .. #allRows .. " tabs=" .. #tabs .. " timeout=" .. tostring(settings.timeout) .. " theme=" .. tostring(settings.theme))
-local splash_ms = tonumber(os.getenv("TERN_SPLASH_MS")) or 250
+-- Splash duration is a user setting (1/2/3/5 s; default 1 s).  TERN_SPLASH_MS
+-- still overrides it for tests and device automation (0 = no visible wait).
+local env_splash_ms = os.getenv("TERN_SPLASH_MS")
+local splash_ms = tonumber(env_splash_ms) or ((tonumber(settings.splash_seconds) or 1) * 1000)
 if settings.splash and settings.theme ~= "modern" and settings.theme ~= "mono" then
   state.splash = true
-  mp.add_timeout(splash_ms / 1000, function()
+  state.splashStarted = uptime_ms()
+  state.splashMs = math.max(0, splash_ms)
+  log("splash: duration=" .. tostring(math.max(0, splash_ms)) .. "ms detail=" .. (settings.splash_detail and "on" or "off"))
+  mp.add_timeout(math.max(0, splash_ms) / 1000, function()
     if state.splash then state.splash = false; if not state.playing then render() end; maybe_auto_start() end
   end)
+  -- Animate the progress bar/checklist at ~12 fps while the splash is visible.
+  local function splash_tick()
+    if not state.splash then return end
+    if not state.playing then render() end
+    mp.add_timeout(0.08, splash_tick)
+  end
+  mp.add_timeout(0.08, splash_tick)
 end
 state.auto_start = (settings.start_mode == "auto")
 local boot_render_t0 = uptime_ms()
