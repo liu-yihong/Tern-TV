@@ -8,7 +8,7 @@ local W, H = 1024, 768
 local SHOW = 15
 local BUFFER_SWITCH_SECONDS = tonumber(os.getenv("TERN_BUFFER_TIMEOUT")) or 12
 local APP_VERSION = "2026.12.18"
-local APP_BUILD = "uiux11"
+local APP_BUILD = "uiux12"
 local BUFFER_LONG_SECONDS = tonumber(os.getenv("TERN_BUFFER_LONG_TIMEOUT")) or 60
 local STABLE_RESET_SECONDS = tonumber(os.getenv("TERN_STABLE_RESET_SECONDS")) or 30
 package.path = HOME .. "/src/?.lua;" .. package.path
@@ -132,6 +132,21 @@ status.set_backlight_off = function(off)
     local f = io.open(status.backlight_path, "w")
     if f then f:write(tostring(status.backlight_original) .. "\n"); f:close(); status.backlight_off = false; log("listen-only: backlight restored " .. tostring(status.backlight_original)) end
   end
+end
+
+-- ARM64 stability workaround (uiux12). LuaJIT on ARM64 has had JIT miscompiles
+-- that surface as impossible Lua type errors (a numeric local reported as a
+-- string/function) and, rarely, crashes. The hardware-decode bundle (mpv 0.42)
+-- embeds the old LuaJIT 2.1.0-beta3; stock mpv embeds 2.1.2. For the old
+-- bundle only, disable JIT for the tv.lua render entry points (and their
+-- nested functions) below while leaving Canvas/bitmap loops JIT-compiled:
+-- startup render stayed ~40 ms and stop-to-list ~110 ms (vs 50 ms full JIT)
+-- on the NGP45HT; global jit.off() made startup render ~370 ms.
+-- Reference: LuaJIT ARM64 LDP/STP fusion bug, PR #1075, and Kong's report
+-- "Troubleshooting an Intermittent Failure in CI Tests on ARM64".
+if jit and jit.arch == "arm64" and jit.version == "LuaJIT 2.1.0-beta3" then
+  status.jit_off = true
+  status.jit_version = tostring(jit.version or "")
 end
 status.clock_battery_text = function()
   local now = uptime_ms()
@@ -767,7 +782,7 @@ end
 
 function draw_bitmap_list()
   if not Bitmap then return false end
-  local ok, err = pcall(function()
+  local ok, err = xpcall(function()
     local rows = currentRows(); clamp_view(rows)
     local c = Bitmap.new(settings.theme, { scanlines = settings.scanlines })
     local function fit(s, maxw)
@@ -968,7 +983,7 @@ function draw_bitmap_list()
     draw_bitmap_volume(c)
     local pok, perr = c:present(BITMAP_RAW, BITMAP_ID)
     if not pok then error(perr or "present failed") end
-  end)
+  end, function(e) return tostring(e) .. "\n" .. debug.traceback("", 2) end)
   if ok then
     bitmap_present = true
     pcall(function() ov:remove() end)
@@ -979,7 +994,7 @@ function draw_bitmap_list()
 end
 function draw_bitmap_modal()
   if not Bitmap then return false end
-  local ok, err = pcall(function()
+  local ok, err = xpcall(function()
     local c = Bitmap.new(settings.theme, { scanlines = settings.scanlines })
     local function fit(s, maxw)
       local cs = utf8chars(tostring(s or ""))
@@ -1230,7 +1245,7 @@ function draw_bitmap_modal()
     end
     local pok, perr = c:present(BITMAP_RAW, BITMAP_ID)
     if not pok then error(perr or "present failed") end
-  end)
+  end, function(e) return tostring(e) .. "\n" .. debug.traceback("", 2) end)
   if ok then
     bitmap_present = true
     pcall(function() ov:remove() end)
@@ -1968,11 +1983,18 @@ render = function()
   end
   if not THEMES[settings.theme] then ModernUI.render(); return end
   -- N8: if a retro bitmap renderer fails, fall back to the modern renderer
-  -- instead of the removed pre-redesign ASS screens.
-  bitmap_remove()
+  -- instead of the removed pre-redesign ASS screens.  Remove ALL stale
+  -- overlays and playback-overlay state first: an old amber bitmap/ASS frame
+  -- left under/over the modern list looked like a mixed theme.
+  pcall(function() ov:remove() end)
+  pcall(mp.commandv, "overlay-remove", BITMAP_ID)
+  bitmap_present = false
+  state.stats = false; state.statsData = nil; state.help = false
+  state.banner = nil; state.playMsg = nil
+  if jit and jit.flush then pcall(jit.flush) end
   if not state.bitmap_fallback_logged then
     state.bitmap_fallback_logged = true
-    log("retro bitmap render unavailable; falling back to modern renderer")
+    log("retro bitmap render unavailable; falling back to modern renderer (overlays cleared)")
   end
   ModernUI.render()
 end
@@ -2850,6 +2872,7 @@ local function finish_stop()
   state.banner = nil; state.playMsg = nil
   state.bannerSeq = state.bannerSeq + 1; state.playMsgSeq = state.playMsgSeq + 1
   state.help = false; state.help_pending = false
+  state.stats = false; state.statsData = nil
   state.playList = nil; state.playListIndex = nil
   if state.autoReloadPending then
     state.autoReloadPending = false
@@ -2884,6 +2907,7 @@ local function stop_playback()
   state.bufferGiveUpAt = nil; state.bufferAnchor = nil
     state.zapSeq = state.zapSeq + 1; state.zapPending = nil
     state.help = false; state.help_pending = false
+    state.stats = false; state.statsData = nil
     log("stop requested")
     mp.command("stop")
     local idle = false
@@ -4200,6 +4224,17 @@ if settings.splash and settings.theme ~= "modern" and settings.theme ~= "mono" t
   mp.add_timeout(0.08, splash_tick)
 end
 state.auto_start = (settings.start_mode == "auto")
+if status.jit_off then
+  -- Selective: keep JIT for Canvas/bitmap loops, disable it for the tv.lua
+  -- render entry points.  Scoped in a function to stay under the main-chunk
+  -- 200-local limit (uiux11 hit it once already).
+  (function()
+    local offs = { draw_bitmap_volume, draw_bitmap_list, draw_bitmap_modal, draw_bitmap_splash,
+      draw_play_stats, draw_modern_overlay, draw_play_overlay, draw_modern_volume_osd, draw_volume_osd, render }
+    for _, f in ipairs(offs) do if type(f) == "function" then pcall(jit.off, f, true) end end
+    log("LuaJIT " .. tostring(status.jit_version) .. " arm64: JIT disabled for UI render functions (ARM64 miscompile workaround)")
+  end)()
+end
 local boot_render_t0 = uptime_ms()
 render()
 log(string.format("[bench] startup: %d ms since script load; render %d ms", uptime_ms() - BOOT_UPTIME_MS, uptime_ms() - boot_render_t0))

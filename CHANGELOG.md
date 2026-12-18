@@ -1,3 +1,12 @@
+## 2026-12-18 — uiux12: fix amber playback-exit error (ARM64 LuaJIT JIT workaround)
+
+Build `tern-tv-beta-20261218-uiux12` (`Tern TV 2026.12.18 (uiux12)`). Details: [docs/uiux12-fixes.md](docs/uiux12-fixes.md). No feature changes from uiux11.
+
+- **Incident:** after quitting amber playback, list fell back to modern (looked mixed) and app restarted. `bitmap list render failed: tv.lua:2167: attempt to perform arithmetic on local 'y' (a string value)` (impossible: `y` is numeric literal) then launcher `mpv exit rc=139` → automatic fallback to stock.
+- **Cause:** NGP45HT is aarch64; gate3a hardware mpv 0.42 embeds old **LuaJIT 2.1.0-beta3** (stock has 2.1.2). ARM64 LuaJIT JIT miscompile family (LDP/STP fusion, PR #1075; Kong ARM64 report). Intermittent; not reproduced in ~10 fresh attempts.
+- **Fix:** old ARM64 LuaJIT only — `jit.off(f, true)` for tv.lua render entry points (bitmap list/modal/splash, play stats/overlay, modern overlays, render); Canvas loops stay JIT. Startup 200 ms/render 40 ms, stop-to-list 110–230 ms (vs 50 ms full JIT); stock untouched. Stop_playback/finish_stop now clear `state.stats` + `state.statsData`; bitmap failure fallback now removes ASS+bitmap overlays unconditionally, clears overlay state, flushes JIT and logs xpcall traceback before modern fallback.
+- **Tests:** 195/195 (192 + 3 `tests/test_uiux12_fixes.py`), clean-copy 195/195. Evidence `verification/uiux12-fix-20261218/INDEX.md`; state restored. Hardware mpv rc=139 exit not separately reproduced; if it recurs turn hardware decode off.
+
 ## 2026-12-18 — uiux11: line check, English/pinyin search, volume levelling, listen-only
 
 Build `tern-tv-beta-20261218-uiux11` (`Tern TV 2026.12.18 (uiux11)`). Details: [docs/uiux11-features.md](docs/uiux11-features.md). EPG deferred.

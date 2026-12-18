@@ -3,7 +3,7 @@
 Tern TV is a **standalone TV app for the XIFAN NGP45HT** (RK3562 / EmuELEC 4.7 / 1024×768).
 It puts the channel list, settings and playback UI inside **one long-lived mpv process** — stock mpv 0.34 hosts a Lua UI — so there is no screen handoff and no player restart when zapping.
 
-**Status: AUDIT-2 remediation + follow-ups + mascot + uiux11 — `tern-tv-beta-20261218-uiux11` (2026-12-18).** The second external audit ([AUDIT-2.md](AUDIT-2.md)) is worked through in [docs/audit2-remediation.md](docs/audit2-remediation.md) (`uiux6`): **N1–N7, N9–N15 and UX1–UX12 are fixed and verified off-device; N8 is partial** (the `tv.lua` module split is deferred) and **N16 remains an open third-party licence gap**. `uiux7` fixed the settings-tab underline and stop-log wording and added the configurable staged splash. `uiux8` adopted the [mascot art](mascot/README.md). `uiux9` corrected the retro header logo, passed the 2 h 10 min soak acceptance and added START 上一台 + 睡眠定时. **`uiux10` adds clock + battery in the list header and the opt-in 维护 → 自动更新节目源 background updater; `uiux11` adds line check (测线), English/pinyin search, volume levelling and listen-only mode (EPG deferred)** ([docs/uiux10-features.md](docs/uiux10-features.md)). **192 off-device tests pass.** Device evidence: `uiux5` → [docs/device-uiux-20261217.md](docs/device-uiux-20261217.md), `uiux6` → [docs/audit2-remediation.md](docs/audit2-remediation.md#device-checks-audit-2), `uiux7` → [docs/followup-20261218-uiux7.md](docs/followup-20261218-uiux7.md), `uiux8` → [docs/mascot-adoption.md](docs/mascot-adoption.md), `uiux9` → [docs/uiux9-features.md](docs/uiux9-features.md), `uiux10` → [docs/uiux10-features.md](docs/uiux10-features.md), `uiux11` → [docs/uiux11-features.md](docs/uiux11-features.md). Hardware decode remains opt-in and default OFF; the stock `/usr/bin/mpv --hwdec=no` route stays the safe fallback.
+**Status: AUDIT-2 remediation + follow-ups + mascot + uiux12 — `tern-tv-beta-20261218-uiux12` (2026-12-18).** The second external audit ([AUDIT-2.md](AUDIT-2.md)) is worked through in [docs/audit2-remediation.md](docs/audit2-remediation.md) (`uiux6`): **N1–N7, N9–N15 and UX1–UX12 are fixed and verified off-device; N8 is partial** (the `tv.lua` module split is deferred) and **N16 remains an open third-party licence gap**. `uiux7` fixed the settings-tab underline and stop-log wording and added the configurable staged splash. `uiux8` adopted the [mascot art](mascot/README.md). `uiux9` corrected the retro header logo, passed the 2 h 10 min soak acceptance and added START 上一台 + 睡眠定时. **`uiux10` adds clock + battery in the list header and the opt-in 维护 → 自动更新节目源 background updater; `uiux11` adds line check (测线), English/pinyin search, volume levelling and listen-only mode (EPG deferred)** ([docs/uiux10-features.md](docs/uiux10-features.md)). **195 off-device tests pass.** Device evidence: `uiux5` → [docs/device-uiux-20261217.md](docs/device-uiux-20261217.md), `uiux6` → [docs/audit2-remediation.md](docs/audit2-remediation.md#device-checks-audit-2), `uiux7` → [docs/followup-20261218-uiux7.md](docs/followup-20261218-uiux7.md), `uiux8` → [docs/mascot-adoption.md](docs/mascot-adoption.md), `uiux9` → [docs/uiux9-features.md](docs/uiux9-features.md), `uiux10` → [docs/uiux10-features.md](docs/uiux10-features.md), `uiux11` → [docs/uiux11-features.md](docs/uiux11-features.md), `uiux12` (stability fix) → [docs/uiux12-fixes.md](docs/uiux12-fixes.md). Hardware decode remains opt-in and default OFF; the stock `/usr/bin/mpv --hwdec=no` route stays the safe fallback.
 
 ## What changed in the AUDIT-2 pass
 
@@ -13,6 +13,13 @@ It puts the channel list, settings and playback UI inside **one long-lived mpv p
 - **Engineering and docs:** old pre-redesign ASS screens, dead helpers and the old playback-settings page removed; a retro renderer failure now falls back to the modern renderer (N8, partial — module split still deferred); `requirements-dev.txt` (`lupa==2.9`), pre-audit snapshots in `tests/baseline/`, a clean-clone-capable `tests/run_baseline.py` and a GitHub Actions test workflow (N14); stale status text fixed in code, README and docs (N15); [CHANGELOG.md](CHANGELOG.md) added. N16 is unchanged and open — see [Third-party licence gaps](#third-party-licence-gaps-n16-open).
 
 The per-finding evidence, what was and was not tested, and the open device checks are in [docs/audit2-remediation.md](docs/audit2-remediation.md); the three follow-up fixes (underline, stop-log wording, splash) are in [docs/followup-20261218-uiux7.md](docs/followup-20261218-uiux7.md); the mascot adoption (art rules, placements, renderer, tests and device evidence) is in [docs/mascot-adoption.md](docs/mascot-adoption.md).
+
+## What changed in uiux12 — stability fix (2026-12-18)
+
+- **User report:** after quitting amber playback, UI looked mixed amber/modern and the app restarted. Log: `bitmap list render failed: tv.lua:2167: attempt to perform arithmetic on local 'y' (a string value)` inside `draw_play_stats`, where `y` is a numeric literal; then launcher `mpv exit rc=139` → automatic hardware→stock fallback (the 'restart').
+- **Root cause:** device is aarch64; stock mpv embeds **LuaJIT 2.1.2**, gate3a hardware mpv 0.42 embeds old **LuaJIT 2.1.0-beta3**. The impossible local type is the signature of ARM64 LuaJIT JIT miscompiles (LuaJIT PR #1075 / Kong ARM64 report). Intermittent; exact sequence did not reproduce in ~10 fresh attempts.
+- **Fix:** on old ARM64 LuaJIT only, `jit.off(f, true)` for tv.lua render entry points (bitmap list/modal/splash, play stats/overlay, modern overlays, render) while Canvas loops stay JIT; startup 200 ms / render 40 ms and stop-to-list 110–230 ms (vs 50 ms full JIT). Stock 2.1.2 untouched (190 ms / 40 ms). Clear `state.stats`/`statsData` in stop_playback/finish_stop. On any remaining bitmap failure remove both ASS + bitmap overlays, clear overlay state, flush JIT, log xpcall traceback, then fall back modern (no mixed frame).
+- **Tests:** 195/195 (192 + 3 `tests/test_uiux12_fixes.py`: simulated old ARM64 JIT logs workaround, 2.1.2 untouched, state reset after both/info stop); clean-copy 195/195. Details [docs/uiux12-fixes.md](docs/uiux12-fixes.md), evidence `verification/uiux12-fix-20261218/INDEX.md`.
 
 ## What changed in uiux11 (2026-12-18)
 
@@ -51,7 +58,7 @@ The per-finding evidence, what was and was not tested, and the open device check
 - Event identity uses `playlist_entry_id`; `playback-restart` is the first-frame signal; stale events can no longer touch a new channel.
 - Modern UI follows [UI-UX.md](UI-UX.md): one shared `src/ui.lua` layout component, one deliberate RGB palette, a yellow focus bar with dark text, mixed Liberation Sans + Droid Sans Fallback (CJK at 1.2×), 13 rows of 44 px, scrolling lists, 4-tab settings, 0.3 s connecting / 1 s buffering cards, fast zapping and the revised wording. Retro bitmap themes keep their own renderer and shared palettes.
 - Hardware decode is opt-in (`设置 → 播放 → 硬件解码（实验）`, default OFF) via the bundled `gate3a-mpv` (rkmpp-copy) and requires a restart; Gate 0–4 passed on 2026-12-17 ([docs/hardware-decode-gate4.md](docs/hardware-decode-gate4.md)). Stock mpv 0.34 stays the default and the automatic fallback.
-- The off-device harness had **118 tests at the end of that pass**; AUDIT-2 adds 34 (152), uiux7 adds 8 (160), uiux8 adds 8 (168), uiux9 adds 7 (175) uiux10 adds 7 (182) and uiux11 adds 10 (192 today). Device pass: [docs/device-uiux-20261217.md](docs/device-uiux-20261217.md) (2026-12-17, on `uiux5`).
+- The off-device harness had **118 tests at the end of that pass**; AUDIT-2 adds 34 (152), uiux7 adds 8 (160), uiux8 adds 8 (168), uiux9 adds 7 (175) uiux10 adds 7 (182) uiux11 adds 10 (192) and uiux12 adds 3 (195 today). Device pass: [docs/device-uiux-20261217.md](docs/device-uiux-20261217.md) (2026-12-17, on `uiux5`).
 
 ## Folders
 
@@ -66,6 +73,7 @@ The per-finding evidence, what was and was not tested, and the open device check
 | `docs/uiux9-features.md` | uiux9: retro logo size fix, 2 h 10 min soak acceptance, previous channel, sleep timer. |
 | `docs/uiux10-features.md` | uiux10: clock/battery list-header display, opt-in automatic source update, tests and device evidence. |
 | `docs/uiux11-features.md` | uiux11: line check, English/pinyin search, volume levelling, listen-only mode; tests and device evidence. |
+| `docs/uiux12-fixes.md` | uiux12: amber playback-exit error investigation (ARM64 old-LuaJIT miscompile), JIT-off render workaround, state cleanup, fallback cleanup. |
 | `mascot/` | Supplied mascot art package: source rows/palettes, sprite sheets, GIFs, icon set and EmulationStation image. |
 | `deploy/icons/` | Mascot app icons 64/128/256/512 shipped under `ports/tern-tv/icons/`. |
 | `docs/audit-remediation.md` | First-audit finding-by-finding disposition, verification and device evidence. |
@@ -75,7 +83,7 @@ The per-finding evidence, what was and was not tested, and the open device check
 | `docs/architecture.md` | The historical Phase 0 design record (single-process mpv, Lua UI); see README for the current state. |
 | `src/` | Tern TV Lua source (`tv.lua`, `data.lua`, `library.lua`, `ui.lua`, `bitmap.lua`, glyph atlases). |
 | `deploy/` | Launcher, fallback input bindings, gamepad map, updater, install notes and port image. |
-| `tests/` | Off-device LuaJIT harness: 64 audit tests, 36 UI/UX & extra tests, 18 module tests, 34 AUDIT-2 tests (`test_audit2.py` 12 + `test_audit2_low.py` 22), 8 follow-up tests (`test_audit3.py`), 9 mascot tests (`test_mascot.py`), 6 uiux9 feature tests (`test_uiux9_features.py`) 7 uiux10 quick-win tests (`test_uiux10_features.py`) and 10 uiux11 feature tests (`test_uiux11_features.py`); baseline comparison. |
+| `tests/` | Off-device LuaJIT harness: 64 audit tests, 36 UI/UX & extra tests, 18 module tests, 34 AUDIT-2 tests (`test_audit2.py` 12 + `test_audit2_low.py` 22), 8 follow-up tests (`test_audit3.py`), 9 mascot tests (`test_mascot.py`), 6 uiux9 feature tests (`test_uiux9_features.py`) 7 uiux10 quick-win tests (`test_uiux10_features.py`) 10 uiux11 feature tests (`test_uiux11_features.py`) and 3 uiux12 stability tests (`test_uiux12_fixes.py`); baseline comparison. |
 | `tests/baseline/` | Four immutable pre-audit snapshots (`tv/data/library/bitmap.orig.lua`) with provenance and SHA-256, used by `run_baseline.py`. |
 | `requirements-dev.txt` | The one test dependency (`lupa==2.9`, which bundles LuaJIT 2.1). |
 | `.github/workflows/tests.yml` | GitHub Actions: runs the test suite and the baseline check on every push, pull request and manual dispatch. |
@@ -93,7 +101,7 @@ The per-finding evidence, what was and was not tested, and the open device check
 - Tern TV reads `/storage/roms/TV/*.m3u`, `*.m3u8` and `*.txt`. The updater manages its eight remote sources; `更新` is asynchronous and can be cancelled.
 - Launcher: `--network-timeout=15`, `--input-conf=fallback.conf` (`q quit` for a dead Lua UI), 15–30 s gptokeyb restart back-off, D-pad key repeat, and separate analog-stick keys (`i/k/j/m`, one-shot and ignored during playback so drift cannot change channel).
 - Fonts: modern draws Latin in Liberation Sans and Chinese in Droid Sans Fallback at 1.2× via `src/ui.lua` (no new font file); retro themes use Unifont / Fusion Pixel via the bitmap renderer (atlases regenerated for all UI strings, UX4).
-- App/build identity: `Tern TV 2026.12.18 (uiux11)` in About and the startup log; release build `tern-tv-beta-20261218-uiux11`.
+- App/build identity: `Tern TV 2026.12.18 (uiux12)` in About and the startup log; release build `tern-tv-beta-20261218-uiux12`.
 
 ## Verification
 
@@ -101,14 +109,14 @@ Off-device, from the repository root (a clean clone needs only the one dev depen
 
 ```sh
 python -m pip install -r requirements-dev.txt
-python tests/run_tests.py          # 192 tests
+python tests/run_tests.py          # 195 tests
 python tests/run_baseline.py       # 64 audit tests vs the pre-audit snapshots: 4 pass / 55 fail / 5 errors
 ```
 
-- `tests/run_tests.py` — **192 / 192 pass**: 64 audit + 36 UI/UX & extras + 18 modules + 12 AUDIT-2 + 22 AUDIT-2 low/UX + 8 follow-up + 9 mascot + 6 uiux9 features + 7 uiux10 quick wins + 10 uiux11 features (pinyin matcher full/initials/mixed/polyphone; search modern cq + retro cctv5 + no-result; line check timings/persistence/fastest/restart/retro; volume_level dynaudnorm on/off; listen-only vid/backlight restore).
+- `tests/run_tests.py` — **195 / 195 pass**: 64 audit + 36 UI/UX & extras + 18 modules + 12 AUDIT-2 + 22 AUDIT-2 low/UX + 8 follow-up + 9 mascot + 6 uiux9 features + 7 uiux10 quick wins + 10 uiux11 features + 3 uiux12 stability fixes (simulated old ARM64 LuaJIT JIT-off log; 2.1.2 untouched; stats/help/statsData reset on stop from both and info mode).
 - `tests/run_baseline.py` — runs `test_audit.py` against the four pre-audit snapshots in `tests/baseline/` (moved into the repo from the old out-of-tree `.tools/*.orig.lua`, N14): **4 pass / 55 fail / 5 errors** of 64. The failures are expected — they show the suite catches the audited regressions. `--expect-regressions` exits 0 only for that expected outcome and is what CI uses.
 - CI: `.github/workflows/tests.yml` runs both on `ubuntu-latest` for Python 3.11 and 3.13 on every push, pull request and manual dispatch. The workflow has not yet run on GitHub; a local clean-clone check was done instead.
-- Clean-clone check: a file set built only from git-tracked plus new non-ignored files (no `.tools/`), with lupa 2.9 installed from the pinned requirement, gave **152/152** (uiux6), 160/160 (uiux7), 168/168 (uiux8), 175/175 (uiux9), 182/182 (uiux10) and **192/192** (uiux11); baseline **4/55/5** remains (`--expect-regressions` exit 0). `tests/README.md` covers the harness API, files and coverage; `tests/baseline/README.md` records snapshot provenance and SHA-256.
+- Clean-clone check: a file set built only from git-tracked plus new non-ignored files (no `.tools/`), with lupa 2.9 installed from the pinned requirement, gave **152/152** (uiux6), 160/160 (uiux7), 168/168 (uiux8), 175/175 (uiux9), 182/182 (uiux10), **192/192** (uiux11) and **195/195** (uiux12); baseline **4/55/5** remains (`--expect-regressions` exit 0). `tests/README.md` covers the harness API, files and coverage; `tests/baseline/README.md` records snapshot provenance and SHA-256.
 - The tests run the real `src/*.lua` under LuaJIT with a deterministic mpv stub: F1 cache invalidation, F2 EOF/stall recovery (12 s multi-line countdown; 60 s single-line wait), F3 malformed input, F4 async add/update, F5/F6 event identity and first frame, F7/F8 feedback and recents, F10 durability, F11 resume fallback, F13 URL allowlist, F16/F17 grouping/failover, the UI/UX controls/screens/wording, and the AUDIT-2 regressions (N1 long session, N2 cross-group rows, N3 hint panel, UX1 hint truncation, UX4 atlases; plus N6/N9/N10/N12/N13, UX2/UX3 and UX5–UX12 in `test_audit2_low.py`).
 - The original dev layout with lupa at `<workspace>/.tools/lupa` still works as a fallback; it is no longer required.
 
@@ -142,6 +150,8 @@ The **`uiux10` quick-win checks** (2026-12-18, same device, amber): shots 130 (a
 
 The **`uiux11` feature checks** (2026-12-18, same device, amber, guovin_full 1584 channels): shots 140–142 search input/cq/results (`search: cq -> 3 channels`; 重庆卫视 → 重庆新闻 → 新白娘子传奇), 143–144 line picker before/after 测线 (`line 1 785 ms, line 2 123 ms, 3–5 failed`; shows 0.8 秒/0.1 秒/超时), 145 音量均衡 on, 146 只听模式 on. Device: listen-only brightness 204→0 while playing, B → restored 204; log volume_level=on/listen_only=on; no set af/vid failed. See `verification/uiux11-features-20261218/INDEX.md`. State restored (amber, guovin_full, ABCNewsLive1.us@SD News, volume 90, auto_update=1), brightness 204, line_times.txt removed, ES active.
 
+The **`uiux12` stability fix** (2026-12-18, NGP45HT, amber, guovin_full, hardware mpv / LuaJIT 2.1.0-beta3): incident log 02:22:57 `tv.lua:2167 attempt to perform arithmetic on local 'y' (a string value)` then 02:23:07 `mpv exit rc=139` → auto fallback stock. After fix: log `JIT disabled for UI render functions`; startup 200–210 ms / render 40 ms; five stop-to-list cycles 40–50 ms on the final build (early candidate 110–230 ms), 0 bitmap failures; stock mpv (LuaJIT 2.1.2) keeps JIT on (190 ms / 40 ms) with no workaround line. Evidence: `verification/uiux12-fix-20261218/INDEX.md`, shots 160–161. State restored afterwards.
+
 Observed on the device:
 
 - **N2 / N9** — `guovin_full` 体育频道 lists CCTV‑5, CCTV‑5+, 广东体育, 风云足球 (shot 81); `全部分组` shows `体育频道 17 个` (83).
@@ -166,4 +176,4 @@ Not separately device-observed (off-device tests only): N1 (2-hour flaky-Wi-Fi s
 
 ## Next step
 
-Install the `uiux11` build with `deploy/INSTALL.txt`. Remaining device checks are those listed as not separately device-observed above (N4, N10, N11, UX4, UX5, UX8, the partial UX9/UX12 items; uiux7 any-key skip/new-setting cycling; uiux8 green/dos386/mono mascot sweep and idle blink; uiux9 sleep-timer expiry; uiux10 clock/battery timer and auto-update 6 h skip partly harness-only). uiux11 search, line check, volume-level setting and listen-only brightness cycle were exercised on the device; EPG remains deferred. Publish more widely only after the N16 licence work in [THIRD_PARTY.md](THIRD_PARTY.md) §2.6.
+Install the `uiux12` build with `deploy/INSTALL.txt`. Remaining device checks are those listed as not separately device-observed above (N4, N10, N11, UX4, UX5, UX8, the partial UX9/UX12 items; uiux7 any-key skip/new-setting cycling; uiux8 green/dos386/mono mascot sweep and idle blink; uiux9 sleep-timer expiry; uiux10 clock/battery timer and auto-update 6 h skip partly harness-only). uiux11 search, line check, volume-level setting and listen-only brightness cycle were exercised on the device; uiux12 JIT-off workaround exercised over five hardware stop cycles and stock remains untouched. The hardware mpv rc=139 exit crash was not reproduced separately; if it recurs, turn hardware decode off. EPG remains deferred. Publish more widely only after the N16 licence work in [THIRD_PARTY.md](THIRD_PARTY.md) §2.6.
