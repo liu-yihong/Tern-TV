@@ -2,6 +2,8 @@
 
 **Status (2026-12-17): Gate 0 PASSED; Gate 1a PASSED; Gate 1b mpv bundle PASSED.** Next: Gate 2 actual playback. ffmpeg-rockchip rkmpp decoded H.264 720p/1080p and HEVC 720p on the NGP45HT (full 125-frame samples, rc=0). No app/release changed.
 
+> **2026-12-18 follow-up — Route A (uiux13):** the Gate 1b workflow now builds pinned LuaJIT v2.1 tip (`b82d612…` → `LuaJIT 2.1.1795877850`) from source instead of apt `libluajit-5.1-dev` (2.1.0-beta3), probes the runtime `jit.version` from the built mpv, and derives the new Gate 3a bundle in the same run. New artifacts replace the 2026-12-17 Gate 3a candidate; see [uiux13-luajit-rebuild.md](uiux13-luajit-rebuild.md).
+
 ## Gate 1a — prove ffmpeg-rockchip rkmpp on the device
 
 Prepared in `tern-tv/github-build/` (same private GitHub repo):

@@ -2,6 +2,8 @@
 
 Build: `tern-tv-beta-20261218-uiux12` (`Tern TV 2026.12.18 (uiux12)`). Feature set is unchanged from uiux11 (line check, English/pinyin search, volume levelling, listen-only; EPG still deferred).
 
+> **Follow-up (uiux13):** the hardware `gate3a-mpv` bundle was rebuilt against LuaJIT 2.1 tip (`LuaJIT 2.1.1795877850`), removing the old 2.1.0-beta3 cause; the version-gated workaround below stays in code and is dormant on the new bundle. See [uiux13-luajit-rebuild.md](uiux13-luajit-rebuild.md).
+
 ## What the user saw
 
 After quitting an amber-theme playback page, the list looked like amber mixed with the modern theme and then the app restarted. The installed build was uiux11, hardware decode ON (`hwdec=1`, gate3a-mpv / rkmpp-copy).

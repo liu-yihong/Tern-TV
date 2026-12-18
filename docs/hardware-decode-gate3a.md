@@ -2,6 +2,8 @@
 
 **Status 2026-12-17: PASSED.** The actual installed Tern Lua UI now runs on the private mpv using device SDL 2.28.5 (SDL VO) and `--hwdec=rkmpp-copy`. This is a manual trial launcher only — stock launcher, source and settings are unchanged, and hardware decode is not yet exposed as a default setting.
 
+> **2026-12-18 update (uiux13):** the Gate 3a candidate was rebuilt from the same build chain with LuaJIT 2.1 tip (`2.1.1795877850`): new `gate3a-mpv.tar.gz` sha256 `7e4fb6b8…`, 29,332,733 B, 106 files (still SDL2-stripped, system SDL 2.28.5). The 2026-12-17 integration/soak results below describe the original bundle; uiux13's build and device evidence are in [uiux13-luajit-rebuild.md](uiux13-luajit-rebuild.md).
+
 ## Candidate bundle
 
 - `tern-tv/github-build/artifact-gate3a/gate3a-mpv.tar.gz` sha256 **8477e8cc7cd330a6884af14370a5cf27b6a31097e069def43bbe6a06b69900bf**, 29,268,612 B; output of Gate1b3 with the Ubuntu **SDL2 2.0.20** `libSDL2-2.0.so.0` removed and `GATE3A_SDL2.txt` added.

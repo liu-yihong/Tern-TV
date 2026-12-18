@@ -1,3 +1,13 @@
+## 2026-12-18 — uiux13: `gate3a-mpv` rebuilt with LuaJIT 2.1 tip (ARM64 JIT fixes)
+
+Build `tern-tv-beta-20261218-uiux13` (`Tern TV 2026.12.18 (uiux13)`). Details: [docs/uiux13-luajit-rebuild.md](docs/uiux13-luajit-rebuild.md). No feature changes from uiux12.
+
+- **Route A:** rebuilt the opt-in hardware-decode `gate3a-mpv` bundle with pinned LuaJIT v2.1 tip (`b82d612…`, tarball sha `f3d3ac27…`) built from source (`LuaJIT 2.1.1795877850`) instead of apt `libluajit-5.1-dev` 2.1.0-beta3. LuaJIT PR #1075 ARM64 LDP/STP fixes are in the tip; the version-gated uiux12 JIT-off workaround stays in code but is dormant → JIT fully on.
+- **Build chain:** new `gate1b_build_luajit.sh`, `gate1b_verify_luajit.sh` + `gate1b_luajit_probe.lua`, `gate3a_make_bundle.sh`; workflow removes `libluajit-5.1-dev`, adds LuaJIT pins/steps and uploads both `gate1b-mpv` and `gate3a-mpv`; record/package scripts record + ship the LuaJIT pin, evidence and MIT COPYRIGHT.
+- **New bundle:** `gate3a-mpv.tar.gz` sha256 `7e4fb6b8…`, 29,332,733 B, 106 files (was `8477e8cc…`, 100). `libluajit-5.1.so.2` sha256 `4a682d03…`, 552,504 B; probe `LuaJIT 2.1.1795877850`, arch=arm64, on=true. SDL2 still stripped (system SDL 2.28.5). 13 files changed vs uiux12 (LuaJIT, binary/libav rebuilds), 6 files added (`luajit_*`, LuaJIT copyright); pins unchanged.
+- **Verification:** 195/195 tests (unchanged); clean-copy 195/195; shellcheck+actionlint clean. Device: installed uiux13; hardware launch `mode=hw … rkmpp-copy`; startup 230 ms / render 40 ms; **no** `JIT disabled` line; play 河南卫视 1080p rkmpp-copy; stop-to-list 50 ms; three extra cycles 530–600 ms load / 50–60 ms stop, 0 bitmap failures; 6-minute soak: 12 samples over 331 s, temp 57.3–60.2 °C, RSS 232.8→239.8 MB, ≈50.0% of one core, 0 errors; state restored. Evidence `verification/uiux13-luajit-20261218/INDEX.md`.
+- Not proven: rc=139 from the uiux12 incident was not reproduced (soak/quit rc=0); no 2 h soak repeated. N16: LuaJIT MIT text now shipped; other gaps remain.
+
 ## 2026-12-18 — uiux12: fix amber playback-exit error (ARM64 LuaJIT JIT workaround)
 
 Build `tern-tv-beta-20261218-uiux12` (`Tern TV 2026.12.18 (uiux12)`). Details: [docs/uiux12-fixes.md](docs/uiux12-fixes.md). No feature changes from uiux11.
