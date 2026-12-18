@@ -735,8 +735,12 @@ function draw_bitmap_list()
       for i = first, last do
         local lab = fit(tabs[i].label or tabs[i].id, 110)
         local on = (i == idx)
-        c:text(x, 30, lab, on and "title" or "accent")
-        if on then c:fill(x - 2, 44, c:width(lab) + 4, 3, "accent") end
+        -- One virtual pixel higher than before leaves a visible row between
+        -- the 16 px glyphs and the underline at y46..47.
+        c:text(x, 29, lab, on and "title" or "accent")
+        -- Keep the 4 screen-px underline below the 16 px glyph row: rows 44-46
+        -- overlap the bottoms of the current group name on the pixel fonts.
+        if on then c:fill(x - 2, 46, c:width(lab) + 4, 2, "accent") end
         x = x + c:width(lab) + 10
       end
       if last < #tabs then c:text(x, 30, ">", "accent") end
