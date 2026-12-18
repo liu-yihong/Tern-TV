@@ -61,13 +61,29 @@ copyright file or its source package cannot be fetched. The workflow enables
 default. `gate3a_make_bundle.sh` also requires that `--runtime-src` is outside
 the bundle so the Ubuntu sources never get tarred into the device bundle.
 
+**Superseded source versions (observed 2026-12-18).** On the first run, apt-get
+source failed only for `gcc-12=12.3.0-1ubuntu1~22.04.4`: the runner still had
+the .4 `libgcc-s1`/`libstdc++6`, but Ubuntu had already superseded .4 with .5
+in its source index (other 64 sources fetched normally). The collector now
+falls back to Launchpad for that exact version: it downloads
+`<src>_<ver>.dsc` and every file listed in its `Files:` block from
+`https://launchpad.net/ubuntu/+archive/primary/+files/`, verifies the dsc’s
+`Checksums-Sha256` block, and puts the files into `--runtime-src` alongside the
+apt-get results. It never silently substitutes a different version. If both
+apt-get and Launchpad fail, the workflow still fails (problems > 0). The
+fallback URL can be overridden with `TERN_LAUNCHPAD_FILES_URL` for mirrors.
+
 **Tested:** the collector logic was tested in the proposal on Ubuntu 24.04
 x86_64 with 15 host libraries plus one built-from-source stand-in, including a
 dpkg diversion (`libfreetype.so.6`), 0 problems. On the Windows workstation,
 `gate3a_make_bundle.sh`, `collect_runtime_licenses.sh` and
 `make_source_archive.sh` pass ShellCheck 0.12.0 at warning level, and
 `gate1b-mpv.yml` parses with PyYAML and its new `run:` blocks pass ShellCheck.
-**Not yet executed/tested:** the Ubuntu 22.04 aarch64 runner, `--sources` with
+**Partially exercised:** a 2026-12-18 private-repo run reached this collector on
+the Ubuntu 22.04 arm runner: 78 libraries, 65 packaged, 13 built-from-source,
+63 copyright files; the only failure was the superseded `gcc-12` source above,
+now handled by the Launchpad fallback. A clean rerun (including
+`make_source_archive.sh`) is still needed. **Not yet tested:** `--sources` with
 fresh `deb-src` entries, and a real `make_source_archive.sh` run (WSL and Git
 Bash are blocked here, so `bash -n`/execution of the scripts was not possible).
 Run the workflow once and check it exits 0 before relying on it.

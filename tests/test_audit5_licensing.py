@@ -120,7 +120,7 @@ class TestNoticesAndWiring(unittest.TestCase):
     @unittest.skipUnless(HAVE_BUILD_REPO, "private github-build repo is not present in this checkout")
     def test_collector_and_workflow_wiring(self):
         c = (PROJECT / "github-build" / "scripts" / "collect_runtime_licenses.sh").read_text(encoding="utf-8")
-        for needle in ("LIBRARIES.tsv", "dpkg -S", ".copyright", "apt-get source --download-only", "--sources", "built-from-source"):
+        for needle in ("LIBRARIES.tsv", "dpkg -S", ".copyright", "apt-get source --download-only", "--sources", "built-from-source", "fetch_launchpad_source", "launchpad.net/ubuntu/+archive/primary/+files"):
             self.assertIn(needle, c)
         w = (PROJECT / "github-build" / ".github" / "workflows" / "gate1b-mpv.yml").read_text(encoding="utf-8")
         for needle in ("Enable deb-src", "deb-src", "--collect-licenses --runtime-src dist/runtime-src",
