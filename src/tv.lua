@@ -8,7 +8,7 @@ local W, H = 1024, 768
 local SHOW = 15
 local BUFFER_SWITCH_SECONDS = tonumber(os.getenv("TERN_BUFFER_TIMEOUT")) or 12
 local APP_VERSION = "2026.12.18"
-local APP_BUILD = "uiux9"
+local APP_BUILD = "uiux10"
 local BUFFER_LONG_SECONDS = tonumber(os.getenv("TERN_BUFFER_LONG_TIMEOUT")) or 60
 local STABLE_RESET_SECONDS = tonumber(os.getenv("TERN_STABLE_RESET_SECONDS")) or 30
 package.path = HOME .. "/src/?.lua;" .. package.path
@@ -100,6 +100,40 @@ local function uptime_ms()
   return math.floor((tonumber(s:match("^([%d%.]+)")) or 0) * 1000 + 0.5)
 end
 local BOOT_UPTIME_MS = uptime_ms()
+-- Quick win: clock + battery in the list header (uiux10).  Paths can be
+-- redirected for tests/hosts with different power-supply names.
+-- Quick win: clock + battery in the list header (uiux10).  Kept in one table
+-- to respect LuaJIT's 200-locals-per-function limit.  Paths can be redirected
+-- for tests/hosts with different power-supply names.
+local status = {
+  capacity_path = os.getenv("TERN_BATTERY_CAPACITY_PATH") or "/sys/class/power_supply/battery/capacity",
+  battery_path = os.getenv("TERN_BATTERY_STATUS_PATH") or "/sys/class/power_supply/battery/status",
+  ac_path = os.getenv("TERN_AC_STATUS_PATH") or "/sys/class/power_supply/ac/status",
+  cache_at = nil, cache_text = "",
+}
+status.read_line = function(path)
+  local f = io.open(path, "r")
+  if not f then return nil end
+  local s = f:read("*l")
+  f:close()
+  return s
+end
+status.clock_battery_text = function()
+  local now = uptime_ms()
+  if status.cache_at ~= nil and now >= status.cache_at and now - status.cache_at < 10000 then return status.cache_text end
+  local text = os.date("%H:%M")
+  local cap = tonumber((status.read_line(status.capacity_path) or ""):match("(%d+)"))
+  if cap then
+    cap = math.max(0, math.min(100, cap))
+    text = text .. "  " .. string.format("%d%%", cap)
+    local bst = tostring(status.read_line(status.battery_path) or "")
+    local acst = tostring(status.read_line(status.ac_path) or "")
+    if bst == "Charging" or acst == "Charging" then text = text .. " 充电" end
+  end
+  status.cache_at = now
+  status.cache_text = text
+  return text
+end
 local function basename(path)
   local b = tostring(path or "?"):match("([^/]+)$") or "?"
   return (b:gsub("%.[%w]+$", ""))
@@ -183,7 +217,8 @@ local state = { tab = tabs[3] and tabs[3].id or (tabs[1] and tabs[1].id), row = 
   banner = nil, playMsg = nil, bannerSeq = 0, playMsgSeq = 0,
   paused = false, connecting = nil, connectingSeq = 0, volumeOsd = nil, volumeSeq = 0,
   help = false, help_pending = false, logView = nil, sourceAdd = nil,
-  stats = false, statsData = nil, lastRow = nil, prevPlay = nil, sleepSeq = 0, sleepDeadline = nil }
+  stats = false, statsData = nil, lastRow = nil, prevPlay = nil, sleepSeq = 0, sleepDeadline = nil,
+  autoUpdateSeq = 0, autoUpdateBusy = false, autoReloadPending = false }
 
 local SETTINGS_COUNT = 16
 local SETTINGS_SHOW = 13
@@ -255,7 +290,7 @@ local THEMES = {
   green = theme_from_pal("green", "Unifont", 0.68),
   mono = theme_from_pal("mono", "Unifont", 0.75),
 }
-local settings = { theme = "modern", timeout = 20, goodlines = true, show_numbers = true, row_mode = "channel", scanlines = false, splash = true, splash_seconds = 1, splash_detail = true, hide_groups = "", start_mode = "resume", channel_banner = true, play_hints = "on", volume_scope = "play", auto_failover = true, aspect = "keep", bitrate = 0, decode = "quality", play_info = "off", hwdec = false, sleep_timer = 0, volume = 80, source = "" }
+local settings = { theme = "modern", timeout = 20, goodlines = true, show_numbers = true, row_mode = "channel", scanlines = false, splash = true, splash_seconds = 1, splash_detail = true, hide_groups = "", start_mode = "resume", channel_banner = true, play_hints = "on", volume_scope = "play", auto_failover = true, aspect = "keep", bitrate = 0, decode = "quality", play_info = "off", hwdec = false, sleep_timer = 0, auto_update = false, volume = 80, source = "" }
 do
   local f = io.open(SETTINGS_PATH, "r")
   if f then
@@ -283,7 +318,8 @@ do
       elseif k == "decode" then settings.decode = v
       elseif k == "play_info" then settings.play_info = (v == "on") and "on" or "off"
       elseif k == "hwdec" then settings.hwdec = (v == "1" or v == "true")
-      elseif k == "sleep_timer" then settings.sleep_timer = tonumber(v) or 0 end
+      elseif k == "sleep_timer" then settings.sleep_timer = tonumber(v) or 0
+      elseif k == "auto_update" then settings.auto_update = (v == "1" or v == "true") end
     end
     f:close()
   end
@@ -304,6 +340,7 @@ if settings.splash_detail ~= true then settings.splash_detail = false end
 local SLEEP_TIMER_ORDER = { 0, 15, 30, 60, 90, 120 }
 local SLEEP_TIMER_NAMES = { [0] = "关", [15] = "15 分钟", [30] = "30 分钟", [60] = "60 分钟", [90] = "90 分钟", [120] = "120 分钟" }
 if not SLEEP_TIMER_NAMES[tonumber(settings.sleep_timer) or 0] then settings.sleep_timer = 0 else settings.sleep_timer = tonumber(settings.sleep_timer) end
+if settings.auto_update ~= true then settings.auto_update = false end
 settings.volume = math.max(0, math.min(100, tonumber(settings.volume) or 80))
 local START_MODE_ORDER = { "resume", "auto", "first" }
 local TIMEOUT_VALUES = { 10, 15, 20, 30 }
@@ -318,7 +355,7 @@ local BITRATE_ORDER = { 1000000, 2500000, 5000000, 0 }
 local BITRATE_NAMES = { [1000000] = "1 Mbps", [2500000] = "2.5 Mbps", [5000000] = "5 Mbps", [0] = "不限" }
 local DECODE_ORDER = { "quality", "smooth" }
 local DECODE_NAMES = { quality = "画质优先", smooth = "流畅优先" }
-local SETTINGS_TOGGLE_IDS = { auto_failover = true, show_numbers = true, goodlines = true, scanlines = true, splash = true, splash_detail = true, channel_banner = true, play_info = true, hwdec = true, play_hints = true }
+local SETTINGS_TOGGLE_IDS = { auto_failover = true, show_numbers = true, goodlines = true, scanlines = true, splash = true, splash_detail = true, channel_banner = true, play_info = true, hwdec = true, play_hints = true, auto_update = true }
 local SPLASH_SECONDS_ORDER = { 1, 2, 3, 5 }
 local SPLASH_SECONDS_NAMES = { [1] = "1 秒", [2] = "2 秒", [3] = "3 秒", [5] = "5 秒" }
 local SOURCE_KB_ROWS = {
@@ -427,6 +464,7 @@ local function save_settings()
     "bitrate=" .. tostring(settings.bitrate or 0), "decode=" .. tostring(settings.decode or "quality"),
     "play_info=" .. tostring(settings.play_info or "off"), "hwdec=" .. (settings.hwdec and "1" or "0"),
     "sleep_timer=" .. tostring(tonumber(settings.sleep_timer) or 0),
+    "auto_update=" .. (settings.auto_update and "1" or "0"),
     "volume=" .. tostring(settings.volume), "source=" .. tostring(settings.source or ""),
   }
   write_atomic(SETTINGS_PATH, table.concat(lines, "\n") .. "\n")
@@ -487,6 +525,7 @@ local function goodline_index(row)
   return nil
 end
 local render
+local auto_update = {}
 
 local function list_sources()
   local list, seen = {}, {}
@@ -683,6 +722,8 @@ function draw_bitmap_list()
     local right = (gidx > 0) and string.format("第 %d / %d 组", gidx, gtotal) or (state.tab == "fav" and "收藏" or "最近")
     local headTitle = sourceName
     if #channels == 0 then headTitle = state.loadError and "无法读取节目源" or "还没有节目源"; right = "" end
+    local clocktext = status.clock_battery_text()
+    if clocktext ~= "" then right = (right ~= "" and (right .. "   " .. clocktext)) or clocktext end
     -- Retro canvas pixels are doubled on the 1024x768 screen, so sleek x1 here
     -- is the same 46x32 screen size as modern's sleek x2 (user feedback: the
     -- retro corner logo must not be twice as large as modern).  With a 16 px
@@ -694,7 +735,10 @@ function draw_bitmap_list()
       Mascot.bitmap(c, settings.theme, "sleek", 4, math.floor(5 + (16 - mh) / 2), 1)
       headX = 4 + mw + 5
     end
-    c:text(headX, 5, fit(headTitle, 300 - (headX - 4)), "title")
+    local titleMax = 300 - (headX - 4)
+    if right ~= "" then titleMax = math.min(titleMax, 508 - c:width(right) - headX - 8) end
+    if titleMax < 60 then titleMax = 60 end
+    c:text(headX, 5, fit(headTitle, titleMax), "title")
     if right ~= "" then c:text(508 - c:width(right), 5, right, "accent") end
     local idx = 1
     for i, t in ipairs(tabs) do if t.id == state.tab then idx = i; break end end
@@ -1216,6 +1260,7 @@ local function settings_rows(tab)
     add("clear_goodlines", "清除记忆线路", "执行", "下次播放会从第 1 条线路开始。", true)
     add("view_logs", "查看运行日志", "执行", "查看应用和启动器的最近日志。", true)
     add("reset_defaults", "恢复默认设置", "执行", "收藏和播放记录会保留。", true)
+    add("auto_update", "自动更新节目源", settings.auto_update and "开" or "关", "开启后最多每 6 小时自动更新全部节目源；失败保留原内容。")
   end
   return rows
 end
@@ -1242,9 +1287,12 @@ local function settings_change(id, dir)
   elseif id == "play_info" then settings.play_info = (settings.play_info == "on") and "off" or "on"; state.settingsMsg = "播放信息: " .. (settings.play_info == "on" and "开" or "关")
   elseif id == "volume_scope" then settings.volume_scope = settings_cycle(VOLUME_SCOPE_ORDER, settings.volume_scope, dir); state.settingsMsg = "音量显示: " .. tostring(VOLUME_SCOPE_NAMES[settings.volume_scope])
   elseif id == "sleep_timer" then settings.sleep_timer = settings_cycle(SLEEP_TIMER_ORDER, tonumber(settings.sleep_timer) or 0, dir); state.settingsMsg = "睡眠定时: " .. tostring(SLEEP_TIMER_NAMES[tonumber(settings.sleep_timer) or 0] or "关") .. (tonumber(settings.sleep_timer) ~= 0 and "（开始播放后计时）" or "")
+  elseif id == "auto_update" then settings.auto_update = not settings.auto_update; state.settingsMsg = "自动更新节目源: " .. (settings.auto_update and "开（最多每 6 小时一次）" or "关")
   else changed = false end
   if not changed then return false end
-  save_settings(); log("setting changed"); return true
+  save_settings(); log("setting changed")
+  if id == "auto_update" and settings.auto_update and auto_update.run then auto_update.run() end
+  return true
 end
 
 
@@ -1620,13 +1668,19 @@ local function render_modern()
     local gidx, gtotal = 0, 0
     for i, t in ipairs(tabs) do if not t.virtual then gtotal = gtotal + 1; if t.id == state.tab then gidx = gtotal end end end
     local right = (gtotal > 0 and gidx > 0) and string.format("第 %d / %d 组", gidx, gtotal) or (state.tab == "fav" and "收藏" or "最近")
+    local clocktext = status.clock_battery_text()
+    local rightfull = right
+    if clocktext ~= "" then rightfull = (right ~= "" and (right .. "   " .. clocktext)) or clocktext end
     if Mascot then
       -- Brand: sleek mascot sits before the source name in the list header.
       Mascot.ass(out, settings.theme, "sleek", 24, 20, 2)
-      U.text(out, 80, 38, U.fit(sourceName, 36, 700), 36, T.text, 4, true)
-      if right ~= "" then U.text(out, 1000, 38, right, 26, T.dim, 6, false) end
+      -- Clock/battery share the right-hand cluster; fit the source title into the
+      -- remaining space so neither can overlap the other.
+      local rw = (rightfull ~= "" and U.width(rightfull, 26) or 0)
+      U.text(out, 80, 38, U.fit(sourceName, 36, math.max(240, 1000 - 80 - rw - 24)), 36, T.text, 4, true)
+      if rightfull ~= "" then U.text(out, 1000, 38, rightfull, 26, T.dim, 6, false) end
     else
-      m_title(out, sourceName, right)
+      m_title(out, sourceName, rightfull)
     end
     render_tab_strip(out)
     m_panel(out, 24, 114, 646, 584)
@@ -2137,6 +2191,15 @@ mp.add_periodic_timer(0.16, function()
   local rows = currentRows()
   if #rows == 0 and (state.tab == "fav" or state.tab == "recent") then render() end
 end)
+-- Clock/battery tick: the list header clock only needs a repaint when the
+-- minute (or battery) changes.  Skip playback, splash and every modal state; the
+-- same conditions as the idle mascot timer, but also covers the normal list.
+mp.add_periodic_timer(30.0, function()
+  if state.playing or state.splash or state.about then return end
+  if state.confirm or state.fail or state.settings or state.sourcePicker or state.menu or state.picker or state.groups or state.logView or state.sourceAdd or state.tabPicker then return end
+  if #channels == 0 then return end
+  render()
+end)
 
 function toggle_play_info()
   local on = not state.stats
@@ -2592,6 +2655,14 @@ local function finish_stop()
   state.bannerSeq = state.bannerSeq + 1; state.playMsgSeq = state.playMsgSeq + 1
   state.help = false; state.help_pending = false
   state.playList = nil; state.playListIndex = nil
+  if state.autoReloadPending then
+    state.autoReloadPending = false
+    local oldtab = state.tab
+    if load_source(PLAYLIST, true) then
+      for _, t in ipairs(tabs) do if t.id == oldtab then state.tab = oldtab; break end end
+      log("auto update: deferred source reload applied")
+    end
+  end
   -- In 最近 the played channel moved to the top; follow it on return.
   local rows = currentRows()
   if state.lastKey then
@@ -2949,7 +3020,7 @@ local function settings_key(k)
       state.confirm = { title = "恢复默认设置？", text = "收藏和播放记录会保留。", cancel_label = "取消", ok_label = "恢复默认", index = 1, on_ok = function()
         settings.theme = "modern"; settings.timeout = 20; settings.goodlines = true; settings.show_numbers = true; settings.row_mode = "channel"; settings.scanlines = false; settings.splash = true; settings.splash_seconds = 1; settings.splash_detail = true
         settings.hide_groups = ""; settings.start_mode = "resume"; settings.channel_banner = true; settings.play_hints = "on"; settings.volume_scope = "play"
-        settings.auto_failover = true; settings.aspect = "keep"; settings.bitrate = 0; settings.decode = "quality"; settings.play_info = "off"; settings.hwdec = false; settings.sleep_timer = 0
+        settings.auto_failover = true; settings.aspect = "keep"; settings.bitrate = 0; settings.decode = "quality"; settings.play_info = "off"; settings.hwdec = false; settings.sleep_timer = 0; settings.auto_update = false
         state.help = false; state.help_pending = false; state.stats = false; state.statsData = nil
         rebuild_row_mode(); save_settings(); apply_playback_options(); state.settingsMsg = "已恢复默认设置"; log("settings reset")
         if state.settings then state.settings.tab = "play"; state.settings.index = 1; state.settings.top = 1 end
@@ -3331,6 +3402,73 @@ function update_all_sources()
     end
     if state.sourcePicker ~= sp and state.settings == nil and state.sourceAdd == nil then state.sourcePicker = nil end
     render()
+  end)
+end
+
+-- Quick win: opt-in background source refresh once per launch (max every 6 h).
+-- It is headless (no source picker), uses its own progress/cancel files so it
+-- never collides with the manual Y 全部更新 flow, and only reloads the current
+-- source when that same source was one of the OK files.  During playback the
+-- reload is deferred until the player stops.
+auto_update.stamp = HOME .. "/.auto_update_last"
+auto_update.progress = HOME .. "/.auto_update_progress"
+auto_update.cancel = HOME .. "/.auto_update_cancel"
+auto_update.interval = 6 * 60 * 60
+auto_update.due = function()
+  local f = io.open(auto_update.stamp, "r")
+  if not f then return true end
+  local s = f:read("*a") or ""; f:close()
+  local t = tonumber(s:match("%d+"))
+  if t then local age = os.time() - t; if age >= 0 and age < auto_update.interval then return false end end
+  return true
+end
+auto_update.run = function()
+  if state.autoUpdateBusy then return end
+  if not settings.auto_update then return end
+  if #channels == 0 then return end
+  if not auto_update.due() then log("auto update: skipped (last run within 6h)"); return end
+  state.autoUpdateBusy = true
+  state.autoUpdateSeq = state.autoUpdateSeq + 1
+  local seq = state.autoUpdateSeq
+  os.remove(auto_update.progress); os.remove(auto_update.cancel)
+  log("auto update: start")
+  run_subprocess_async({ "sh", HOME .. "/update_sources.sh", auto_update.progress, auto_update.cancel }, function(ok, result, err)
+    if state.autoUpdateSeq ~= seq then return end
+    state.autoUpdateBusy = false
+    local out = tostring(result.stdout or "") .. "\n" .. tostring(result.stderr or "")
+    local okn, failn = out:match("SUMMARY ok=(%d+) fail=(%d+)")
+    if not failn then
+      local cok, cfail = out:match("CANCELLED ok=(%d+) fail=(%d+)")
+      if cok then okn, failn = cok, cfail end
+    end
+    os.remove(auto_update.progress); os.remove(auto_update.cancel)
+    if not failn then log("auto update: failed (no summary)" .. (err and (" error=" .. tostring(err)) or "")); return end
+    okn = tonumber(okn) or 0; failn = tonumber(failn) or 0
+    log(string.format("auto update: ok=%d fail=%d", okn, failn))
+    if okn > 0 then write_atomic(auto_update.stamp, tostring(os.time()) .. "\n") end
+    local current = basename(PLAYLIST)
+    local refreshed = false
+    for line in out:gmatch("[^\n]+") do
+      local okname = line:match("^OK ([^%s]+)")
+      if okname and (okname:gsub("%.[%w]+$", "") == current) then refreshed = true end
+    end
+    if not refreshed then return end
+    if state.playing or state.stopping then
+      state.autoReloadPending = true
+      log("auto update: current source updated; reload deferred until playback stops")
+      return
+    end
+    local oldtab = state.tab
+    if load_source(PLAYLIST, true) then
+      for _, t in ipairs(tabs) do if t.id == oldtab then state.tab = oldtab; break end end
+      state.autoReloadPending = false
+      log("auto update: current source reloaded (" .. tostring(#channels) .. " channels)")
+      local quiet = not (state.settings or state.menu or state.sourcePicker or state.about or state.logView or state.groups or state.sourceAdd or state.tabPicker or state.confirm or state.fail)
+      if quiet then set_toast("节目源已自动更新") end
+      render()
+    else
+      log("auto update: current source reload failed"); render()
+    end
   end)
 end
 
@@ -3761,3 +3899,4 @@ local boot_render_t0 = uptime_ms()
 render()
 log(string.format("[bench] startup: %d ms since script load; render %d ms", uptime_ms() - BOOT_UPTIME_MS, uptime_ms() - boot_render_t0))
 if settings.start_mode == "auto" then mp.add_timeout(0.35, maybe_auto_start) end
+if settings.auto_update then mp.add_timeout(1.5, auto_update.run) end

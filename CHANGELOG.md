@@ -1,3 +1,13 @@
+## 2026-12-18 — uiux10 quick wins: clock/battery display + automatic source update
+
+Build `tern-tv-beta-20261218-uiux10` (`Tern TV 2026.12.18 (uiux10)`). Details: [docs/uiux10-features.md](docs/uiux10-features.md).
+
+- **Clock + battery in the list header:** modern and retro headers now end with `第 1 / 36 组  01:24  100% 充电`. Clock `os.date("%H:%M")`; battery `/sys/class/power_supply/battery/capacity`; `充电` when battery/AC status is `Charging`; no battery sysfs → clock alone. 10 s cache; 30 s list repaint (skipped during playback/splash/modals); title fit is dynamic to avoid overlap. Env path overrides for tests: `TERN_BATTERY_CAPACITY_PATH`, `TERN_BATTERY_STATUS_PATH`, `TERN_AC_STATUS_PATH`. Implementation bundles the helper in a table to stay within LuaJIT's 200 main-function locals.
+- **自动更新节目源:** 4th row under 设置 → 维护, default 关; `auto_update=0|1`; toggling on shows `自动更新节目源: 开（最多每 6 小时一次）` and can start immediately; startup schedules it at 1.5 s. Headless async `update_sources.sh` with distinct `.auto_update_progress/.auto_update_cancel` files; no source picker; never collides with manual Y 全部更新. `SUMMARY ok=N fail=M` logged; only OK>0 writes `.auto_update_last` (6 h throttle); if current source OK, reload it preserving the tab; during playback reload is deferred until `finish_stop`; toast `节目源已自动更新` when list visible; reset defaults clears it.
+- **Tests:** 182/182 (175 + 7 `tests/test_uiux10_features.py`: 3 clock/battery incl. 83→42 after 31 s, 4 auto-update incl. 6 h stamp skip and deferred reload). Glyphs regenerated: unifont/fusion 902, fallback 6660; `--check` 513 chars. Clean-copy 182/182.
+- **Device 2026-12-18 (amber):** shots 130 amber header `01:21 100% 充电`, 133 modern header `01:24 100% 充电`, 131 auto-update row (off, shortened description fits), 132 on. Real auto update toggled on: `auto update: ok=8 fail=0` in ~5 s, reloaded guovin_api (803 channels), `.auto_update_last` written. TV directory backed up to `.tern-uiux-test/TV_before_uiux10auto` and restored; stamp removed; state restored to amber/CCTV-4, ES active. Evidence: `verification/uiux10-quickwins-20261218/INDEX.md`.
+- **Not started:** line check, search, EPG (medium/large). N8 partial / N16 open unchanged.
+
 ## 2026-12-18 — uiux9: retro logo size, 2 h 10 min soak PASS, previous channel, sleep timer
 
 Build `tern-tv-beta-20261218-uiux9` (`Tern TV 2026.12.18 (uiux9)`). Full detail: [docs/uiux9-features.md](docs/uiux9-features.md).
