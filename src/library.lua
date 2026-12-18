@@ -1,4 +1,6 @@
--- app/library.lua — M3 UX data layer: favourites, recents, channel-row view model (one row per channel).
+-- app/library.lua — M3 UX data layer: favourites, recents, channel-row view model.
+-- Channel mode: one row per (group, channel key) pair; each row carries every line of
+-- that channel across groups for failover. Per-line mode: one row per source line.
 -- Pure Lua + injected {log, getCwd, sanitizeLine}; files: favorites.txt (one key/line), recents.txt (newest first, max 20).
 local M = {}
 local MAX_RECENTS = 20
@@ -7,6 +9,8 @@ function M.new(ctx)
     local log, getCwd, sanitizeLine = ctx.log, ctx.getCwd, ctx.sanitizeLine
     local favorites, favOrder = {}, {}
     local recents = {}
+    -- N13: true when the last save failed, so a later unchanged-looking push/clear retries the write.
+    local favoritesDirty, recentsDirty = false, false
     local lib = {}
 
     local function cleanKey(k)
@@ -28,6 +32,21 @@ function M.new(ctx)
     -- F10: write via a temp file in the same directory and rename over the target,
     -- so a power loss can never leave a half-written favourites/recents file.
     -- On Windows os.rename cannot replace an existing file, hence remove+rename.
+    -- N7: flush the temp file to the card before the rename (exfat has no journal).
+    -- LuaJIT FFI; silently a no-op when ffi/fsync is unavailable (e.g. Windows).
+    local function fsyncFile(path)
+        local ok, ffi = pcall(require, "ffi")
+        if not ok or not ffi then return false end
+        pcall(ffi.cdef, "int open(const char *pathname, int flags, ...); int fsync(int fd); int close(int fd);")
+        local okAll, synced = pcall(function()
+            local fd = ffi.C.open(path, 0) -- O_RDONLY
+            if fd == nil or fd < 0 then return false end
+            local okSync = pcall(function() return ffi.C.fsync(fd) end)
+            pcall(function() return ffi.C.close(fd) end)
+            return okSync
+        end)
+        return okAll and synced == true
+    end
     local function writeFileAtomic(path, writeBody)
         local tmp = path .. ".tmp"
         local f = io.open(tmp, "w")
@@ -35,6 +54,7 @@ function M.new(ctx)
         local ok = pcall(writeBody, f)
         local closed = f:close()
         if not ok or closed == nil then os.remove(tmp); return false end
+        fsyncFile(tmp) -- N7: data must reach the card before the rename
         if os.rename(tmp, path) then return true end
         if package.config:sub(1, 1) == "\\" then
             os.remove(path)
@@ -47,6 +67,7 @@ function M.new(ctx)
     -- ===== favourites ===== --
     function lib.loadFavorites()
         favorites = {}; favOrder = {}
+        favoritesDirty = false
         for _, line in ipairs(readLines(favPath())) do
             local k = cleanKey(line)
             if k ~= "" and favorites[k] == nil then
@@ -56,11 +77,13 @@ function M.new(ctx)
         return #favOrder
     end
     function lib.saveFavorites()
-        return writeFileAtomic(favPath(), function(f)
+        local ok = writeFileAtomic(favPath(), function(f)
             for _, k in ipairs(favOrder) do
                 if favorites[k] then f:write(sanitizeLine(k) .. "\n") end
             end
         end)
+        favoritesDirty = not ok
+        return ok
     end
     function lib.isFavorite(key)
         local k = cleanKey(key); return k ~= "" and favorites[k] == true
@@ -85,6 +108,7 @@ function M.new(ctx)
     -- ===== recents (newest first, unique keys, max 20) ===== --
     function lib.loadRecents()
         recents = {}; local seen = {}
+        recentsDirty = false
         for _, line in ipairs(readLines(recPath())) do
             local k = cleanKey(line)
             if k ~= "" and not seen[k] then
@@ -95,26 +119,50 @@ function M.new(ctx)
         return #recents
     end
     function lib.saveRecents()
-        return writeFileAtomic(recPath(), function(f)
+        local ok = writeFileAtomic(recPath(), function(f)
             for _, k in ipairs(recents) do f:write(sanitizeLine(k) .. "\n") end
         end)
+        recentsDirty = not ok
+        return ok
     end
     function lib.recents() local o = {}; for i, k in ipairs(recents) do o[i] = k end; return o end
     function lib.recentCount() return #recents end
     function lib.pushRecent(key)
         local k = cleanKey(key)
         if k == "" then return false end
+        -- N13: replaying the channel that is already the newest recent changes nothing,
+        -- so don't rewrite recents.txt on every channel change.
+        if recents[1] == k and not recentsDirty then return true end
         for i, x in ipairs(recents) do if x == k then table.remove(recents, i); break end end
         table.insert(recents, 1, k)
         while #recents > MAX_RECENTS do table.remove(recents) end
         lib.saveRecents()
         return true
     end
-    function lib.clearRecents() recents = {}; lib.saveRecents() end
-    function lib.clearFavorites() favorites = {}; favOrder = {}; lib.saveFavorites() end
+    function lib.clearRecents()
+        if #recents == 0 and not recentsDirty then return end -- N13: nothing to write
+        recents = {}; lib.saveRecents()
+    end
+    function lib.clearFavorites()
+        if #favOrder == 0 and not favoritesDirty then return end -- N13: nothing to write
+        favorites = {}; favOrder = {}; lib.saveFavorites()
+    end
 
-    -- ===== row view model: one row per channel key (all its lines, even non-adjacent) ===== --
+    -- ===== row view model ===== --
+    -- Channel rows: one row per (group, channel key) pair, in first-seen pair order.
+    -- A channel listed in two groups appears once under each group; both rows carry
+    -- all lines of that key (across groups) for failover. row.key is the channel
+    -- identity (favourites/recents/goodlines) and is NOT unique per row when the
+    -- channel spans groups: use row.id or (row.group, row.key) for row identity.
+    -- row.ownLines are the lines physically listed in this row's own group.
     function lib.keyOf(ch) return cleanKey(ch and (ch.key or ch.name) or "") end
+    function lib.rowId(row)
+        if not row then return nil end
+        if row.id ~= nil then return row.id end
+        local id = tostring(row.group or "未分组") .. "\0" .. tostring(row.key or "")
+        if row.perLine then id = id .. "\0" .. tostring(row.first or "") end
+        return id
+    end
     function lib.buildRows(channels, perLine)
         local rows = {}
         if perLine then
@@ -122,27 +170,46 @@ function M.new(ctx)
             for i, c in ipairs(channels or {}) do
                 local lt = c.lineTotal or 1
                 local suffix = lt > 1 and (" (" .. tostring(c.lineNo or 1) .. "/" .. tostring(lt) .. ")") or ""
-                rows[#rows + 1] = { key = lib.keyOf(c), name = (c.name or "") .. suffix, group = c.group or "未分组",
-                    first = i, last = i, count = 1, lines = { i }, perLine = true, lineNo = c.lineNo, lineTotal = lt }
+                local key = lib.keyOf(c)
+                local group = c.group or "未分组"
+                rows[#rows + 1] = { id = tostring(group) .. "\0" .. key .. "\0" .. tostring(i),
+                    key = key, name = (c.name or "") .. suffix, group = group,
+                    first = i, last = i, count = 1, lines = { i }, ownLines = { i },
+                    perLine = true, lineNo = c.lineNo, lineTotal = lt }
             end
             return rows
         end
-        -- F17: merge every line of the same channel key into one row, even when
-        -- the lines are not adjacent in the playlist. Rows keep first-seen key order.
-        -- first = first line index, last = last (highest) line index, count = #lines;
-        -- first..last is NOT a contiguous range, so lookups must use row.lines.
-        local byKey = {}
+        -- N2/F17: one row per (group, channel key) pair, in first-seen pair order.
+        -- Every line with the same key belongs to each of that channel's rows, even
+        -- when lines are non-adjacent or come from another group, so failover can use
+        -- all of them. first = first line index, last = last (highest) line index,
+        -- count = #lines; first..last is NOT a contiguous range, so lookups must use
+        -- row.lines; row.ownLines holds the lines listed under this row's own group.
+        local allLinesByKey = {}
         for i, c in ipairs(channels or {}) do
             local k = lib.keyOf(c)
-            local row = byKey[k]
+            local list = allLinesByKey[k]
+            if not list then list = {}; allLinesByKey[k] = list end
+            list[#list + 1] = i
+        end
+        local byPair = {}
+        for i, c in ipairs(channels or {}) do
+            local k = lib.keyOf(c)
+            local g = c.group or "未分组"
+            local pair = tostring(g) .. "\0" .. k
+            local row = byPair[pair]
             if row then
-                row.last = i; row.count = row.count + 1; row.lines[#row.lines + 1] = i
+                row.ownLines[#row.ownLines + 1] = i
             else
+                local all = allLinesByKey[k] or { i }
+                local lines = {}
+                for j, ci in ipairs(all) do lines[j] = ci end
                 row = {
-                    key = k, name = c.name or k, group = c.group or "未分组",
-                    first = i, last = i, count = 1, lines = { i },
+                    id = pair, key = k, name = c.name or k, group = g,
+                    first = lines[1], last = lines[#lines], count = #lines,
+                    lines = lines, ownLines = { i },
                 }
-                byKey[k] = row
+                byPair[pair] = row
                 rows[#rows + 1] = row
             end
         end
@@ -158,11 +225,31 @@ function M.new(ctx)
         end
         return tabs
     end
+    -- N9: distinct channel count per group (streams are not channels). Accepts
+    -- channel rows (either mode) or raw channels: entries are identified by
+    -- (group, key), so duplicate lines and duplicate group rows count once. Feed it
+    -- the rows the tab picker lists (allRows after hidden-group filtering).
+    function lib.groupCounts(rows)
+        local counts, seen = {}, {}
+        for _, r in ipairs(rows or {}) do
+            local g = r.group or "未分组"
+            local k = r.key
+            if k == nil then k = r.name or "" end
+            local id = tostring(g) .. "\0" .. tostring(k)
+            if not seen[id] then seen[id] = true; counts[g] = (counts[g] or 0) + 1 end
+        end
+        return counts
+    end
     -- filter rows for a tab; virtual favourites keep row order, recents follow newest-first key order
     function lib.filterRows(rows, tabId)
         local out = {}
         if tabId == "fav" then
-            for _, r in ipairs(rows or {}) do if favorites[r.key] then out[#out + 1] = r end end
+            -- favourites are keyed by channel: a channel listed in two groups appears
+            -- once in ♦收藏 (its first-seen row) while staying in both group tabs.
+            local seen = {}
+            for _, r in ipairs(rows or {}) do
+                if favorites[r.key] and not seen[r.key] then seen[r.key] = true; out[#out + 1] = r end
+            end
         elseif tabId == "recent" then
             local byKey = {}
             for _, r in ipairs(rows or {}) do if byKey[r.key] == nil then byKey[r.key] = r end end
@@ -172,12 +259,36 @@ function M.new(ctx)
         end
         return out
     end
-    -- row containing original channel index; returns row, rowIndex
-    function lib.rowAtChannel(rows, channelIndex)
+    function lib.rowAtChannel(rows, channelIndex, group)
+        if group ~= nil then
+            -- the requested group's row that physically owns this channel index
+            for ri, r in ipairs(rows or {}) do
+                if (r.group or "未分组") == group then
+                    for _, ci in ipairs(r.ownLines or r.lines or {}) do
+                        if ci == channelIndex then return r, ri end
+                    end
+                end
+            end
+            -- the requested group's row carries this index as a failover line
+            for ri, r in ipairs(rows or {}) do
+                if (r.group or "未分组") == group then
+                    for _, ci in ipairs(r.lines or {}) do
+                        if ci == channelIndex then return r, ri end
+                    end
+                end
+            end
+        end
         for ri, r in ipairs(rows or {}) do
             -- F17: rows may be non-contiguous, so test the actual line indices.
-            for _, ci in ipairs(r.lines or {}) do
+            for _, ci in ipairs(r.ownLines or r.lines or {}) do
                 if ci == channelIndex then return r, ri end
+            end
+        end
+        if group ~= nil then
+            for ri, r in ipairs(rows or {}) do
+                for _, ci in ipairs(r.lines or {}) do
+                    if ci == channelIndex then return r, ri end
+                end
             end
         end
         return nil, nil

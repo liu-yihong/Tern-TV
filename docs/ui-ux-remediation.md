@@ -1,6 +1,6 @@
 # Tern TV — UI/UX revision (UI-UX.md implementation)
 
-**Scope:** implements [UI-UX.md](../UI-UX.md) (which replaces audit U1–U13 and adds U14–U17). It builds on the audit remediation in [audit-remediation.md](audit-remediation.md) and [phase-16.md](phase-16.md). No hardware run was performed for this pass; the UI/UX §9 checks remain for the device.
+**Scope:** implements [UI-UX.md](../UI-UX.md) (which replaces audit U1–U13 and adds U14–U17). It builds on the audit remediation in [audit-remediation.md](audit-remediation.md) and [phase-16.md](phase-16.md). The revision shipped in `tern-tv-beta-20261217-uiux5` and was exercised on the NGP45HT on 2026-12-17 — see [device-uiux-20261217.md](device-uiux-20261217.md); the user's physical pass covered the remaining UI-UX §9 checks (real controller, readability, HDMI margins, first-time button map, Wi-Fi-off stall). Findings raised by the second audit of that build are tracked in [audit2-remediation.md](audit2-remediation.md).
 
 ## Design system
 
@@ -40,7 +40,7 @@
 
 ## Verification
 
-- Off-device LuaJIT harness: **118/118 pass** via `tests/run_tests.py` — 64 audit tests, 36 UI/UX & extra-coverage tests, 18 module tests. The tests run the real `src/*.lua` with the mpv stub and were updated to the revised screens/controls/wording; the 36 extras include retro playback-overlay checks for amber and mono.
-- `tests/run_baseline.py`: the 64-test audit suite against the pre-fix `src/` snapshot gives 4 passed / 55 failed / 5 errors.
-- Device scripts `spike/p4b_regression.sh` and `spike/p11_feature_regression.sh` were updated for tabbed settings, the new SELECT cycle and row positions; they were not run in this sandbox.
+- Off-device LuaJIT harness at the time of the UI/UX revision: **118/118 pass** via `tests/run_tests.py` — 64 audit tests, 36 UI/UX & extra-coverage tests, 18 module tests. The tests run the real `src/*.lua` with the mpv stub and were updated to the revised screens/controls/wording; the 36 extras include retro playback-overlay checks for amber and mono. Later AUDIT-2 work adds `tests/test_audit2.py`; the current totals and commands are in the [README](../README.md#verification).
+- `tests/run_baseline.py`: the 64-test audit suite against the pre-audit snapshots in `tests/baseline/` gives 4 passed / 55 failed / 5 errors.
+- Device scripts `spike/p4b_regression.sh` and `spike/p11_feature_regression.sh` were updated for tabbed settings, the new SELECT cycle and row positions; on the device on 2026-12-17 they ran **16/16** and **24/24** PASS after their stale expectations/timings were fixed (device report).
 - **Device pass 2026-12-17:** see [device-uiux-20261217.md](device-uiux-20261217.md). The screens, playback/overlay/failure/first-run/settings/add-source flows, fast zapping and amber retro theme were exercised on the NGP45HT; p4b = 16/16 and p11 = 24/24. The pass caught and fixed three real-device issues the stub could not: L1/R1 page crash, real-mpv events without entry ids leaving the connecting card up, and tab-strip overflow / retro heart glyph. A second pass then rewrote the retro playback overlay (it had been left on the old 10-row wording), tested a malformed UTF-8 playlist and dead-script START fallback, completed the first-run download end-to-end in an isolated source dir, ran gptokeyb virtual-pad probes, and soaked playback for 10 minutes (same PID, no errors; RSS +5.0 MB, 66.5% one core, 58.5–60.2 °C). The user's physical checks covered the real controller, readability/margins, first-time button map and Wi-Fi-off stall. All items requested for the handheld have now been exercised; first-run cancel/partial-failure were not re-run on hardware. No mockup is claimed as a device screenshot.

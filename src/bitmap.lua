@@ -41,6 +41,18 @@ local M = { W = W, H = H, VW = VW, VH = VH, PAL = PAL }
 local Canvas = {}
 Canvas.__index = Canvas
 
+-- N11: every retro frame used to allocate a new 0.75 MB pix buffer and a new
+-- 3.15 MB output buffer (3.9 MB per key press).  Rendering is strictly
+-- one-frame-at-a-time, so reuse one pair of module-level buffers instead.
+local SHARED_PIX, SHARED_OUT = nil, nil
+local function shared_buffers()
+  if not SHARED_PIX then
+    SHARED_PIX = ffi.new("uint32_t[?]", VW * VH)
+    SHARED_OUT = ffi.new("uint32_t[?]", W * H)
+  end
+  return SHARED_PIX, SHARED_OUT
+end
+
 local function c32(rgb)
   return bit.bor(rgb[3], bit.lshift(rgb[2], 8), bit.lshift(rgb[1], 16), bit.lshift(255, 24))
 end
@@ -50,8 +62,7 @@ function M.new(theme, opts)
   local self = setmetatable({ pal = pal, theme = theme or "dos386",
     glyphs = ((theme == "mono" and FUSION) or UNIFONT),
     scanlines = (opts and opts.scanlines) or false }, Canvas)
-  self.pix = ffi.new("uint32_t[?]", VW * VH)
-  self.out = ffi.new("uint32_t[?]", W * H)
+  self.pix, self.out = shared_buffers()
   local cols = {}
   for k, v in pairs(pal) do cols[k] = c32(v) end
   self.cols = cols

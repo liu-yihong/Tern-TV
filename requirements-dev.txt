@@ -1,0 +1,11 @@
+# Python dependencies for the off-device test harness (tern-tv/tests).
+#
+# From the repository root:
+#     python -m pip install -r requirements-dev.txt
+#     python tests/run_tests.py
+#
+# lupa 2.9 ships LuaJIT 2.1 (imported as lupa.luajit21), which runs the real
+# src/*.lua under tests/mp_stub.lua. No mpv, LuaJIT binary, network or device
+# is needed. If a local copy of lupa is already present in <workspace>/.tools/
+# lupa (the original dev layout), the harness uses it as a fallback.
+lupa==2.9

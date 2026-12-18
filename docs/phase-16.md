@@ -1,6 +1,6 @@
 # Tern TV — Phase 16: audit remediation (2026-12-17)
 
-**Status: implementation complete off-device.** This pass works through the external audit in [AUDIT.md](../AUDIT.md). Every finding has a code/doc disposition in [audit-remediation.md](audit-remediation.md); items that need the NGP45HT or a wider legal/release review are called out there rather than claimed as device-verified.
+**Status: implementation complete; device pass recorded 2026-12-17.** This pass works through the external audit in [AUDIT.md](../AUDIT.md). Every finding has a code/doc disposition in [audit-remediation.md](audit-remediation.md); items that need the NGP45HT or a wider legal/release review are called out there rather than claimed as device-verified. The UI/UX follow-up was implemented in full ([ui-ux-remediation.md](ui-ux-remediation.md)) and exercised on the NGP45HT ([device-uiux-20261217.md](device-uiux-20261217.md)). The second audit of that build is tracked in [audit2-remediation.md](audit2-remediation.md).
 
 ## What changed
 
@@ -15,7 +15,7 @@
 - **F9** sources list `.m3u/.m3u8/.txt`; local and downloaded sources are parsed and rejected if empty/HTML; curl and wget exit statuses are both enforced by the updater.
 - **F10** settings, goodlines, resume, cache, favourites and recents write via `.tmp` + rename; tern.log is trimmed at startup to a bounded tail; volume saves 2 s after the last change.
 - **F11** resume keeps URL first for compatibility, then `key=` and `group=`; it falls back to key+group and then key when addresses or groups change.
-- **F12** launcher adds `--demuxer-max-bytes=32MiB --demuxer-max-back-bytes=0` (device soak still to repeat).
+- **F12** launcher adds `--demuxer-max-bytes=32MiB --demuxer-max-back-bytes=0`; the 10-minute 1080p hardware soak on 2026-12-17 showed the same PID, no errors/failover, RSS +5.0 MB, 66.5% of one core and 58.5–60.2 °C (device report §5; a longer soak is still optional).
 - **F13** playlist URLs are restricted to streaming schemes (`http(s), rtmp(s/t/e), rtsp(s), rtp, udp, srt, mms(h/t)`); `file/av/edl/...` never reach mpv.
 - **F14** `THIRD_PARTY.md` covers modified gptokeyb, the mpv/FFmpeg bundle build/patches, fonts and source availability; it ships in the release.
 - **F15** hidden-group values use backslash escaping for `|` and `\\`, while old unescaped settings still parse.
@@ -35,11 +35,12 @@ The audit-pass UI was superseded by the full `UI-UX.md` implementation. See [ui-
 
 See [audit-remediation.md](audit-remediation.md) for the per-finding evidence table. Off-device suite:
 
+At the end of Phase 16 (the UI/UX revision added further changes and tests; current totals are in the [README](../README.md#verification)):
 - `tests/test_audit.py`: **64/64 pass** after updating to the revised UI/UX controls and wording.
 - `tests/test_modules.py`: **18/18 pass** (parser, cache, library grouping, bitmap FFI).
 - `tests/test_extras.py`: **36/36 pass** (fonts/palette/tabbed settings/analog safety/drafts/empty wording/retro overlays/etc.).
 - Combined: **118/118 pass** via `tests/run_tests.py`.
-- `tests/run_baseline.py`: the 64-test audit suite against the original `src/` snapshot gives 4 passed / 55 failed / 5 errors — the tests exercise the reported regressions, not current behaviour.
+- `tests/run_baseline.py`: the 64-test audit suite against the original `src/` snapshots now kept in `tests/baseline/` gives 4 passed / 55 failed / 5 errors — the tests exercise the reported regressions, not current behaviour.
 - Device pass 2026-12-17 (plus follow-up): see [device-uiux-20261217.md](device-uiux-20261217.md). The UI/UX screens, playback/failure/first-run/settings flows, retro amber, the updated p4b/p11 regressions, the 10-min soak, malformed-playlist/START fallback and virtual-pad probes were exercised; the user's physical pass covered the real controller, readability/margins, first-time button map and Wi-Fi-off stall.
 
 ## Known limits / deferred
@@ -48,4 +49,4 @@ See [audit-remediation.md](audit-remediation.md) for the per-finding evidence ta
 - `UI-UX.md` was implemented in the follow-up UI/UX revision: shared `src/ui.lua` primitives, 13-row channel list/side panel, 4-tab settings, fast zapping, connecting/buffering/failure cards and new wording. See [ui-ux-remediation.md](ui-ux-remediation.md); mockups are references, not device screenshots.
 - PortMaster packaging (port.json, 640×480 layout, portable paths, control.txt) is a separate wider-release track and was not attempted.
 - Legal review of streaming-list rights in F14 is the maintainer's decision; `THIRD_PARTY.md` is a factual notice, not legal advice.
-- F12's buffer-size soak and F2's real Wi-Fi-off behaviour are still device checks.
+- F12's 10-minute buffer soak and F2's real Wi-Fi-off behaviour were covered by the 2026-12-17 device pass ([device-uiux-20261217.md](device-uiux-20261217.md) §4–§5; the Wi-Fi-off evidence is the user's physical test). A longer F12 soak remains optional, and first-run cancel/partial-failure variants were not re-run on hardware. The licence-text gaps in `THIRD_PARTY.md` §2.6 (MPP, libdrm, libdisplay-info, per-library runtime texts, and the modified gptokeyb vendor source) remain open before wider publication — AUDIT-2 N16.

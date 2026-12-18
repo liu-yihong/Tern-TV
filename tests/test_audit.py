@@ -257,7 +257,18 @@ class TestF2StreamRecovery(AuditTestCase):
         h.advance(3.2)
         h.set_prop("paused-for-cache", True)
         h.advance(12.2)
-        self.assertIn("Alpha 暂时无法播放", plain(h.screen))
+        # AUDIT-2 N4: with no other line to try the card keeps its promise: it
+        # waits up to 60 s (not 12 s) and says so on the card.
+        text = plain(h.screen)
+        self.assertIn("网络较慢，正在缓冲", text)
+        self.assertIn("正在等待信号恢复，60 秒后停止", text,
+                      "the single-line / auto-failover-off card should state the 60 s wait limit")
+        self.assertNotIn("Alpha 暂时无法播放", text,
+                         "must not give up after 12 s while the only line is still waiting")
+        self.assertNotIn("秒后自动换到线路", text, "no line-switch countdown when there is no other line to try")
+        self.assertEqual(h.loads(), [ALPHA[0]])
+        h.advance(48.0)  # ~60 s total
+        self.assertIn("Alpha 暂时无法播放", plain(h.screen), "should give up after the 60 s wait limit")
         self.assertNotIn("网络较慢，正在缓冲", h.screen)
         for label in ("重新连接", "播放下一个频道", "返回列表"):
             self.assertIn(label, h.screen)
@@ -542,6 +553,7 @@ class TestF5StaleEvents(AuditTestCase):
         h.emit_start_file(eid2)
         # zap to Beta line 1
         h.press("R1")
+        h.advance(0.45)  # AUDIT-2 N5: a D-pad press loads after 0.4 s without another press
         self.assertEqual(h.last_load, BETA[0])
         eid3 = h.entry_id()
         # old channel fails just as the new channel starts loading (before its start-file)
@@ -560,6 +572,7 @@ class TestF5StaleEvents(AuditTestCase):
         h.press("A")
         eid1 = h.emit_start_file()
         h.press("R1")  # zap to Beta before Alpha loads
+        h.advance(0.45)  # AUDIT-2 N5: zapping opens the new stream after 0.4 s quiet
         eid2 = h.entry_id()
         self.assertEqual(h.last_load, BETA[0])
         h.emit_start_file(eid2)
@@ -743,8 +756,8 @@ class TestF8RecentsOrderAndFavouriteTarget(AuditTestCase):
         expected = [CCTV[1], CCTV[0], CCTV[3], CCTV[2]]  # CCTV-2, CCTV-1, CCTV-4, CCTV-3
         for want in expected:
             h.press("L1")
+            h.advance(0.45)  # AUDIT-2 N5: a D-pad/L1 press loads after 0.4 s of quiet
             self.assertEqual(h.last_load, want, "recents order changed under the zapping cursor; loads=%r" % h.loads())
-            h.advance(0.55)  # let the fast-zap window close before the next press
 
     def test_list_y_uses_current_selection(self):
         h = self.boot(DEFAULT_PLAYLIST, recents=["CCTV-1", "CCTV-2", "CCTV-3", "CCTV-4"])
@@ -806,7 +819,10 @@ class TestF10StateDurability(AuditTestCase):
         self.assertIn("TAIL_MARKER_LAST", new_log, "trim must keep the newest tail")
         first = new_log.splitlines()[0]
         self.assertRegex(first, r"^\d\d-\d\d \d\d:\d\d:\d\d ", "trimmed log must start on a whole line")
-        self.assertIn("Tern TV Phase 1 start", new_log)
+        # AUDIT-2 N15: the startup log names the app build, not the old developer phase label.
+        self.assertRegex(new_log, r"Tern TV 2026\.\d\d\.\d\d \(uiux\d+\) start — source=",
+                         "startup log should carry the app version/build, not 'Phase 1 start'")
+        self.assertNotIn("Phase 1 start", new_log)
         self.assertTrue(h.renames_to("tern.log"), "log trim should rewrite atomically via rename")
         self.assertTrue(h.file_writes("tern.log.tmp"))
 
@@ -1221,26 +1237,41 @@ class TestU9PlaybackControls(AuditTestCase):
         h = self.boot(MULTILINE_PLAYLIST)
         self._play_alpha(h)
         h.press("DOWN")
+        h.advance(0.45)  # AUDIT-2 N5: zapping waits 0.4 s of quiet before loading
         self.assertEqual(h.last_load, BETA[0], "DOWN during playback should go to the next channel")
         self.assertNotIn("播放信息", h.screen, "DOWN must no longer toggle the info card")
-        h.advance(0.55)  # leave the fast-zap window before pressing again
         h.press("UP")
+        h.advance(0.45)
         self.assertEqual(h.last_load, ALPHA[0], "UP during playback should go to the previous channel")
         self.assertNotIn("播放信息", h.screen, "UP must no longer toggle the info card")
 
-    def test_fast_zap_loads_first_press_and_coalesces_burst(self):
+    def test_dpad_zap_waits_for_quiet_and_coalesces_held_repeat(self):
         h = self.boot(MULTILINE_PLAYLIST)
         self._play_alpha(h)
         self.assertEqual(h.loads(), [ALPHA[0]])
-        h.press("DOWN")  # first press: Beta loads at once
-        self.assertEqual(h.last_load, BETA[0])
-        h.press("DOWN"); h.press("DOWN")  # Gamma, Alpha within 0.5 s -> coalesced
-        self.assertEqual(h.last_load, BETA[0], "intermediate presses in a burst must not load a stream")
+        # AUDIT-2 N5: a press only updates the banner at once; the stream opens
+        # after 0.4 s without another press.
+        h.press("DOWN")
+        self.assertEqual(h.loads(), [ALPHA[0]], "a single press must not open a stream immediately")
+        self.assertIn("Beta", plain(h.screen), "the banner should preview the pending channel at once")
+        h.advance(0.35)
+        self.assertEqual(h.loads(), [ALPHA[0]], "no load before the 0.4 s quiet window has passed")
+        h.advance(0.1)
+        self.assertEqual(h.last_load, BETA[0], "after 0.4 s quiet the press should load the next channel")
         self.assertEqual(h.loads(), [ALPHA[0], BETA[0]])
-        self.assertIn("Alpha", plain(h.screen), "the pending channel name should already be shown")
-        h.advance(0.55)
-        self.assertEqual(h.last_load, ALPHA[0], "only the last channel of the burst should load after 0.5 s")
-        self.assertEqual(h.loads(), [ALPHA[0], BETA[0], ALPHA[0]])
+        # A held D-pad repeats before the quiet window ever closes: only the last
+        # channel should open, once. 20 repeats at 0.07 s from Beta (2) lands on
+        # Alpha (1) in the frozen [Alpha, Beta, Gamma] zapping order.
+        for _ in range(20):
+            h.press("DOWN")
+            h.advance(0.07)
+        self.assertEqual(h.loads(), [ALPHA[0], BETA[0]],
+                         "a held D-pad must not open a stream for every key repeat")
+        self.assertIn("Alpha", plain(h.screen), "the banner should already show the pending channel")
+        h.advance(0.4)
+        self.assertEqual(h.last_load, ALPHA[0], "only the last channel of the hold should load")
+        self.assertEqual(h.loads(), [ALPHA[0], BETA[0], ALPHA[0]],
+                         "the whole held repeat should cause exactly one load")
 
     def test_left_right_switch_lines(self):
         h = self.boot(MULTILINE_PLAYLIST)

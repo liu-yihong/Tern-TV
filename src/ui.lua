@@ -84,7 +84,9 @@ function U.list(out, x, y, w, pitch, show, items, focus, top, opt)
   for i = top, math.min(#items, top + show - 1) do
     local it, ry, on = items[i], y + (i - top) * pitch, i == focus
     if on then U.rect(out, x, ry, w - bar, pitch, T.focusBg) end
-    local fg, vfg = on and T.focusFg or T.text, on and T.focusFg or (opt.arrows and T.accent or T.dim)
+    local muted = (not on) and it.dim
+    local fg = on and T.focusFg or (muted and T.dim or T.text)
+    local vfg = on and T.focusFg or (muted and T.dim or (opt.arrows and T.accent or T.dim))
     local cy, tx, vw = ry + pitch / 2, x + 14, 0
     if opt.numbers then U.text(out, x + 62, cy, tostring(i), U.SIZE.small, on and T.focusFg or T.dim, 6); tx = x + 78 end
     local label = it.label or it[1] or ""
@@ -107,13 +109,17 @@ end
 -- hints = { { "A", "播放" }, ... }; drops from the end until the row fits
 function U.hints(out, x, y, w, hints, centre)
   local S, T = U.SIZE.small, U.T
-  local function total(n) local t = 0; for i = 1, n do t = t + U.width(hints[i][1] .. " " .. hints[i][2], S) + (i > 1 and 28 or 0) end; return t end
+  local GAP = 22 -- AUDIT-2 UX1: 28 px made the 8 add-source actions overflow 976 px.
+  local function total(n) local t = 0; for i = 1, n do t = t + U.width(hints[i][1] .. " " .. hints[i][2], S) + (i > 1 and GAP or 0) end; return t end
   local n = #hints; while n > 1 and total(n) > w do n = n - 1 end
+  -- Audit UX1: expose fit information so tests can fail if any hint bar cuts
+  -- an action instead of silently dropping it.
+  U.last_hints = { shown = n, requested = #hints, needed = total(#hints), width = w }
   local cx = centre and x + (w - total(n)) / 2 or x
   for i = 1, n do
     local k, v = hints[i][1], hints[i][2]
     U.text(out, cx, y, k, S, T.focusBg, 4, true); cx = cx + U.width(k .. " ", S)
-    U.text(out, cx, y, v, S, T.text, 4); cx = cx + U.width(v, S) + 28
+    U.text(out, cx, y, v, S, T.text, 4); cx = cx + U.width(v, S) + GAP
   end
   return n, total(n)
 end

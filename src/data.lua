@@ -28,6 +28,21 @@ M.isAllowedURL = isAllowedURL
 -- F10: write via a temp file in the same directory and rename over the target,
 -- so a power loss can never leave a half-written state/cache file. On Windows
 -- os.rename cannot replace an existing file, hence the remove+rename fallback.
+-- N7: flush the temp file to the card before the rename (exfat has no journal).
+-- LuaJIT FFI; silently a no-op when ffi/fsync is unavailable (e.g. Windows).
+local function fsyncFile(path)
+    local ok, ffi = pcall(require, "ffi")
+    if not ok or not ffi then return false end
+    pcall(ffi.cdef, "int open(const char *pathname, int flags, ...); int fsync(int fd); int close(int fd);")
+    local okAll, synced = pcall(function()
+        local fd = ffi.C.open(path, 0) -- O_RDONLY
+        if fd == nil or fd < 0 then return false end
+        local okSync = pcall(function() return ffi.C.fsync(fd) end)
+        pcall(function() return ffi.C.close(fd) end)
+        return okSync
+    end)
+    return okAll and synced == true
+end
 local function writeFileAtomic(path, writeBody)
     local tmp = path .. ".tmp"
     local f = io.open(tmp, "w")
@@ -35,6 +50,7 @@ local function writeFileAtomic(path, writeBody)
     local ok = pcall(writeBody, f)
     local closed = f:close()
     if not ok or closed == nil then os.remove(tmp); return false end
+    fsyncFile(tmp) -- N7: data must reach the card before the rename
     if os.rename(tmp, path) then return true end
     if package.config:sub(1, 1) == "\\" then
         os.remove(path)
@@ -346,6 +362,26 @@ function M.new(ctx)
         return channels
     end
 
+    -- N6: fast channel count from an existing cache header (first 5 lines only).
+    -- Returns the cached count when the header matches this source (same checks as
+    -- loadCache), else nil. Never parses the playlist and never logs, so the source
+    -- list can show counts without loading channels on the UI thread.
+    local function cacheCount(sf)
+        local f = io.open(cachePath(sf), "r")
+        if not f then return nil end
+        local ver = tonumber(f:read("*l"))
+        local cachedPath = f:read("*l")
+        local cachedMtime = tonumber(f:read("*l"))
+        local cachedSize = tonumber(f:read("*l"))
+        local count = tonumber(f:read("*l"))
+        f:close()
+        if ver ~= CACHE_VERSION then return nil end
+        if cachedPath ~= sanitizeLine(sf.file) then return nil end
+        if cachedMtime ~= (sf.mtime or 0) then return nil end
+        if cachedSize ~= (sf.size or 0) then return nil end
+        if not count or count < 0 then return nil end
+        return count
+    end
     return {
         sanitizeLine = sanitizeLine,
         sanitizeHeaderValue = sanitizeHeaderValue,
@@ -360,6 +396,7 @@ function M.new(ctx)
         cachePath = cachePath,
         saveCache = saveCache,
         loadCache = loadCache,
+        cacheCount = cacheCount,
     }
 end
 

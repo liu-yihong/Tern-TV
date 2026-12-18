@@ -76,7 +76,10 @@ class TestF15GroupPipe(AuditTestCase):
         self.assertNotIn("Pipe-1", h.screen)
         # legacy unescaped values still parse; unhide restores the channel
         open_settings(h, "list")
-        h.press("DOWN", 2); h.press("A"); h.press("A")
+        h.press("DOWN", 2); h.press("A")
+        # UX10: hidden rows move to the end of the list, so the hidden A|B row
+        # is now the second row (visible Z comes first); move down to it.
+        h.press("DOWN"); h.press("A")
         h.press("B"); h.press("B"); h.press("B")
         self.assertEqual((h.read_home("settings.txt") or "").split("hide_groups=", 1)[1].splitlines()[0], "")
         h.press("LEFT")  # back from the still-current Z tab to the restored A|B tab
@@ -90,9 +93,16 @@ class TestF18HardwareLabels(AuditTestCase):
         h.set_prop("hwdec-current", "rkmpp-copy")
         h.press("START"); h.press("DOWN", 3); h.press("A")  # About
         text = plain(h.screen)
-        self.assertIn("Phase 16", text)
+        # AUDIT-2 UX7: About is for viewers: Tern TV's own version/build, then
+        # the player version, decoder, data folder, sources and licence pointer.
+        self.assertRegex(text, r"Tern TV 2026\.\d\d\.\d\d \(uiux\d+\)",
+                         "About should lead with the Tern TV app version/build")
+        self.assertNotIn("Phase 16", text, "old developer phase label should be gone from About")
+        self.assertNotIn("v0.42.0-UNKNOWN", text, "the mpv version must not pose as the app version")
+        self.assertIn("播放器 mpv", text, "About should label the player separately")
         self.assertIn("当前解码: 硬件解码 (rkmpp-copy)", text)
         self.assertNotIn("软件解码", text)
+        self.assertIn("开源许可见 THIRD_PARTY.md", text)
         h.press("B"); h.press("UP"); h.press("A")  # menu -> settings (play tab)
         h.press("DOWN", 5)  # 硬件解码（实验）
         text = plain(h.screen)
@@ -234,7 +244,7 @@ class TestU17FlagLabels(AuditTestCase):
 
 
 class TestU8WaitingAndFailure(AuditTestCase):
-    def test_connecting_card_delays_and_shows_elapsed_and_cancel_hint(self):
+    def test_connecting_card_delays_and_shows_elapsed_and_back_hint(self):
         h = self.boot(MULTILINE_PLAYLIST, settings=FAST)
         h.press("A")
         self.assertNotIn("正在连接", plain(h.screen), "connecting card must be delayed by 0.3 s")
@@ -244,8 +254,9 @@ class TestU8WaitingAndFailure(AuditTestCase):
         self.assertIn("正在连接 Alpha", text)
         self.assertRegex(text, r"线路 1/3，已等待 0 秒（最多 10 秒）")
         self.assertIn("B", lines_)
-        self.assertIn("取消", lines_)
-        self.assertNotIn("B 取消", text, "hints are separate key/action text runs, not one string")
+        # AUDIT-2 UX12: B on the connecting card is 返回列表 (same action as buffering).
+        self.assertIn("返回列表", lines_)
+        self.assertNotIn("B 返回列表", text, "hints are separate key/action text runs, not one string")
         self.assertIn("换下一条线路", text, "multi-line channels should offer the next-line hint")
         self.assertNotIn("最长 10 秒", text)
         self.assertNotIn("按 B 取消", text)
@@ -390,7 +401,7 @@ class TestSettingsTabsAndToggle(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST)
         open_settings(h, "play")
         play = lines(h)
-        for label in ("自动换线", "连接超时", "画面比例", "码率上限", "解码策略", "硬件解码（实验）"):
+        for label in ("自动换线", "连接超时", "画面比例", "码率上限", "卡顿时降低画质", "硬件解码（实验）"):
             self.assertIn(label, play)
         self.assertIn("不限", play, "bitrate cap value should read 不限, not 最高")
         self.assertNotIn("清晰度上限", play, "the cap is a bitrate cap, not a resolution selector")
@@ -566,7 +577,7 @@ class TestRetroPlaybackOverlay(AuditTestCase):
                 text = plain(h.screen)
                 self.assertIn("正在连接 Alpha", text)
                 self.assertRegex(text, r"线路 1/3，已等待 0 秒（最多 10 秒）")
-                self.assertIn("B 取消", text)
+                self.assertIn("B 返回列表", text)
                 self.assertIn("换下一条线路", text)
                 self.assertNotIn("B/START", h.screen)
                 self.assertNotIn("最长 10 秒", text, "old connecting wording should be gone")
@@ -614,7 +625,7 @@ class TestRetroPlaybackOverlay(AuditTestCase):
                 text = plain(h.screen)
                 self.assertIn("网络较慢，正在缓冲", text)
                 self.assertRegex(text, r"\d+ 秒后自动换到线路 2")
-                self.assertIn("B 返回", text)
+                self.assertIn("B 返回列表", text)
                 self.assertIn("现在换线", text)
                 self.assertNotIn("缓冲中", text, "old 缓冲中… wording should be gone")
                 h.set_prop("paused-for-cache", False)
@@ -624,7 +635,7 @@ class TestRetroPlaybackOverlay(AuditTestCase):
                 ls = lines(h)
                 self.assertIn("已暂停", ls, "paused card title should be its own line (new card layout)")
                 self.assertIn("A 继续", plain(h.screen))
-                self.assertIn("B 返回", plain(h.screen))
+                self.assertIn("B 返回列表", plain(h.screen))
                 h.press("A")  # resume
                 self.assertNotIn("已暂停", plain(h.screen))
                 h.press("R2")  # volume 80 -> 85

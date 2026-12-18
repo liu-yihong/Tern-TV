@@ -1,0 +1,56 @@
+name: Tests
+
+# Off-device regression suite (tern-tv/tests) on every push and pull request.
+# No device, mpv, network playlist or release artifact is involved: the suite
+# runs the real src/*.lua inside lupa's LuaJIT 2.1 with a deterministic mpv stub.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  off-device-tests:
+    name: Off-device tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install test dependency (lupa 2.9 / LuaJIT 2.1)
+        run: python -m pip install --disable-pip-version-check -r requirements-dev.txt
+
+      - name: Run the off-device test suite
+        run: python tests/run_tests.py
+
+      # The snapshots in tests/baseline/ are the pre-audit code, so this run is
+      # expected to fail many tests. --expect-regressions exits 0 only when the
+      # suite still catches at least one regression there.
+      - name: Run the audit suite against the pre-audit baseline
+        run: python tests/run_baseline.py --expect-regressions
+
+      - name: Upload baseline result on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-results-python-${{ matrix.python-version }}
+          path: tests/baseline_results.txt
+          if-no-files-found: ignore
+          retention-days: 7

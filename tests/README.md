@@ -1,21 +1,29 @@
 # Tern TV off-device test harness
 
-Deterministic regression tests for the audit and UI/UX findings. They run the **real** `tern-tv/src/*.lua` inside lupa's LuaJIT 2.1 runtime (`.tools/lupa`) with a fake mpv Lua API (`mp_stub.lua`). No mpv, no network and no `/storage/roms` path is needed; each test gets a fresh scratch HOME/playlist/source dir under `tern-tv/tests/.tmp/`.
+Deterministic regression tests for the AUDIT.md / AUDIT-2 findings and the UI/UX rules. They run the **real** `tern-tv/src/*.lua` inside lupa's LuaJIT 2.1 runtime with a fake mpv Lua API (`mp_stub.lua`). No mpv, no network and no `/storage/roms` path is needed; each test gets a fresh scratch HOME/playlist/source dir under `tern-tv/tests/.tmp/`.
 
 ## How to run
 
-From the workspace root (the runner self-adds `.tools/lupa` when present):
+From the repository root (a clean clone needs only the one dev dependency):
 
-```powershell
-$env:PYTHONPATH = "$PWD/.tools/lupa"
-python tern-tv/tests/run_tests.py             # all 118 tests
-python tern-tv/tests/test_audit.py -v        # 64 audit tests
-python tern-tv/tests/test_extras.py -v       # 36 UI/UX + extra coverage tests
-python tern-tv/tests/test_modules.py -v      # 18 module tests
-python tern-tv/tests/run_baseline.py          # audit suite vs pre-fix .orig snapshots
+```sh
+python -m pip install -r requirements-dev.txt
+python tests/run_tests.py                 # all 152 tests
+python tests/test_audit.py -v             # 64 audit tests
+python tests/test_extras.py -v            # 36 UI/UX + extra coverage tests
+python tests/test_modules.py -v           # 18 module tests
+python tests/test_audit2.py -v            # 12 AUDIT-2 regression tests
+python tests/test_audit2_low.py -v        # 22 AUDIT-2 low/UX regression tests
+python tests/run_baseline.py              # audit suite vs pre-audit snapshots
 ```
 
-`PYTHONPATH` may be omitted: `lua_harness.py` appends `<repo>/.tools/lupa` to `sys.path` if needed.
+`requirements-dev.txt` pins `lupa==2.9`, which bundles LuaJIT 2.1 (imported as `lupa.luajit21`). If lupa is already present at `<workspace>/.tools/lupa` (the original dev layout, outside the repo), `lua_harness.py` still falls back to it; `PYTHONPATH` is not needed once `requirements-dev.txt` is installed.
+
+On Windows PowerShell the default `python` and `py` command both work; the commands are otherwise the same. CI runs these commands on `ubuntu-latest` for Python 3.11 and 3.13 (see below).
+
+`run_baseline.py` runs only `test_audit.py` against the pre-audit snapshots. Failures there are expected (the snapshots are the old code). It exits 1 for that normal outcome; `--expect-regressions` flips it to exit 0 only when the snapshots still produce at least one failure or error (CI uses that). Other options: `--baseline-dir DIR`, `--results FILE`.
+
+The same checks run in GitHub Actions on every push, pull request and manual dispatch: `.github/workflows/tests.yml` (ubuntu-latest, Python 3.11 + 3.13) installs `requirements-dev.txt`, runs `python tests/run_tests.py` and `python tests/run_baseline.py --expect-regressions`.
 
 ## Files
 
@@ -23,12 +31,15 @@ python tern-tv/tests/run_baseline.py          # audit suite vs pre-fix .orig sna
 |---|---|
 | `mp_stub.lua` | Deterministic fake mpv API: key bindings, events, property observers, timers (fake `/proc/uptime` follows the fake clock), overlays, commands, async subprocess, `mp.utils.file_info`, instrumented `io.open`/`os.rename`/`os.execute`/`io.popen`. |
 | `lua_harness.py` | `LuaHarness` + `HarnessTestCase`: temp HOME, env, fixtures, `.press()`, `.emit_*()`, `.advance()`, `.screen`/`.plain_overlay()`, `.logs`, `.loads()`, `.async_calls`/`.complete_subprocess()`, write-audit helpers. |
-| `test_audit.py` | 64 tests covering the audit fixes plus the UI-UX control/screen semantics (fast zapping, SELECT cycle, first-run, failure, buffering, L1/R1 paging, real-mpv no-id events). |
-| `test_extras.py` | 36 tests for fonts/palette/static files, tabbed settings, analog safety, drafts/shortcuts, U17 labels, empty wording, confirms, F4 progress, U8 cards, U10 geometry, retro playback overlays (amber/mono). |
-| `test_modules.py` | 18 focused module tests (parser, allowlist, atomic cache, row grouping, bitmap FFI). |
+| `test_audit.py` | 64 tests covering the first-audit (`AUDIT.md`) fixes plus the UI-UX control/screen semantics (fast zapping with the AUDIT-2 0.4 s quiet window, the single-line 60 s buffering wait, SELECT cycle, first-run, failure, buffering, L1/R1 paging, real-mpv no-id events, startup log). |
+| `test_audit2.py` | 12 tests for the second audit (`AUDIT-2.md`): N1 long-session recovery (2), N2 channel in two groups and cross-group failover (3), N3 hint-bar panel (1), UX1 hint bars never truncated (4, incl. retro), UX4 glyph atlases (2). |
+| `test_audit2_low.py` | 22 further AUDIT-2 tests: N6 source-list counts (1), N9 group counts (1), N10 SELECT cycle (1), N12/UX2 info card (3), N13 write amplification (2), UX3 connecting cover (1), UX5 retro first run/hints (2), UX6 empty lists (2), UX7 About (2), UX8 content-sized panels (1), UX9 group display (1), UX10 hidden groups (1), UX11 add-source geometry/hint order (2), UX12 wording (2). |
+| `test_extras.py` | 36 tests for fonts/palette/static files, tabbed settings, analog safety, drafts/shortcuts, U17 labels, empty wording, confirms, F4 progress, U8 cards, U10 geometry, retro playback overlays (amber/mono), About (UX7), hidden-group ordering (UX10) and the AUDIT-2 wording changes. |
+| `test_modules.py` | 18 focused module tests (parser, allowlist, atomic cache, row grouping incl. per-(group, channel) rows and group counts, logical row/failover, bitmap FFI/canvas). |
 | `run_tests.py` | Runs all `test_*.py`. |
-| `run_baseline.py` | Builds `tests/.tmp/baseline_src` from `.tools/*.orig.lua` and runs the 64-test audit suite against the shipped code. |
-| `baseline_results.txt` | Recorded baseline: 4 pass / 55 fail / 5 error for the 64-test audit suite. |
+| `run_baseline.py` | Builds `tests/.tmp/baseline_src` from `tests/baseline/*.orig.lua` plus the other live `src/*.lua` and runs the 64-test audit suite against the pre-audit code. |
+| `baseline/` | The four immutable pre-audit snapshots (`tv.orig.lua`, `data.orig.lua`, `library.orig.lua`, `bitmap.orig.lua`) and their [provenance/hashes](baseline/README.md). |
+| `baseline_results.txt` | Recorded baseline: **4 pass / 55 fail / 5 errors** for the 64-test audit suite. |
 
 ## Driving the app
 
@@ -54,15 +65,19 @@ Key details tests rely on:
 - I/O is wrapped: writes/renames are logged; `ls -1` uses `h.tv_names`; `os.execute` never runs a real shell; `/storage/roms/TV/` maps to the temp TV dir.
 - `mp.utils.file_info` returns real `{mtime,int,size}` for fixtures.
 - Overlays: `h.screen` = main ASS overlay; `h.volume_screen` = volume OSD. Modern `U.text` splits Latin/CJK into separate ASS font runs, so use `plain()` / `h.plain_overlay()` for mixed-language assertions.
+- Zaps load after **0.4 s without another press** (AUDIT-2 N5): tests that press UP/DOWN/L1/R1 and expect a load advance ~0.45 s. The buffering card waits 60 s when there is no other line to try (N4); multi-line rows still switch at 12 s.
 
-## Coverage (118 tests)
+## Coverage (152 tests)
 
-- **Audit core (`test_audit.py`, 64):** F1 cache, F2 EOF/stall recovery (1 s buffering card + countdown), F3 malformed/parse fallback, F4 async add/update/cancel/validation, F5/F6 entry identity and playback-restart (including real-mpv events without entry ids), F7/F8 feedback/recents/fast zap, F10 durability, F11 resume fallback, F13 URL allowlist, F16/F17 grouping/failover, U3 first run, U7 scrolling incl. L1/R1 13-row paging, U9 playback controls/SELECT cycle.
-- **UI/UX + extras (`test_extras.py`, 36):** static launcher/gptk checks, Noto absence + Droid/Liberation runs, palette tokens, focus bars across dialogs, tabbed settings and A-toggle, first-run buttons, add-source draft/shortcuts, U10 lower-centre zone, U11 omitted scanline/splash, U12 content-only group picker, U15–U17, wording/confirmations, F4 progress summary, U8 connecting/failure cards, retro (amber/mono) seven-row overlay, buffering/paused/volume/message zones and Unifont pixel rendering.
-- **Modules (`test_modules.py`, 18):** cleanText bounds, URL allowlist, atomic cache, non-adjacent row merging, logical row/failover, bitmap `ffi.cast('int', 420)`.
+- **AUDIT-2 regressions (`test_audit2.py`, 12):** N1 — a 3-line channel with one drop every 30 min for 4 hours keeps recovering and never shows the false failure screen; a drop after a stable session reconnects the same line first. N2 — a channel listed in two groups appears in both (17 rows in 体育频道), and failover from either group uses all 4 lines. N3 — the modern playback hint bar has an opaque panel behind the text. UX1 — playback lists `L2/R2 音量` and truncates nothing; add-source lists `B 返回`; no footer hint list is truncated on any screen (modern and retro). UX4 — every Chinese character and every non-ASCII character used in UI strings exists in both glyph atlases.
+- **AUDIT-2 low/UX regressions (`test_audit2_low.py`, 22):** N6 — uncached source shows `—`, count after opening, without a playlist parse; N9 — `全部分组` counts channels (央视 2 个 / 体育 2 个), not stream lines; N10 — info-only SELECT → both → hidden → hints; N12/UX2 — unknown codec `-`, info card 296 px, short codec names and long-description fallback; N13 — one log handle, only changed state files written, replay skips unchanged goodlines/resume; UX3 — full-screen canvas drawn before the connecting card; UX5 — retro first run matches modern without tabs, retro hints include L1/R1 paging and 全部分组; UX6 — empty favourites/recents hide the side panel and offer working hints, retro footer offers a jump; UX7 — modern and retro About content; UX8 — confirm/first-run/failure panels sized to content; UX9 — `Music · Religious` label, `未分类` and resolution tag; UX10 — `显示中`/`已隐藏` words and hidden-last order; UX11 — minimum font 26 px, key grid ends at 960, B 返回 before rare keys; UX12 — log Y target label and settings A hint only on toggle/action rows.
+- **Audit core (`test_audit.py`, 64):** F1 cache, F2 EOF/stall recovery (1 s buffering card + 12 s multi-line countdown; 60 s single-line/auto-failover-off wait with `60 秒后停止`), F3 malformed/parse fallback, F4 async add/update/cancel/validation, F5/F6 entry identity and playback-restart (including real-mpv events without entry ids), F7/F8 feedback/recents, F10 durability and startup log, F11 resume fallback, F13 URL allowlist, F16/F17 grouping/failover, U3 first run, U7 scrolling incl. L1/R1 13-row paging, U9 playback controls (0.4 s zap debounce, SELECT cycle, pause), startup-log format (`Tern TV 2026.dd.dd (uiuxN) start`).
+- **UI/UX + extras (`test_extras.py`, 36):** static launcher/gptk checks, Noto absence + Droid/Liberation runs, palette tokens, focus bars across dialogs, tabbed settings and A-toggle, first-run buttons, add-source draft/shortcuts, U10 lower-centre zone, U11 omitted scanline/splash, U12 content-only group picker, U15–U17, wording/confirmations, F4 progress summary, U8 connecting/failure cards, retro (amber/mono) seven-row overlay, buffering/paused/volume/message zones and Unifont pixel rendering; AUDIT-2 updates for UX7 About, UX10 hidden-group order/labels, UX12 `B 返回列表` / `卡顿时降低画质`, and N15 `Noto` removal.
+- **Modules (`test_modules.py`, 18):** cleanText bounds, URL allowlist, atomic cache, row grouping (`buildRows`, `rowAtChannel`, non-adjacent merging, per-line mode, virtual tabs), logical row/failover, bitmap `ffi.cast('int', 420)`. There is no dedicated module-level assertion for AUDIT-2 N2/N9; N2 is covered by `test_audit2.py` and N9 is reviewed in code (no dedicated count assertion).
 
 ## Results
 
-- `tests/run_tests.py`: **118 / 118 pass** (64 audit + 36 extras + 18 modules), deterministic rerun.
-- `tests/run_baseline.py`: **4 pass / 55 fail / 5 error** of 64 audit tests against the shipped `.tools/*.orig.lua` snapshots — the tests exercise the reported regressions.
-- Not a device test: real NGP45HT checks (hold-repeat, Wi-Fi-off stall, buffer soak, broken-playlist fallback, UI readability, mockup comparison, HDMI margins) remain in the README / `docs/ui-ux-remediation.md`.
+- `tests/run_tests.py`: **152 / 152 pass** (64 audit + 36 extras + 18 modules + 12 + 22 AUDIT-2), deterministic rerun.
+- `tests/run_baseline.py`: **4 pass / 55 fail / 5 error** of 64 audit tests against `tests/baseline/*.orig.lua` — the tests exercise the reported regressions on the pre-audit code. `--expect-regressions` exits 0 for that expected outcome.
+- Clean-clone check (only git-tracked plus new non-ignored files, no `.tools/`, lupa 2.9 installed from `requirements-dev.txt`): 152/152 and baseline 4/55/5.
+- Not a device test: real NGP45HT checks are listed in the README and in [docs/audit2-remediation.md](../docs/audit2-remediation.md#device-checks-audit-2); the 2026-12-17 pass is recorded in [docs/device-uiux-20261217.md](../docs/device-uiux-20261217.md), and the 2026-12-18 `uiux6` device evidence is in `verification/audit2-device-20261218/INDEX.md` (local, gitignored).

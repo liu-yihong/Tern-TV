@@ -1,0 +1,71 @@
+# Changelog
+
+All notable changes to Tern TV, newest first. Dates are the pass dates (2026). Build IDs are the release build IDs; the per-finding maps and device evidence live in `docs/`. Earlier phase records are in `docs/phase-*.md`.
+
+## 2026-12-18 — AUDIT-2 remediation (`uiux6`)
+
+Second external audit: [AUDIT-2.md](AUDIT-2.md), against git `e137750` / build `tern-tv-beta-20261217-uiux5`. Remediation build: `tern-tv-beta-20261217-uiux6` (Tern TV `2026.12.17 (uiux6)`). Finding-by-finding disposition, verification and the open device checks: [docs/audit2-remediation.md](docs/audit2-remediation.md).
+
+**Result:** N1–N7, N9–N15 and UX1–UX12 fixed and verified off-device (152 tests); **N8 partial**; **N16 open** (unchanged third-party gap). The `uiux6` device pass on 2026-12-18 (local evidence: `verification/audit2-device-20261218/INDEX.md`, shots 70–88) observed N2, N3, N5, N6, N7 (fsync + exfat), N9, N12, N15, UX1, UX2, UX3, UX6, UX7, UX10, UX11 and parts of UX9/UX12 on the NGP45HT. **Not separately device-observed** (off-device only): N1, N4, N8's retro fallback, N10's info-only step, N11, N13, UX4, UX5, UX8, UX9's resolution tag and UX12's log label. Details: [docs/audit2-remediation.md](docs/audit2-remediation.md#device-evidence-uiux6-2026-12-18).
+
+### Fixed — playback
+
+- **N1** Long sessions no longer exhaust their lines: after 30 s of stable playback the failed-line memory resets to the current line, and a later drop reconnects that line first instead of failing over through the remaining lines (false `暂时无法播放` after an evening of drops).
+- **N3** The modern playback hint bar now has an opaque panel behind it, so key names and text stay readable over bright video.
+- **N4** With no other line to try (single-line channel or `自动换线` off), the buffering card waits up to 60 s and extends the deadline while the demuxer cache is still growing; it says `正在等待信号恢复，60 秒后停止`. Multi-line rows keep the 12 s countdown and switch.
+- **N5** Zapping updates the banner on every press but waits for 0.4 s of quiet before loading; a held D-pad or repeated L1/R1 now opens one stream instead of one every 0.5 s. On the device, 20 fast DOWN repeats produced exactly one new load (play count 1→2).
+- **N10** The SELECT cycle now goes hints → hints+info → hidden; starting from info-only adds the hints first instead of hiding everything.
+- **N12** The info card is shorter (326 → 296 px, no empty space below the 7 rows) and shows `-` instead of `- 软解` until the codec is known.
+- **UX2** The info card reads short codec names from `video-format` / `audio-codec-name` (`H.264`, `H.265`, `AAC`) instead of `H`.
+- **UX3** While connecting after a channel change, the old channel's picture is covered by an opaque canvas/background in both renderers; the banner and connecting card stay on top of the new name.
+- **UX1** Hint bars no longer drop their last items: one entry per action in playback (`↑↓ L1/R1 换台`, `←→ X 换线`, …, `L2/R2 音量`), `B 返回` before rare keys on add-source, and a test that fails if any footer hint list is truncated on any screen.
+- **UX12** Connecting and buffering both say `B 返回列表`; the log viewer's Y says `Y mpv 日志` / `Y 应用日志`; `解码策略` is renamed `卡顿时降低画质`; the settings hint says `A 确定` only on rows that open a dialog, `A 切换` on toggles.
+
+### Fixed — channels, sources and lists
+
+- **N2** Channel rows are one per (group, channel) pair; each row carries every line of that channel across groups for failover. `guovin_full` 体育频道 is back to 17 rows (CCTV‑5, CCTV‑5+, 广东体育, 风云足球 included); favourites show a channel once.
+- **N6** Source-list channel counts are read from the existing cache header (5 lines) instead of parsing every playlist on the UI thread; a source never opened shows `—`, and the count appears once it has been opened.
+- **N9** `全部分组` and tab counts count channels (distinct group/channel pairs), not stream lines.
+- **UX5** Retro first run matches modern: the same three lines and buttons, no tab strip or empty side panel; retro list/empty hints share the modern content including `L1/R1 翻页` and `全部分组`.
+- **UX6** Empty favourites/recents/all-hidden lists hide the empty side panel and dead actions, and offer a way forward (`A 去看 <first group>`).
+- **UX9** Group labels are humanised (`Music;Religious` → `Music · Religious`, `Undefined` → `未分类`) and a trailing resolution becomes a small tag; the raw group string stays the key.
+- **UX10** 隐藏分组 shows `显示中` / `已隐藏`, dims hidden rows and moves them to the end; focus stays on the toggled group.
+- **UX11** Add-source `快捷词`/chips use the 26 px Small size and the key column is 84 px, restoring right padding.
+- **UX7** About leads with the app build (`Tern TV 2026.12.17 (uiux6)`), labels the player separately (`播放器 mpv 0.42`), and lists the decoder, data folder, source/channel count and `开源许可见 THIRD_PARTY.md`.
+- **UX8** Confirm, failure and first-run cards are sized to their content instead of a fixed 360 px panel.
+
+### Fixed — reliability, cost and fonts
+
+- **N7** State writes flush the temp file with `fsync` (LuaJIT FFI) before rename in `tv.lua`, `data.lua` and `library.lua`; the device `mount` shows `/storage/roms` is exfat (no journal) and the on-device FFI probe returned `fsync` → 0. A power-cut test was not done.
+- **N13** One persistent append handle for `tern.log` (flushed per line) replaces open/append/close per line; unchanged goodlines/resume/recents are no longer rewritten; empty clears are no-ops.
+- **N11** Retro frames reuse one module-level pair of bitmap buffers (pix + output) instead of allocating 3.9 MB per frame.
+- **UX4** Both glyph atlases were regenerated from every UI string; the 110 Chinese characters that fell back to Unifont in the mono theme are in the Fusion atlas, and the stray underline for `全` is gone. Tests assert every Chinese and non-ASCII UI character exists in both atlases.
+
+### Engineering, docs and tests
+
+- **N8 (partial)** Removed the old pre-redesign ASS screens, dead helpers (`modern_chrome`, `focus_bar`, `tab_strip`, `measure_text`/`fit_text`/`wrap_text`), the old `播放设置` page and the unused `Noto Sans SC` name; `tv.lua` went from 3,760 to 3,466 lines. A retro bitmap failure now falls back to the modern renderer. **Not done:** the full `tv.lua` module split and the "one renderer, two looks" refactor.
+- **N14** Added `requirements-dev.txt` (`lupa==2.9`); moved the pre-audit snapshots from out-of-tree `.tools/*.orig.lua` into `tests/baseline/` (with provenance and SHA-256); `tests/run_baseline.py` now defaults to them and has `--expect-regressions`; added `.github/workflows/tests.yml` (ubuntu-latest, Python 3.11 and 3.13) running the suite and the baseline check.
+- **N15** Stale text fixed: `tv.lua` header, startup log (`Tern TV 2026.12.17 (uiux6) start`), duplicate `[bench] startup` line, focus-bar comment, About; and in the docs: `docs/audit-remediation.md` device notes reconciled with the device report/README, stale "no hardware run / not run / still pending" wording fixed in `ui-ux-remediation.md`, `phase-16.md`, `deployment.md`, `backlog.md`, `architecture.md` and the device report, README status updated.
+- **N16 (open)** Third-party licence gaps in [THIRD_PARTY.md](THIRD_PARTY.md) §2.6 are unchanged: MPP / libdrm / libdisplay-info and other runtime library licence texts are not in the bundle, and the modified gptokeyb's vendor `ArcadeExit` source is not available. Kept visible and linked; not fixed by this build.
+- Added [CHANGELOG.md](CHANGELOG.md) (this file) and [docs/audit2-remediation.md](docs/audit2-remediation.md).
+- **Tests:** 152/152 pass — 64 audit + 36 UI/UX & extras + 18 modules + **34 new** AUDIT-2 tests: `tests/test_audit2.py` (12: N1 ×2, N2 ×3, N3 ×1, UX1 ×4, UX4 ×2) and `tests/test_audit2_low.py` (22: N6, N9, N10, N12/UX2, N13, UX3, UX5–UX12). `tests/run_baseline.py`: 64 audit tests against the pre-audit snapshots, **4 pass / 55 fail / 5 errors** (unchanged). A clean-clone file set without `.tools/`, with lupa 2.9 installed from `requirements-dev.txt`, gives the same results. CI has not yet run on GitHub.
+
+## 2026-12-17 — UI/UX revision and device fixes (`uiux5`)
+
+- Implemented [UI-UX.md](UI-UX.md): shared `src/ui.lua` primitives and RGB palette, yellow focus bar, Liberation Sans + Droid Sans Fallback (CJK 1.2×), 13-row list with side panel, all-groups picker, 7-row playback info, lower-centre volume/message zone, 0.3 s connecting / 1 s buffering cards, three-button failure card, first-run buttons, 4-tab settings, fast zapping, revised wording, retro palette/underline/overlay parity.
+- Device-pass fixes: real-mpv event identity (no entry ids on `file-loaded`/`playback-restart`), L1/R1 paging crash, tab-strip overflow, retro favourite glyph, retro playback overlays rewritten, tab underline clearance; `清晰度上限` → `码率上限` after the HLS resolution investigation (the live sources were single-variant). See [docs/device-uiux-20261217.md](docs/device-uiux-20261217.md) and [docs/ui-ux-remediation.md](docs/ui-ux-remediation.md).
+- Device pass 2026-12-17 (including follow-up): p4b 16/16, p11 24/24, 10-minute 1080p soak (same PID, RSS +5.0 MB, 66.5% one core, 58.5–60.2 °C), malformed-UTF-8 playlist load, dead-script START fallback, first-run download 8/8 in an isolated dir; the user's physical pass covered the real controller, readability/HDMI margins, first-time button map and Wi-Fi-off stall.
+- Off-device suite at that point: **118 tests** (64 + 36 + 18); baseline 4/55/5. Superseded by the 152 tests above.
+
+## 2026-12-17 — first-audit remediation (Phase 16)
+
+- Worked through [AUDIT.md](AUDIT.md) F1–F24 and U1–U17 (with the UI/UX follow-up): cache identity (mtime+size), EOF reconnect/failover and stall card, malformed-input safety, async add/update sources, event identity/`playback-restart`, playback feedback/recents, atomic state writes and log trim, resume fallbacks, URL scheme allowlist, line grouping/failover, `ffi.cast` bitmap fix, gptokeyb supervisor back-off, log redaction, licence inventory, unique release builder, local git. See [docs/audit-remediation.md](docs/audit-remediation.md) and [docs/phase-16.md](docs/phase-16.md).
+- Added the off-device LuaJIT harness, shared `src/ui.lua` primitives and the automated test suite (118 tests at the end of the pass).
+
+## 2026-12-17 — hardware decode gates 0–4 (`tern-tv-beta-20261217.zip`)
+
+- Gate 0 MPP smoke, Gate 1a ffmpeg-rockchip, Gate 1b mpv 0.42 + libplacebo bundle, Gate 2 playback/efficiency, Gate 3a/3b UI integration and automatic fallback, Gate 4 release: hardware decode ships as an opt-in setting (default OFF) using the bundled `gate3a-mpv` (rkmpp-copy), with stock `/usr/bin/mpv --hwdec=no` as the fallback. Copy-back only; no zero-copy. See [docs/hardware-decode-gate4.md](docs/hardware-decode-gate4.md) and `docs/hardware-decode-plan.md`.
+
+## 2026-12-15 — first beta (`tern-tv-beta-20261215.zip`)
+
+- Phases 0–15: single-process mpv-hosted TV UI, channel list and line picker, sources/update/add, settings, resume/favourites/recents/goodlines, five themes (modern ASS + DOS 386 / amber / green / mono bitmap), hardware-decode groundwork. See `docs/phase-0.md` … `docs/phase-15.md`.

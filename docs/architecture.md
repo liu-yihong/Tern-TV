@@ -1,5 +1,7 @@
 # Tern TV — architecture (Phase 0 view)
 
+This is the historical Phase 0 design record, kept for the original single-process decision. The shipped app has since added a shared modern UI module (`src/ui.lua`), a retro bitmap renderer with five themes, four settings tabs and optional hardware decode (`gate3a-mpv`, default OFF). For the current state see the README; for device evidence see `docs/device-uiux-20261217.md`.
+
 **Status:** design under test. **Scope:** NGP45HT only. **No hardware decoding in this phase.**
 
 ## Core decision

@@ -51,7 +51,9 @@ Fallout was limited to test scripts too: `p4b` expected 301 rows (actual 300) an
 - The first run of each script failed only on the stale expectations/timing listed above (p4b 15/16, p11 22/24); after the script fixes both are green. Running them copied no state into the installed tree.
 - Off-device suite after the new regressions and retro-overlay tests: **118/118** (64 audit + 36 extras + 18 modules); baseline audit against the pre-fix snapshot 4/55/5.
 
-## Still not verified on hardware
+## Still not verified on hardware (first pass — superseded below)
+
+The list below records what the **first pass** had not covered. The second pass (§1–§5) and the user's physical checks then covered these: controller hold/analog safety, the Wi-Fi-off buffering path, the 10-minute soak, malformed-playlist/START fallback, first-run `下载推荐源`, HDMI margins, Small-text readability and the first-time button map. Kept as the pass record; the authoritative results are in the second-pass sections and [README.md](../README.md#device-checks-completed-2026-12-17).
 
 - D-pad hold-repeat (U1) via a real/virtual gamepad and the new analog-stick `i/k/j/m` safety under gptokeyb — the pass used the raw keyboard injector, which bypasses gptokeyb. (`= repeat` config is present; old p13 evidence only covers the binary.)
 - Buffering card after a real mid-playback stall / Wi-Fi-off (F2). The card and countdown are covered off-device; losing Wi-Fi would also cut SSH. Use the audit's Wi-Fi-off check next.
