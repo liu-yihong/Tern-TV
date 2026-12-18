@@ -65,7 +65,7 @@ class TestLicenceFiles(unittest.TestCase):
                          {"BUILD_ID", "VARIANT", "GPL_COMPONENTS", "SOURCE_URL", "SOURCE_SHA256", "CONTACT"},
                          "only the documented six placeholders should appear in SOURCE.txt")
         self.assertIn("ports/tern-tv/LICENSE", text)
-        self.assertIn("tern-tv-{BUILD_ID}-source.tar", text)
+        self.assertIn("{BUILD_ID}-source.tar", text)
         self.assertIn("three years", text)
 
 
@@ -81,7 +81,10 @@ class TestNoticesAndWiring(unittest.TestCase):
         for needle in ("848b885", "1d330cc", "9f4b3ed", "a803550", "b82d612", "275f7de", "2.4.123", "0.1.1"):
             self.assertIn(needle, text)
         # honest status: runtime texts and source archive are not generated yet
-        self.assertIn("has **not** been generated yet", text)
+        self.assertIn("Status for the uiux16 build (2026-12-18)", text)
+        self.assertIn("**0 `MISSING`**", text)
+        self.assertIn("0fee7eee", text)
+        self.assertNotIn("has **not** been generated yet", text)
         self.assertIn("make_source_archive.sh", text)
         self.assertIn("LIBRARIES.tsv", text)
 
@@ -101,7 +104,7 @@ class TestNoticesAndWiring(unittest.TestCase):
         self.assertTrue(p.is_file())
         text = p.read_text(encoding="utf-8")
         for needle in ("Option A", "GPL-3.0-or-later", "collect_runtime_licenses.sh", "make_source_archive.sh",
-                       "add_spdx_headers.py", "has not", "SOURCE_URL"):
+                       "add_spdx_headers.py", "What was produced for uiux16", "SOURCE_URL"):
             self.assertIn(needle, text)
 
     @unittest.skipUnless(HAVE_BUILD_REPO, "private github-build repo is not present in this checkout")

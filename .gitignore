@@ -28,3 +28,6 @@ __pycache__/
 *.log
 .cache_*.dat
 *.tmp
+
+# Companion source archive (published as a GitHub release asset, not committed)
+*.tar

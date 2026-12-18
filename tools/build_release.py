@@ -93,6 +93,7 @@ _BASE_REQUIRED_ARCS = (
 _FULL_REQUIRED_ARCS = (
     BUNDLE_ARC + "/bin/mpv",
     BUNDLE_ARC + "/BUILD_INFO.txt",
+    BUNDLE_ARC + "/licenses/runtime/LIBRARIES.tsv",
 )
 _BASE_EXEC_ARCS = (
     "ports_scripts/tern-tv.sh",
@@ -608,6 +609,31 @@ def verify_release(zip_path: Path | str) -> int:
                     problems.append("lean zip ships a bundle-only licence text: " + n)
         elif not bundle_paths:
             problems.append("full zip is missing the gate3a-mpv hardware-decode bundle")
+        if variant == "full":
+            # AUDIT-5 L: every packaged runtime library must have a copyright text
+            # recorded in LIBRARIES.tsv, and no row may say MISSING.
+            runtime_tsv_arc = BUNDLE_ARC + "/licenses/runtime/LIBRARIES.tsv"
+            if runtime_tsv_arc in names:
+                try:
+                    rrows = zf.read(runtime_tsv_arc).decode("utf-8-sig").splitlines()
+                except Exception as e:  # noqa: BLE001
+                    problems.append("cannot read runtime LIBRARIES.tsv: %s" % e)
+                    rrows = []
+                if rrows and not rrows[0].startswith("file\tpackage\tversion\tsource_package\t"):
+                    problems.append("runtime LIBRARIES.tsv header is malformed")
+                elif rrows:
+                    rdata = [r for r in rrows[1:] if r.strip()]
+                    missing_rows = [r for r in rdata if "MISSING" in r]
+                    if missing_rows:
+                        problems.append("runtime LIBRARIES.tsv has MISSING entries: %d" % len(missing_rows))
+                    packaged = [r for r in rdata if "\tbuilt-from-source\t" not in r]
+                    pkg_names = {r.split("\t")[1] for r in packaged if len(r.split("\t")) > 1}
+                    rprefix = BUNDLE_ARC + "/licenses/runtime/"
+                    copyrights = {n[len(rprefix):-len(".copyright")] for n in names
+                                  if n.startswith(rprefix) and n.endswith(".copyright")}
+                    lack = sorted(pkg_names - copyrights)
+                    if lack:
+                        problems.append("runtime licence texts missing for: " + ", ".join(lack[:8]))
         for n in names:
             reason = arc_exclusion_reason(n)
             if reason is not None:

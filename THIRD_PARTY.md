@@ -111,11 +111,11 @@ GPL-3.0-or-later with the rest of Tern TV's code (§0).
 ## 2. Hardware-decode bundle — `ports/tern-tv/gate3a-mpv/`
 
 **Artifact identity.** Gate 3a candidate (`github-build/artifact-gate3a/gate3a-mpv`);
-`gate3a-mpv.tar.gz` sha256 `7e4fb6b88874663878edcd44812dd55000946569aa44a03d59675493ff44f053`
-(29,332,733 bytes, 106 files). It is the Gate 1b Route A output (rebuilt
+`gate3a-mpv.tar.gz` sha256 `cf9950a47e9bfd87267dfc911dba5384f267b0513b6319a4111af59c88edf64b`
+(29,457,533 bytes, 170 files). It is the Gate 1b Route A output (rebuilt
 2026-12-18 from the same source pins, now with LuaJIT 2.1 tip) with the Ubuntu
 22.04 **SDL2 2.0.20** `libSDL2-2.0.so.0` removed and `GATE3A_SDL2.txt`
-added. **No SDL2 is bundled**; the device system SDL 2.28.5 is used
+added; the uiux16 rebuild also adds the runtime licence texts (§2.6). **No SDL2 is bundled**; the device system SDL 2.28.5 is used
 (`GATE3A_SDL2.txt`). `BUILD_INFO.txt` inside the bundle records the pins
 below. The previous 2026-12-17 candidate (sha256 `8477e8cc…`, 29,268,612 B,
 100 files) was built against apt LuaJIT 2.1.0-beta3; it is superseded and not
@@ -270,10 +270,12 @@ echo "mpv rkmpp copy-back device type + overlay registration patched"
 to be published with a companion `tern-tv-<build>-source.tar` next to the zip,
 and the zip carries `ports/tern-tv/SOURCE.txt` (template: `assets/SOURCE.txt`).
 `SOURCE.txt` names the archive URL and sha256, lists the GPL/LGPL components,
-and has a three-year written offer as a fallback; its placeholders (`{BUILD_ID}`,
+and has a three-year written offer as a fallback. Its placeholders (`{BUILD_ID}`,
 `{VARIANT}`, `{GPL_COMPONENTS}`, `{SOURCE_URL}`, `{SOURCE_SHA256}`, `{CONTACT}`)
-are to be filled at release time — see `docs/licensing.md` for what is still
-outstanding. `github-build/scripts/make_source_archive.sh`
+are filled by `tools/build_release.py` at build time. For uiux16 they are set to
+`https://github.com/liu-yihong/Tern-TV/releases/latest/download/tern-tv-beta-20261218-uiux16-source.tar`,
+sha256 `0fee7eee…30a3d2`, and `https://github.com/liu-yihong/Tern-TV/issues`;
+see `docs/licensing.md`. `github-build/scripts/make_source_archive.sh`
 assembles the archive on the Ubuntu build host from:
 
 - the upstream source archives at the pins in §2.1 (downloaded and verified
@@ -395,35 +397,9 @@ package covers them as follows:
   bundle before `SHA256SUMS` and the tarball are written. The workflow then
   builds and uploads the source archive.
 
-**Status of the build in this tree (read before redistributing).** The
-repository-side package is in place: the collector, the workflow wiring, the
-source-archive helper, the `SOURCE.txt` template, `LICENSE` (GPL-3.0),
-`assets/licenses/GPL-2.0.txt` and this notice. The runtime licence texts and
-the source archive are produced on the Ubuntu 22.04-arm build runner, not on
-the Windows workstation where the release zip is assembled. For the bundle
-currently in `github-build/artifact-gate3a/gate3a-mpv/`:
+**Status for the uiux16 build (2026-12-18).** The Ubuntu 22.04-arm licence-material workflow completed after the Launchpad exact-source fallback. The bundle now at `github-build/artifact-gate3a/gate3a-mpv/` includes `licenses/runtime/`: `LIBRARIES.tsv` (78 libraries: 65 packaged across 63 packages, 13 built-from-source, **0 `MISSING`**) and 63 `<package>.copyright` files. The full zip contains them; `tools/build_release.py --verify` now requires the TSV, rejects any `MISSING` row, and requires a `.copyright` for every packaged package. The companion `release/tern-tv-beta-20261218-uiux16-source.tar` (281,842,225 B, sha256 `0fee7eee1634a1905d608d217188e0f9f10f5c4839d5d2004ef3ee4fae30a3d2`) contains the pinned upstream archives, both patches, the build scripts + workflow, `LICENSE`, `SOURCES.txt`, `SHA256SUMS`, and `ubuntu-sources/` (including the exact gcc-12 12.3.0-1ubuntu1~22.04.4 sources via Launchpad). `SOURCE.txt` in the zips is filled with the GitHub latest-release URL for that archive, its sha256 and the GitHub issues URL as contact. **Still to do:** attach the source archive to a GitHub Release so that URL resolves.
 
-- `licenses/runtime/` (`LIBRARIES.tsv` and the `<package>.copyright` files)
-  has **not** been generated yet;
-- no `tern-tv-<build>-source.tar` has been published yet, so the `SOURCE.txt`
-  placeholders ({SOURCE_URL}, {SOURCE_SHA256}, …) are not filled yet either.
-
-So for the full build **those two items remain open until the Ubuntu workflow
-is run and the source archive is published next to the zip and referenced
-from `SOURCE.txt`**. Do not describe the full build as fully covered before
-then. What the package already fixes in this tree: the vendor gptokeyb binary
-is no longer shipped (§1), Tern TV's own code has a licence (§0), and the
-GPL-2.0 text no longer depends on the hardware bundle (it is in
-`assets/licenses/`). Note that the current mpv build already passes
-`-Dx11=disabled -Dwayland=disabled -Dpulse=disabled` yet the ldd closure
-still contains X11/xcb, Wayland and PulseAudio libraries; trimming the
-closure is a separate optimisation, not something this licence package does.
-
-If the release is redistributed widely before the workflow rerun, add the
-remaining per-library licences of the copied runtime libraries first, or
-reduce the `lib/` payload to what is actually needed. The MPP / libdrm /
-libdisplay-info texts were added in uiux14.
-
+What the package fixes in this tree: the vendor gptokeyb binary is no longer shipped (§1), Tern TV's own code has a licence (§0), the GPL-2.0 text no longer depends on the hardware bundle (it is in `assets/licenses/`), and the copied Ubuntu runtime libraries now carry their Debian copyright texts and exact source packages. Note that the mpv build already passes `-Dx11=disabled -Dwayland=disabled -Dpulse=disabled` yet the ldd closure still contains X11/xcb, Wayland and PulseAudio libraries; trimming the closure is a separate optimisation, not something this licence package does.
 
 ### 2.7 Not shipped: samples and probe script (F22)
 
@@ -495,6 +471,6 @@ build; the font binary files are copied from `assets/fonts/`.
   vendor gptokeyb is no longer shipped (option A, §1); `assets/licenses/`
   gains `GPL-2.0.txt`; the runtime-library licence collector, its workflow
   wiring, the source-archive helper and the `SOURCE.txt` template are added
-  (§2.4, §2.6). The runtime texts and source archive for the existing
-  `gate3a-mpv` artifact still have to be generated on the Ubuntu runner — see
-  the status paragraph in §2.6 and `docs/licensing.md`.
+  (§2.4, §2.6). The runtime texts and source archive for the uiux16
+  `gate3a-mpv` artifact were generated by the workflow on 2026-12-18 — see §2.6
+  and `docs/licensing.md`.
