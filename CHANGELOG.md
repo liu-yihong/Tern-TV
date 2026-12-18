@@ -2,6 +2,16 @@
 
 All notable changes to Tern TV, newest first. Dates are the pass dates (2026). Build IDs are the release build IDs; the per-finding maps and device evidence live in `docs/`. Earlier phase records are in `docs/phase-*.md`.
 
+## 2026-12-18 — mascot art adoption (`uiux8`)
+
+The supplied art package in [mascot/](mascot/README.md) is wired into the app. Build: `tern-tv-beta-20261218-uiux8` (Tern TV `2026.12.18 (uiux8)`). Design, rules, placements and evidence: [docs/mascot-adoption.md](docs/mascot-adoption.md).
+
+- **Runtime:** `src/mascot.lua` copies the sprite rows/timelines/palettes from `mascot/mascot.lua` and adds ASS-vector + retro-bitmap renderers (`M.ass`, `M.bitmap`, `M.frame`, derived `_dim` palettes); `src/bitmap.lua` gains `Canvas:fill_hex`. Integer scaling only, outline only for themes that define one, no mascot over playing video. The supplied rows reproduce the modern/amber/green/mono sprite sheets pixel-for-pixel (6879 px each, 0 mismatch).
+- **Placements:** list header sleek ×2; side-panel dim glide ×4 when there is room; splash idle_sleek ×4/×5; About idle_sleek ×4 (0.16 s idle ticker); connecting loader ×3 animated at 10 fps with the card grown 620×148 → 620×212 at (202,246); first-run perch_cute ×4; empty 收藏/最近 idle_cute ×4. The retro list header grows 52 → 59 virtual px so the mascot clears the tabs (tabs y36, underline 53–54, panels 59, rows 64); this was caught on device (shot 101) and fixed (102).
+- **Deploy:** `deploy/tern-tv.png` is now the mascot 300×200 EmulationStation image; `deploy/icons/tern-tv-icon-{64,128,256,512}.png` ship under `ports/tern-tv/icons/`; `deploy/make_icon.py` copies them from `mascot/` instead of drawing the old placeholder.
+- **Verification:** **168/168 tests** — the 160 prior plus 8 new `tests/test_mascot.py`; clean-copy tree also 168/168. Device 2026-12-18 (uiux8 code): shots 100–112 in `verification/mascot-device-20261218/INDEX.md` (splash, amber/modern list, About, empty, first run; amber loader frames 11/12 and modern_connect_07); normal playback has no mascot; state restored to amber / guovin_api / CCTV-2, ES active.
+- **Not separately device-observed:** green/dos386/mono variants and full idle blink cycles (covered off-device); final uiux8 zip installed and hash-verified after the version bump.
+
 ## 2026-12-18 — follow-up: settings-tab underline, stop-log wording, splash (`uiux7`)
 
 Three issues reported after `uiux6`; build: `tern-tv-beta-20261218-uiux7` (Tern TV `2026.12.18 (uiux7)`). Details and evidence: [docs/followup-20261218-uiux7.md](docs/followup-20261218-uiux7.md).

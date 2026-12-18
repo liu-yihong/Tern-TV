@@ -142,6 +142,8 @@ def payload():
         (ROOT / "THIRD_PARTY.md", "THIRD_PARTY.md"),
         (ROOT / "THIRD_PARTY.md", "ports/tern-tv/THIRD_PARTY.md"),
     ]
+    for p in sorted((ROOT / "deploy" / "icons").glob("*.png")):
+        items.append((p, "ports/tern-tv/icons/" + p.name))
     for p in sorted((ROOT / "docs").glob("*.md")):
         items.append((p, "docs/" + p.name))
     items.append((ROOT / "README.md", "README.md"))

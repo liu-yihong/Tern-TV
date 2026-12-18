@@ -8,7 +8,7 @@ local W, H = 1024, 768
 local SHOW = 15
 local BUFFER_SWITCH_SECONDS = tonumber(os.getenv("TERN_BUFFER_TIMEOUT")) or 12
 local APP_VERSION = "2026.12.18"
-local APP_BUILD = "uiux7"
+local APP_BUILD = "uiux8"
 local BUFFER_LONG_SECONDS = tonumber(os.getenv("TERN_BUFFER_LONG_TIMEOUT")) or 60
 local STABLE_RESET_SECONDS = tonumber(os.getenv("TERN_STABLE_RESET_SECONDS")) or 30
 package.path = HOME .. "/src/?.lua;" .. package.path
@@ -128,6 +128,8 @@ local lib = Library.new({ log = log, getCwd = function() return HOME end, saniti
 lib.loadFavorites(); lib.loadRecents()
 local Bitmap = nil
 do local ok, mod = pcall(require, "bitmap"); if ok then Bitmap = mod else log("bitmap module unavailable: " .. tostring(mod)) end end
+local Mascot = nil
+do local ok, mod = pcall(require, "mascot"); if ok then Mascot = mod else log("mascot module unavailable: " .. tostring(mod)) end end
 local bitmap_present = false
 local BITMAP_ID = 55
 local BITMAP_RAW = "/tmp/tern_frame.raw"
@@ -647,6 +649,7 @@ function draw_bitmap_list()
       c:fill(0, 0, 512, 52, "panel2")
       c:text(4, 5, fit(err and "无法读取节目源" or "还没有节目源", 300), "title")
       c:frame(2, 52, 508, 300, "frame")
+      if Mascot then Mascot.bitmap(c, settings.theme, "perch_cute", 364, 190, 4) end
       c:text(16, 68, fit(err or "下载推荐源后就可以开始看电视，需要联网。", 480), "text")
       c:text(16, 98, fit("也可以把 .m3u 文件放到 /storage/roms/TV/，再重新打开。", 480), "dim")
       local sp = state.sourcePicker
@@ -675,8 +678,12 @@ function draw_bitmap_list()
     local right = (gidx > 0) and string.format("第 %d / %d 组", gidx, gtotal) or (state.tab == "fav" and "收藏" or "最近")
     local headTitle = sourceName
     if #channels == 0 then headTitle = state.loadError and "无法读取节目源" or "还没有节目源"; right = "" end
-    c:fill(0, 0, 512, 52, "panel2")
-    c:text(4, 5, fit(headTitle, 300), "title")
+    -- Mascot needs the full top row: header grows 52 -> 59 virtual px, the tab
+    -- strip moves from 29 to 36 and the panels start at 59 (bottom stays 352).
+    c:fill(0, 0, 512, 59, "panel2")
+    local headX = 4
+    if Mascot then Mascot.bitmap(c, settings.theme, "sleek", 4, 2, 2); headX = 58 end
+    c:text(headX, 5, fit(headTitle, 300 - (headX - 4)), "title")
     if right ~= "" then c:text(508 - c:width(right), 5, right, "accent") end
     local idx = 1
     for i, t in ipairs(tabs) do if t.id == state.tab then idx = i; break end end
@@ -700,27 +707,25 @@ function draw_bitmap_list()
         if last < #tabs and span_width(first, last + 1) <= maxw then last = last + 1; grew = true end
       end
       local x = 4
-      if first > 1 then c:text(x, 30, "<", "accent"); x = x + c:width("<") + 8 end
+      if first > 1 then c:text(x, 37, "<", "accent"); x = x + c:width("<") + 8 end
       for i = first, last do
         local lab = fit(ModernUI.display_group(tabs[i].label or tabs[i].id), 110)
         local on = (i == idx)
-        -- One virtual pixel higher than before leaves a visible row between
-        -- the 16 px glyphs and the underline at y46..47.
-        c:text(x, 29, lab, on and "title" or "accent")
-        -- Keep the 4 screen-px underline below the 16 px glyph row: rows 44-46
-        -- overlap the bottoms of the current group name on the pixel fonts.
-        if on then c:fill(x - 2, 46, c:width(lab) + 4, 2, "accent") end
+        -- Shifted down with the taller mascot header: glyph rows 36..51, one
+        -- clear row 52, underline 53..54, divider 56.
+        c:text(x, 36, lab, on and "title" or "accent")
+        if on then c:fill(x - 2, 53, c:width(lab) + 4, 2, "accent") end
         x = x + c:width(lab) + 10
       end
-      if last < #tabs then c:text(x, 30, ">", "accent") end
+      if last < #tabs then c:text(x, 37, ">", "accent") end
     end
-    c:fill(4, 49, 504, 1, "dim")
+    c:fill(4, 56, 504, 1, "dim")
     -- UX6: empty favourites/recents use the full pane; no empty side panel.
     if #rows > 0 then
-      c:frame(2, 52, 310, 300, "frame")
-      c:frame(316, 52, 194, 300, "frame")
+      c:frame(2, 59, 310, 293, "frame")
+      c:frame(316, 59, 194, 293, "frame")
     else
-      c:frame(2, 52, 508, 300, "frame")
+      c:frame(2, 59, 508, 293, "frame")
     end
     if #rows == 0 then
       local msg
@@ -728,12 +733,17 @@ function draw_bitmap_list()
       elseif state.tab == "fav" then msg = "还没有收藏。在频道上按 Y 即可收藏。"
       elseif state.tab == "recent" then msg = "还没有播放记录。看过的频道会出现在这里。"
       else msg = "这个分组没有频道。" end
-      c:text(16, 68, fit(msg, 480), "dim")
+      c:text(16, 74, fit(msg, 480), "dim")
+      if Mascot and (state.tab == "fav" or state.tab == "recent") then
+        local f = Mascot.frame("idle_cute", uptime_ms())
+        local mw = Mascot.size(settings.theme, f, 4)
+        Mascot.bitmap(c, settings.theme, f, 512 - 16 - mw, 190, 4)
+      end
     else
       local last = math.min(#rows, state.top + SHOW - 1)
       for i = state.top, last do
         local r = rows[i]
-        local y = 57 + (i - state.top) * 19
+        local y = 64 + (i - state.top) * 19
         local sel = (i == state.row)
         if sel then c:fill(3, y - 1, 308, 18, "focusBg") end
         local fg = sel and "focusFg" or "text"
@@ -763,7 +773,7 @@ function draw_bitmap_list()
         if #cur > 0 then nameLines[#nameLines + 1] = table.concat(cur) end
         if #nameLines == 0 then nameLines[1] = "" end
         if #nameLines > 4 then nameLines = { nameLines[1], nameLines[2], nameLines[3], fit(nameLines[4] .. "…", 178) } end
-        local dy = 58
+        local dy = 65
         for _, nl in ipairs(nameLines) do c:text(324, dy, nl, "title"); dy = dy + 22 end
         dy = dy + 8
         local graw = r.group or "未分组"
@@ -785,6 +795,12 @@ function draw_bitmap_list()
         if not24 then c:text(324, dy, "非全天播出", "text"); dy = dy + 22 end
         if lib.isFavorite(r.key) then c:text(324, dy, "已收藏", "accent"); dy = dy + 22 end
         if state.lastKey == r.key then c:text(324, dy, "上次播放", "accent"); dy = dy + 22 end
+        if Mascot then
+          local mw, mh = Mascot.size(settings.theme, "glide_up", 4, true)
+          if dy <= 344 - mh - 6 then
+            Mascot.bitmap(c, settings.theme, "glide_up", 504 - mw, 344 - mh, 4, true)
+          end
+        end
       end
     end
     c:fill(0, 364, 512, 20, "panel2")
@@ -967,6 +983,11 @@ function draw_bitmap_modal()
       c:text(16, 116, "数据目录: " .. fit(HOME, 360), "text")
       c:text(16, 140, fit("节目源 " .. tostring(#list_sources()) .. " 个 · 频道 " .. tostring(#channels) .. " 个", 480), "text")
       c:text(16, 164, "开源许可见 THIRD_PARTY.md", "dim")
+      if Mascot then
+        local f = Mascot.frame("idle_sleek", uptime_ms())
+        local mw, mh = Mascot.size(settings.theme, f, 4)
+        Mascot.bitmap(c, settings.theme, f, 500 - mw, 340 - mh, 4)
+      end
     elseif state.menu then
       shell("Tern TV 菜单", "↑↓ 选择   A 确定   B 返回")
       local items = { "节目源", "重新读取当前源", "设置", "关于", "退出" }
@@ -1078,6 +1099,11 @@ function draw_bitmap_splash()
       -- filling progress bar. Colours follow the active pixel theme.
       c:text(math.floor((512 - c:width(t)) / 2), 44, t, "title")
       c:fill(160, 66, 192, 1, "dim")
+      if Mascot then
+        local f = Mascot.frame("idle_sleek", elapsed)
+        local mw = Mascot.size(settings.theme, f, 4)
+        Mascot.bitmap(c, settings.theme, f, 504 - mw, 34, 4)
+      end
       c:text(math.floor((512 - c:width(headline)) / 2), 78, fit(headline, 480), "accent")
       local px, py, pw, ph = 24, 104, 464, 140
       c:fill(px, py, pw, ph, "panel")
@@ -1109,6 +1135,11 @@ function draw_bitmap_splash()
     else
       -- Splash detail off: the original compact brand card, but with the new
       -- duration and stage wording.
+      if Mascot then
+        local f = Mascot.frame("idle_sleek", elapsed)
+        local mw = Mascot.size(settings.theme, f, 5)
+        Mascot.bitmap(c, settings.theme, f, math.floor((512 - mw) / 2), 30, 5)
+      end
       c:text(math.floor((512 - c:width(t)) / 2), 128, t, "title")
       c:fill(160, 154, 192, 1, "dim")
       local sub = (stage > #checks) and "准备就绪" or headline
@@ -1356,6 +1387,11 @@ local function render_firstrun(out)
   -- UX8: first-run card sized to its text and buttons (no 360 px empty panel).
   local btnY = hasMsg and 263 or 207
   m_panel(out, 24, 80, 976, btnY + 60 + 24 - 80)
+  if Mascot then
+    -- Mascot rule: cute perch for the friendliest screen (first run).
+    local mw = Mascot.size(settings.theme, "perch_cute", 4)
+    Mascot.ass(out, settings.theme, "perch_cute", 960 - mw, 112, 4)
+  end
   U.text(out, 48, 124, U.fit(state.loadError or "下载推荐源后就可以开始看电视，需要联网。", 30, 920), 30, T.text, 4, false)
   U.text(out, 48, 170, "也可以把 .m3u 文件放到 /storage/roms/TV/，再重新打开。", 26, T.dim, 4, false)
   if hasMsg then
@@ -1527,6 +1563,11 @@ local function render_modern()
     }
     local ay = 122
     for _, row in ipairs(rows) do U.text(out, 48, ay, U.fit(row[1], row[2], 920), row[2], row[3], 4, row[4]); ay = ay + 44 end
+    if Mascot then
+      local f = Mascot.frame("idle_sleek", uptime_ms())
+      local mw, mh = Mascot.size(settings.theme, f, 4)
+      Mascot.ass(out, settings.theme, f, 976 - mw, 356 - mh, 4)
+    end
     m_footer(out, { { "A / B", "返回" } })
   elseif state.menu then
     m_title(out, "Tern TV 菜单")
@@ -1566,7 +1607,14 @@ local function render_modern()
     local gidx, gtotal = 0, 0
     for i, t in ipairs(tabs) do if not t.virtual then gtotal = gtotal + 1; if t.id == state.tab then gidx = gtotal end end end
     local right = (gtotal > 0 and gidx > 0) and string.format("第 %d / %d 组", gidx, gtotal) or (state.tab == "fav" and "收藏" or "最近")
-    m_title(out, sourceName, right)
+    if Mascot then
+      -- Brand: sleek mascot sits before the source name in the list header.
+      Mascot.ass(out, settings.theme, "sleek", 24, 20, 2)
+      U.text(out, 80, 38, U.fit(sourceName, 36, 700), 36, T.text, 4, true)
+      if right ~= "" then U.text(out, 1000, 38, right, 26, T.dim, 6, false) end
+    else
+      m_title(out, sourceName, right)
+    end
     render_tab_strip(out)
     m_panel(out, 24, 114, 646, 584)
     -- UX6: empty favourites/recents (or all-hidden) have no detail to show;
@@ -1580,6 +1628,11 @@ local function render_modern()
       else msg = "这个分组没有频道。" end
       -- UI-UX.md §5.6/§6: each empty state is one line; size to fit the list pane.
       U.text(out, 48, 200, U.fit(msg, 26, 600), 26, T.dim, 4, false)
+      if Mascot and (state.tab == "fav" or state.tab == "recent") then
+        local f = Mascot.frame("idle_cute", uptime_ms())
+        local mw = Mascot.size(settings.theme, f, 4)
+        Mascot.ass(out, settings.theme, f, 646 - mw, 512, 4)
+      end
     else
       local items = {}
       for i, r in ipairs(rows) do
@@ -1611,6 +1664,13 @@ local function render_modern()
         if not24 then U.text(out, sx, sy, "非全天播出", 26, T.text, 4, false); sy = sy + 38 end
         if lib.isFavorite(sel.key) then U.text(out, sx, sy, "已收藏", 26, T.accent, 4, false); sy = sy + 38 end
         if state.lastKey and sel.key == state.lastKey then U.text(out, sx, sy, "上次播放", 26, T.accent, 4, false); sy = sy + 38 end
+        -- Decoration in the free bottom corner of the side panel, _dim palette.
+        if Mascot then
+          local mw, mh = Mascot.size(settings.theme, "glide_up", 4, true)
+          if sy <= 682 - mh - 12 then
+            Mascot.ass(out, settings.theme, "glide_up", 982 - mw, 682 - mh, 4, true)
+          end
+        end
       end
     end
     if state.toast then m_message_box(out, state.toast) end
@@ -1890,14 +1950,21 @@ function draw_modern_overlay()
     local c = state.connecting
     local elapsed = math.max(0, math.floor((uptime_ms() - (c.started or uptime_ms())) / 1000))
     local count = tonumber(c.count) or 1
-    local w, h = 620, 148
-    local x, y = math.floor((1024 - w) / 2), 286
+    -- Mascot rule: the connecting card is the only playback place for the art;
+    -- use the animated glide loader above the title (card grows to make room).
+    local w, h = 620, 212
+    local x, y = math.floor((1024 - w) / 2), 246
     U.box(out, x, y, w, h, T.panel, T.line)
-    U.text(out, 512, y + 34, "正在连接 " .. U.fit(c.name or "", 30, 520), 30, T.text, 5, true)
-    U.text(out, 512, y + 78, string.format("线路 %d/%d，已等待 %d 秒（最多 %d 秒）", tonumber(c.li) or 1, count, elapsed, tonumber(settings.timeout) or 20), 26, T.dim, 5, false)
+    if Mascot then
+      local f = Mascot.frame("loader", uptime_ms())
+      local lw = Mascot.size(settings.theme, f, 3)
+      Mascot.ass(out, settings.theme, f, 512 - math.floor(lw / 2), y + 8, 3)
+    end
+    U.text(out, 512, y + 92, "正在连接 " .. U.fit(c.name or "", 30, 520), 30, T.text, 5, true)
+    U.text(out, 512, y + 134, string.format("线路 %d/%d，已等待 %d 秒（最多 %d 秒）", tonumber(c.li) or 1, count, elapsed, tonumber(settings.timeout) or 20), 26, T.dim, 5, false)
     local hints = { { "B", "返回列表" } }
     if count > 1 then hints[#hints + 1] = { "→", "换下一条线路" } end
-    U.hints(out, x + 60, y + 118, w - 120, hints, true)
+    U.hints(out, x + 60, y + 176, w - 120, hints, true)
   end
   local buffering_shown = state.buffering and state.bufferingVisible and not connecting_shown
   if buffering_shown then
@@ -1973,11 +2040,16 @@ function draw_play_overlay()
     local kc = st.key or st.accent
     local hint = string.format("{\\c&H%s&}B{\\c&H%s&} 返回列表", kc, st.fg)
     if count > 1 then hint = hint .. string.format("    {\\c&H%s&}→{\\c&H%s&} 换下一条线路", kc, st.fg) end
-    local w, h = 620, 148; local x = math.floor((W - w) / 2); local y = 286
+    local w, h = 620, 212; local x = math.floor((W - w) / 2); local y = 246
     add_overlay_box(lines, x, y, w, h, st)
-    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 34, st.font, st.fg, esc(title))
-    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs24\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 78, st.font, st.accent, esc(detail))
-    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs22\b1\bord0\shad0\fn%s}%s]], y + 118, st.font, hint)
+    if Mascot then
+      local f = Mascot.frame("loader", uptime_ms())
+      local lw = Mascot.size(settings.theme, f, 3)
+      Mascot.ass(lines, settings.theme, f, 512 - math.floor(lw / 2), y + 8, 3)
+    end
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 92, st.font, st.fg, esc(title))
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs24\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 134, st.font, st.accent, esc(detail))
+    lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs22\b1\bord0\shad0\fn%s}%s]], y + 176, st.font, hint)
   end
   if bshow then
     local r = state.playRow
@@ -2029,6 +2101,18 @@ mp.add_periodic_timer(1.0, function()
     if state.stats then sample_play_stats() end
     draw_play_overlay()
   end
+end)
+-- Idle mascot animation: About, the first-run card and empty 收藏/最近 repaint
+-- their idle frame (~6 fps) while they are the visible screen.  Nothing is
+-- animated over playing video (mascot rule); the splash/loader have their own
+-- faster tickers.
+mp.add_periodic_timer(0.16, function()
+  if state.playing or state.splash then return end
+  if state.about then render(); return end
+  if state.confirm or state.fail or state.settings or state.sourcePicker or state.menu or state.picker or state.groups or state.logView or state.sourceAdd or state.tabPicker then return end
+  if #channels == 0 then return end -- first-run card uses a static perch_cute
+  local rows = currentRows()
+  if #rows == 0 and (state.tab == "fav" or state.tab == "recent") then render() end
 end)
 
 function toggle_play_info()
@@ -2389,6 +2473,14 @@ play_line = function(row, li, isSameLineRetry)
     end
   end
   mp.add_timeout(1.0, tick_connect)
+  -- Flap the glide loader at ~10 fps while the connecting card is visible.
+  local function loader_tick()
+    if state.playing and not state.stopping and state.connecting and state.connecting.seq == cseq then
+      if state.connecting.visible then draw_play_overlay() end
+      mp.add_timeout(0.10, loader_tick)
+    end
+  end
+  mp.add_timeout(0.10, loader_tick)
 end
 
 local function play_row(row, idx, keepList, forcedLi)

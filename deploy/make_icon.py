@@ -1,14 +1,27 @@
-from PIL import Image, ImageDraw, ImageFont
-w,h=300,200
-im=Image.new('RGB',(w,h),(8,16,32))
-d=ImageDraw.Draw(im)
-d.rectangle([2,2,w-3,h-3],outline=(100,200,255),width=2)
-try:
-    big=ImageFont.truetype('tern-tv/assets/fonts/LiberationSans-Regular.ttf',58)
-    sm=ImageFont.truetype('tern-tv/assets/fonts/LiberationSans-Regular.ttf',22)
-except Exception:
-    big=sm=ImageFont.load_default()
-d.text((24,52),'Tern TV',fill=(255,244,180),font=big)
-d.text((28,130),'lean single-process',fill=(160,220,255),font=sm)
-im.save('tern-tv/deploy/tern-tv.png')
-print('icon written')
+"""Deploy the Tern TV brand images from the mascot art (no redrawing).
+
+The artwork lives in `mascot/`; this copies the 300x200 EmulationStation image
+to `deploy/tern-tv.png` (unpacked to ports_scripts/images/tern-tv.png) and the
+64/128/256/512 app icons to `deploy/icons/`.  Run from anywhere:
+
+    python tern-tv/deploy/make_icon.py
+"""
+from pathlib import Path
+import shutil
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "mascot"
+DEPLOY = ROOT / "deploy"
+
+
+def main():
+    shutil.copyfile(SRC / "tern-tv.png", DEPLOY / "tern-tv.png")
+    icons = DEPLOY / "icons"
+    icons.mkdir(exist_ok=True)
+    for size in (64, 128, 256, 512):
+        shutil.copyfile(SRC / f"tern-tv-icon-{size}.png", icons / f"tern-tv-icon-{size}.png")
+    print("mascot images deployed -> deploy/tern-tv.png + deploy/icons/")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,77 @@
+{
+ "note": "1x pixel frames; same layout in every theme sheet; outline already baked in",
+ "frames": {
+  "sleek": {
+   "x": 0,
+   "y": 0,
+   "w": 23,
+   "h": 16
+  },
+  "sleek_blink": {
+   "x": 25,
+   "y": 0,
+   "w": 23,
+   "h": 16
+  },
+  "sleek_flick": {
+   "x": 50,
+   "y": 0,
+   "w": 23,
+   "h": 16
+  },
+  "cute": {
+   "x": 75,
+   "y": 0,
+   "w": 21,
+   "h": 17
+  },
+  "cute_blink": {
+   "x": 98,
+   "y": 0,
+   "w": 21,
+   "h": 17
+  },
+  "cute_flick": {
+   "x": 121,
+   "y": 0,
+   "w": 21,
+   "h": 17
+  },
+  "glide_up": {
+   "x": 144,
+   "y": 0,
+   "w": 36,
+   "h": 18
+  },
+  "glide_mid": {
+   "x": 182,
+   "y": 0,
+   "w": 36,
+   "h": 18
+  },
+  "glide_flat": {
+   "x": 220,
+   "y": 0,
+   "w": 36,
+   "h": 18
+  },
+  "glide_down": {
+   "x": 258,
+   "y": 0,
+   "w": 36,
+   "h": 18
+  },
+  "perch_sleek": {
+   "x": 296,
+   "y": 0,
+   "w": 33,
+   "h": 31
+  },
+  "perch_cute": {
+   "x": 331,
+   "y": 0,
+   "w": 33,
+   "h": 33
+  }
+ }
+}

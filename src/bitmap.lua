@@ -87,6 +87,21 @@ function Canvas:fill(x, y, w, h, key)
   end
 end
 
+-- Fill a rectangle with an arbitrary RRGGBB colour (used by mascot sprites).
+function Canvas:fill_hex(x, y, w, h, hex)
+  local r = tonumber(hex:sub(1, 2), 16) or 0
+  local g = tonumber(hex:sub(3, 4), 16) or 0
+  local b = tonumber(hex:sub(5, 6), 16) or 0
+  local c = bit.bor(b, bit.lshift(g, 8), bit.lshift(r, 16), bit.lshift(255, 24))
+  local x0 = math.max(0, x); local y0 = math.max(0, y)
+  local x1 = math.min(VW - 1, x + w - 1); local y1 = math.min(VH - 1, y + h - 1)
+  local pix = self.pix
+  for yy = y0, y1 do
+    local base = yy * VW
+    for xx = x0, x1 do pix[base + xx] = c end
+  end
+end
+
 function Canvas:frame(x, y, w, h, key)
   self:fill(x, y, w, 1, key)
   self:fill(x, y + h - 1, w, 1, key)

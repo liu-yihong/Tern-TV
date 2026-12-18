@@ -325,8 +325,10 @@ class TestUX3ConnectingCover(AuditTestCase):
         text_lines = [it["line"] for it in items if not it["shape"] and it["text"]]
         self.assertLess(cover["line"], min(text_lines),
                         "UX3: the canvas cover must be drawn before the banner/card text")
-        card = [s for s in items if s["shape"] and s["x0"] == 202 and s["y0"] == 286 and s["w"] == 620]
-        self.assertTrue(card, "connecting card panel (620x148 at 202,286) not found")
+        # uiux8: the connecting card grew vertically to make room for the mascot
+        # loader (620x212 at 202,246); geometry and cover-order rule are unchanged.
+        card = [s for s in items if s["shape"] and s["x0"] == 202 and s["y0"] == 246 and s["w"] == 620 and s["h"] == 212]
+        self.assertTrue(card, "connecting card panel (620x212 at 202,246) not found")
         self.assertGreater(card[0]["line"], cover["line"],
                            "UX3: the connecting card must be drawn on top of the canvas cover")
 
