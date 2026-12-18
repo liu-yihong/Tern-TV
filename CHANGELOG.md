@@ -1,3 +1,14 @@
+## 2026-12-18 — uiux11: line check, English/pinyin search, volume levelling, listen-only
+
+Build `tern-tv-beta-20261218-uiux11` (`Tern TV 2026.12.18 (uiux11)`). Details: [docs/uiux11-features.md](docs/uiux11-features.md). EPG deferred.
+
+- **Search:** main menu → 搜索频道 (6th item); 5×10 keyboard, live result count, results list with A play/B back in modern and retro. `src/pinyin.lua` + `src/pinyin_data.lua` (26,704 chars from pypinyin 0.55.0, MIT) implement the pinyin-match model: full pinyin, initials, mixed/partial final syllable, all polyphone readings, direct ASCII, punctuation/space-insensitive, boundary-only matches. Results switch to the result group's tab. No Chinese IME; no phrase disambiguation.
+- **Line check (测线):** Y in line picker probes all lines of the current channel with sequential async curl (64 KiB range, connect timeout 4 s, max-time 8 s, time_starttransfer); shows `线路 2 · 0.1 秒` or `· 超时`, header progress; persists by URL in line_times.txt (7 days); picks fastest healthy line only when no goodline exists. Closing picker cancels via seq. Device: 重庆卫视 5 lines → 785 ms, 123 ms, 3 failures.
+- **Volume levelling:** new play row 音量均衡 (8th), mpv `af=dynaudnorm` or clear `""`, applied at startup/next playback, `volume_level=0|1`.
+- **Listen-only mode:** new play row 只听模式 (9th), while playing `vid=no` + backlight brightness 0; B stop/fail/shutdown restores original brightness and vid=auto; `listen_only=0|1`; TERN_BACKLIGHT_PATH test override. Device brightness 204→0→204.
+- **Tests/docs:** 192/192 (182 + 10 `tests/test_uiux11_features.py`), clean-copy 192/192; atlases unifont/fusion 924, fallback 6638 (`--check` 538 chars). THIRD_PARTY §4 / assets/licenses/pypinyin-MIT.txt for pypinyin data. Device evidence `verification/uiux11-features-20261218/INDEX.md` shots 140–146 + log. State restored: amber, guovin_full, ABCNewsLive1.us@SD, volume 90, auto_update=1, ES active.
+- **Still open:** EPG deferred; N8 partial / N16 open. Search per-char pinyin only, line check per-channel only, listen-only battery runtime not measured.
+
 ## 2026-12-18 — uiux10 quick wins: clock/battery display + automatic source update
 
 Build `tern-tv-beta-20261218-uiux10` (`Tern TV 2026.12.18 (uiux10)`). Details: [docs/uiux10-features.md](docs/uiux10-features.md).

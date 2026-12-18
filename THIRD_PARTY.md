@@ -24,6 +24,7 @@ compliance inventory, not legal advice.
 | libdisplay-info | `gate3a-mpv/lib/libdisplay-info.so.1` | 0.1.1 | MIT | not copied into the bundle — see §2.6 |
 | SDL2 | **not bundled** | device SDL 2.28.5 (`SDL-release-2.28.5-0-g15ead9a40`) | zlib (system) | n/a — provided by the device firmware |
 | Fonts ×4 | `ports/tern-tv/fonts/` | see §3 | SIL OFL 1.1 ×3, Apache-2.0 ×1 | `ports/tern-tv/licenses/` (four texts) |
+| pypinyin data | `ports/tern-tv/src/pinyin_data.lua` (generated) | pypinyin 0.55.0 `pinyin_dict.json` | MIT | `ports/tern-tv/licenses/pypinyin-MIT.txt` |
 | Other runtime libraries | `gate3a-mpv/lib/` | ldd closure from the Ubuntu 22.04 build host | per-library upstream licences | not all copied — see §2.6 |
 
 ## 1. gptokeyb (modified) — GPL-2.0-or-later
@@ -307,15 +308,20 @@ The `gate3a-mpv.tar.gz` archive itself is not part of the release zip.
 licence texts are copied verbatim from `assets/licenses/` by the release
 build; the font binary files are copied from `assets/fonts/`.
 
-## 4. Other notes
+## 4. pypinyin data — MIT
+
+`src/pinyin_data.lua` is generated from pypinyin 0.55.0 `pinyin_dict.json` (MIT, Copyright (c) 2016 mozillazg and contributors) by `spike/make_pinyin_data.py`. Only the character-to-reading data (toneless, multiple readings kept) is shipped; no pypinyin Python code is bundled. The source wheel is <https://pypi.org/project/pypinyin/0.55.0/>. The verbatim MIT licence is `assets/licenses/pypinyin-MIT.txt`, copied to `ports/tern-tv/licenses/pypinyin-MIT.txt` by the release build. This mapping is used by the English/pinyin channel search (`src/pinyin.lua`).
+
+## 5. Other notes
 
 - **Default IPTV lists/streams are not software components of Tern TV.**
   The updater downloads third-party playlists from the URLs in
   `deploy/update_sources.sh` (Guovin/iptv-api, YueChan/Live, iptv-org).
   Their availability and the rights to the streams they list are not
   verified here and are not covered by this document.
-- **No third-party code ships in `src/`.** The Lua UI, launcher, updater,
-  build script and docs are the Tern TV project's own files.
+- **Third-party code/data in `src/`:** the Lua UI, launcher, updater,
+  build script and docs are Tern TV's own files; `src/pinyin_data.lua` is
+  generated pinyin data from pypinyin (MIT, see §4).
 - **Build tooling** (Python 3 standard library only) is not part of the
   release zip payload; no third-party Python packages are bundled.
 - **Changes in this release** (relative to the 2026-12-17 audited zip):
