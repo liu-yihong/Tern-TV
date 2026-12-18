@@ -1,20 +1,53 @@
-# Tern TV — third-party components, licences and source
+# Tern TV — licences, third-party components and source
 
-Applies to Tern TV beta zips built from this tree after the 2026-12-17 audit
-remediation (findings F14 and F22). It lists each third-party component
+Applies to Tern TV beta zips built from this tree after the AUDIT-5 licence
+package (2026-12-18) in addition to the 2026-12-17 audit remediation (F14,
+F22) and the uiux14 text additions. It lists each third-party component
 shipped in the zip, the exact source pin, any local patch, and where its
 licence text lives. Zip paths below are relative to the extracted archive
-(`ports/tern-tv/...`).
+(`ports/tern-tv/...`). This is a compliance inventory, not legal advice.
 
-Tern TV's own files (`src/*.lua`, `deploy/*`, `docs/*`, `tools/*`) are not
-third-party components and are outside the scope of this file. This is a
-compliance inventory, not legal advice.
+## 0. Tern TV's own licence — GPL-3.0-or-later
+
+Tern TV's own code is licensed **GPL-3.0-or-later**: it is free software; you
+can redistribute it and/or modify it under the terms of the GNU General
+Public License as published by the Free Software Foundation, either version 3
+of the License, or (at your option) any later version. It is distributed in
+the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the
+implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. The
+full licence text is in `LICENSE` (repository root; shipped as
+`ports/tern-tv/LICENSE`).
+
+中文：Tern TV 以 GNU GPL 第 3 版或更高版本授权发布。字形数据遵循 SIL OFL 1.1，拼音数据遵循 MIT，第三方组件见下文。
+
+The licence applies by part:
+
+| Part | Files | Licence |
+|---|---|---|
+| Tern TV code | `src/*.lua` except the rows below; `deploy/*` scripts, `tools/*`, `tests/*` | **GPL-3.0-or-later** (SPDX: `GPL-3.0-or-later`) |
+| Data derived from third-party work | `src/glyphs_*.lua` (rendered from Unifont and Fusion Pixel), `src/pinyin_data.lua` (from pypinyin) | Kept under their source licences: **SIL OFL 1.1** for the glyph atlases, **MIT** for `pinyin_data.lua` (see §3 and §4) |
+| Art and docs | mascot sprites and icons, `docs/`, `README.md` | Not covered by the GPL-3.0-or-later code grant; their terms are unchanged. The name "Tern TV" and the logo remain the project's brand |
+
+Own source files are marked with `SPDX-License-Identifier: GPL-3.0-or-later`.
+`tools/add_spdx_headers.py` adds the identifier (as `--` for Lua, `#` for
+Python/shell, after any shebang) and is idempotent; `--check` reports any
+covered file that is missing it. Do not add it to the generated glyph
+atlases or `pinyin_data.lua`: they carry their own identifiers instead —
+`-- SPDX-License-Identifier: OFL-1.1` (with the font attribution) in
+`src/glyphs_*.lua`, emitted by `spike/make_glyphs_atlases.py`, and
+`-- SPDX-License-Identifier: MIT` in `src/pinyin_data.lua`, emitted by
+`spike/make_pinyin_data.py`.
+
+Third-party components make up the rest of this file. Tern TV's own files are
+not third-party components; the sections below cover everything else that is
+shipped. This is a compliance inventory, not legal advice.
 
 ## Quick reference
 
 | Component | Shipped as | Pin / version | Licence | Licence text in the zip |
 |---|---|---|---|---|
-| gptokeyb (modified) | `ports/tern-tv/bin/gptokeyb` | EmuELEC 4.7 firmware build; stock sha256 `7da634f0…`, Tern sha256 `1ec6ebfb…` | GPL-2.0-or-later | `ports/tern-tv/licenses/GPL-2.0.txt`; also `gate3a-mpv/licenses/COPYING.GPLv2` |
+| Tern TV own code | `ports/tern-tv/src/` (except the generated data), `ports_scripts/tern-tv.sh`, `ports/tern-tv/update_sources.sh`, `ports/tern-tv/tern.gptk`, `ports/tern-tv/fallback.conf` | this tree | GPL-3.0-or-later | `ports/tern-tv/LICENSE` |
+| gptokeyb | **not shipped** — PortMaster's copy or the device firmware's `/usr/bin/gptokeyb` is used at run time (option A) | n/a (not in this zip) | GPL-2.0-or-later (PortMaster's / firmware's own copy) | none for gptokeyb; Tern TV ships only its mapping file `ports/tern-tv/tern.gptk` (the GPL-2.0 text still ships for the GPL-2.0 mpv/FFmpeg components) |
 | mpv (modified) | `ports/tern-tv/gate3a-mpv/bin/mpv` | hbiyik/mpv `mpp` @ `a803550…` (mpv 0.42.0) | GPL-2.0-or-later (`-Dgpl=true`) | `gate3a-mpv/licenses/LICENSE.GPL`, `LICENSE.LGPL` |
 | FFmpeg / ffmpeg-rockchip (modified) | `gate3a-mpv/bin/ffmpeg`, `ffprobe`, `gate3a-mpv/lib/libav*`, `libsw*` | nyanmisaka/ffmpeg-rockchip `9f4b3ed…` (RELEASE 9.1) | GPL-3.0-or-later (`--enable-gpl --enable-version3`) | `gate3a-mpv/licenses/COPYING.GPLv3` (+ `COPYING.GPLv2`, `COPYING.LGPLv2.1`, `COPYING.LGPLv3`) |
 | Rockchip MPP (jellyfin-mpp fork) | `gate3a-mpv/lib/librockchip_mpp.so.1` | nyanmisaka/mpp `jellyfin-mpp` @ `848b885…` | Apache-2.0 and MIT | `ports/tern-tv/licenses/MPP-Apache-2.0.txt`, `MPP-MIT.txt` (added uiux14; see §2.6) |
@@ -26,70 +59,52 @@ compliance inventory, not legal advice.
 | SDL2 | **not bundled** | device SDL 2.28.5 (`SDL-release-2.28.5-0-g15ead9a40`) | zlib (system) | n/a — provided by the device firmware |
 | Fonts ×4 | `ports/tern-tv/fonts/` | see §3 | SIL OFL 1.1 ×3, Apache-2.0 ×1 | `ports/tern-tv/licenses/` (four texts) |
 | pypinyin data | `ports/tern-tv/src/pinyin_data.lua` (generated) | pypinyin 0.55.0 `pinyin_dict.json` | MIT | `ports/tern-tv/licenses/pypinyin-MIT.txt` |
-| Other runtime libraries | `gate3a-mpv/lib/` | ldd closure from the Ubuntu 22.04 build host | per-library upstream licences | not all copied — see §2.6 |
+| Other runtime libraries | `gate3a-mpv/lib/` | ldd closure from the Ubuntu 22.04 build host | per-library upstream licences | `gate3a-mpv/licenses/runtime/<package>.copyright` + `LIBRARIES.tsv` from the collector; see §2.6 for this build's status |
 
-## 1. gptokeyb (modified) — GPL-2.0-or-later
+## 1. gptokeyb — not shipped (option A)
 
-**Upstream project:** EmuELEC/gptokeyb — https://github.com/EmuELEC/gptokeyb
-(licence file: https://github.com/EmuELEC/gptokeyb/blob/main/LICENSE.md).
-The upstream source header (Copyright 2021, Kris Henriksen; modified for
-EmuELEC by Shanti Gilbert and Nikolai Wuttke) releases it under the GNU
-General Public License, **version 2 or (at your option) any later version**.
-The full GPLv2 text ships as `ports/tern-tv/licenses/GPL-2.0.txt` (copied
-from the canonical `COPYING.GPLv2` in the FFmpeg bundle, also present as
-`ports/tern-tv/gate3a-mpv/licenses/COPYING.GPLv2`).
+**Tern TV does not include gptokeyb.** The launcher (`ports_scripts/tern-tv.sh`)
+starts PortMaster's gptokeyb, which PortMaster installs and distributes under
+its own licence: GPL-2.0-or-later (its source ships the GNU GPL v2 text as
+`LICENSE.md`), source https://github.com/PortsMaster/gptokeyb. If PortMaster
+is not installed, the launcher falls back to the device firmware's
+`/usr/bin/gptokeyb` and writes a warning to `launcher.log` (that copy is known
+to crash on BACK/M-Fn). Tern TV only ships its own mapping file
+`ports/tern-tv/tern.gptk`; no gptokeyb binary is in the zip.
 
-**What is shipped:** `ports/tern-tv/bin/gptokeyb`, 133,664 bytes, mode 755.
-It is a Tern-private copy of the firmware's `/usr/bin/gptokeyb` on
-NGP45HT / EmuELEC 4.7, not a fresh upstream build. The vendor binary contains
-an `ArcadeExit` handler that is not present in the public upstream
-`main.cpp`; the Tern patch below only disables one branch of that vendor
-handler. All standard gptk mappings are unchanged.
+**Search order in the launcher (option A):**
 
-| Binary | Bytes | sha256 |
-|---|---:|---|
-| stock firmware `/usr/bin/gptokeyb` | 133,664 | `7da634f0ea25b4d28af87695da8bff10fbda363ccdc304880c937ae65fd63f3a` |
-| Tern `ports/tern-tv/bin/gptokeyb` | 133,664 | `1ec6ebfbc572df77361d01d9ed39e460158a03533ac5ee255b8bed8ac16e9b6f` |
+1. `/roms/ports/PortMaster/gptokeyb` (PortMaster's copy)
+2. `/storage/roms/ports/PortMaster/gptokeyb` (same, for installs on that path)
+3. `$GAMEDIR/bin/gptokeyb` — only if the user placed a gptokeyb there; Tern TV
+   does not ship one and nothing is in the zip
+4. `/usr/bin/gptokeyb` — device firmware fallback, logged as
+   `WARN: using firmware gptokeyb (BACK may crash it)` because BACK/M-Fn can
+   crash it
 
-**The one-instruction change:** file offset **0x7bc0** (virtual address
-0x407bc0), bytes `1f 44 00 71` → `1f fc 03 71`, i.e. `cmp w0, #0x11` →
-`cmp w0, #0xff`. This stops joystick button 17 (the pad's BACK/M-Fn/F10 key,
-not Tern's SELECT) from entering the vendor ArcadeExit branch, which
-dereferenced a NULL `AppToKill` (`strcmp(NULL, "none")` SIGSEGV). The file
-is otherwise byte-identical to the stock binary. Evidence and reproduction:
-`docs/phase-13.md`, `verification/p13_gptokeyb_crash_diagnosis.md`,
-`verification/p13_private_launcher_run.txt`.
+No bundled gptokeyb build exists in this tree or in the zip; the launcher log
+records the chosen path as `gptokeyb_bin=…`.
 
-Reproduce the patch from the stock binary:
+**Why it is not shipped.** Builds through `uiux15` shipped
+`ports/tern-tv/bin/gptokeyb`, a copy of the EmuELEC 4.7 firmware
+`/usr/bin/gptokeyb` with a one-instruction patch (file offset 0x7bc0) that
+stops joystick button 17 from entering the vendor `ArcadeExit` handler. That
+binary is GPL-2.0-or-later, but the vendor handler's source is not public, so
+its corresponding source could not be supplied. Under AUDIT-5 L1 option A the
+vendor binary is removed from the payload and from the repository; earlier
+builds that contain it are superseded and should not be redistributed. The
+patch record from those builds is kept in `docs/phase-13.md` and
+`verification/p13_gptokeyb_crash_diagnosis.md`.
 
-```sh
-python3 - <<'PY'
-from pathlib import Path
-p = Path('gptokeyb')
-b = bytearray(p.read_bytes())
-assert bytes(b[0x7bc0:0x7bc4]) == bytes.fromhex('1f440071'), 'unexpected stock bytes'
-b[0x7bc0:0x7bc4] = bytes.fromhex('1ffc0371')
-p.write_bytes(b)
-PY
-sha256sum gptokeyb   # expect 1ec6ebfbc572df77361d01d9ed39e460158a03533ac5ee255b8bed8ac16e9b6f
-```
+**If a later build bundles its own gptokeyb (option B/B′).** It must build
+from https://github.com/PortsMaster/gptokeyb at a pinned commit, ship that
+source and any patch with its sha256 in the release source archive (§2.4), and
+replace this section with the exact commit, patch and source location. None
+of that applies to this build.
 
-**Source availability (important):**
+**The mapping file.** `tern.gptk` is Tern TV's own file and is licensed
+GPL-3.0-or-later with the rest of Tern TV's code (§0).
 
-- The public upstream source is https://github.com/EmuELEC/gptokeyb under
-  GPL-2.0-or-later. A reference copy of upstream `main.cpp` used during
-  analysis is at `work/tv_migration/probes/controls/gptokeyb_upstream_main.cpp`
-  in the project tree (outside the release zip). It does **not** contain the
-  vendor ArcadeExit code.
-- The vendor build's complete source tree is **not** included in this
-  repository or in the release zip. Tern's change is only the documented
-  4-byte binary edit; no source-level patch exists in this tree.
-- GPL-2.0-or-later entitles recipients to the corresponding source. Before
-  distributing this patched binary beyond the current device, the distributor
-  should accompany it with the matching vendor source (or a from-source
-  rebuild that applies the same button-index check to the ArcadeExit handler),
-  or switch to an unmodified upstream build. This zip alone does not contain
-  that vendor source tree.
 
 ## 2. Hardware-decode bundle — `ports/tern-tv/gate3a-mpv/`
 
@@ -249,6 +264,31 @@ echo "mpv rkmpp copy-back device type + overlay registration patched"
 
 ### 2.4 Where the full source and build recipes are
 
+**Release source archive and `SOURCE.txt` (AUDIT-5 L).** Every full release is
+to be published with a companion `tern-tv-<build>-source.tar` next to the zip,
+and the zip carries `ports/tern-tv/SOURCE.txt` (template: `assets/SOURCE.txt`).
+`SOURCE.txt` names the archive URL and sha256, lists the GPL/LGPL components,
+and has a three-year written offer as a fallback; its placeholders (`{BUILD_ID}`,
+`{VARIANT}`, `{GPL_COMPONENTS}`, `{SOURCE_URL}`, `{SOURCE_SHA256}`, `{CONTACT}`)
+are to be filled at release time — see `docs/licensing.md` for what is still
+outstanding. `github-build/scripts/make_source_archive.sh`
+assembles the archive on the Ubuntu build host from:
+
+- the upstream source archives at the pins in §2.1 (downloaded and verified
+  against the sha256 values in `BUILD_INFO.txt`; libplacebo is cloned at its
+  pinned commit with submodules because its pin has no recorded tarball
+  sha256);
+- the two patch scripts, the build scripts and the Gate 1b workflow (listed
+  below);
+- the Ubuntu source packages fetched by `collect_runtime_licenses.sh --sources`
+  into `github-build/dist/runtime-src/`.
+
+It writes a `SOURCES.txt` manifest (URL and sha256 for every upstream
+archive) and a `SHA256SUMS` over the archive. See `docs/licensing.md` for the
+adoption status and exact commands. With option A (§1) the lean zip ships no
+third-party GPL binaries and needs no source archive: its `SOURCE.txt` only
+points at the Tern TV repository at the release tag.
+
 - The full source trees are not copied into the release zip. Fetch each
   project from the repository above at the exact commit, e.g.
   `https://github.com/<owner>/<repo>/archive/<commit>.tar.gz`, and verify
@@ -260,8 +300,9 @@ echo "mpv rkmpp copy-back device type + overlay registration patched"
   `gate1b_build_libplacebo.sh`, `gate1b_build_luajit.sh`,
   `gate1b_verify_luajit.sh`, `gate1b_luajit_probe.lua`, `gate1b_build_mpv.sh`,
   `gate1b_patch_rkmpp_hwconfig.sh`, `gate1b_patch_mpv_rkmpp.sh`,
-  `gate1b_package_bundle.sh`, `gate3a_make_bundle.sh`, plus
-  `.github/workflows/gate1b-mpv.yml` and `github-build/README.md`.
+  `gate1b_package_bundle.sh`, `gate3a_make_bundle.sh`,
+  `collect_runtime_licenses.sh`, `make_source_archive.sh`, plus
+  `github-build/.github/workflows/gate1b-mpv.yml` and `github-build/README.md`.
   Design/gate notes: `docs/hardware-decode-gate1.md`,
   `hardware-decode-gate2.md`, `hardware-decode-gate3a.md`,
   `hardware-decode-gate3b.md`, `hardware-decode-gate4.md`,
@@ -274,7 +315,9 @@ echo "mpv rkmpp copy-back device type + overlay registration patched"
   `luajit.pc` and the headers into the build prefix. `gate1b_verify_luajit.sh`
   then proves the installed mpv links and loads it (`ldd`, a `--script`
   probe). `gate3a_make_bundle.sh` derives `gate3a-mpv` from `gate1b-mpv` by
-  removing every `libSDL2*` and adding `GATE3A_SDL2.txt`.
+  removing every `libSDL2*`, adding `GATE3A_SDL2.txt` and, with
+  `--collect-licenses` (the workflow default), running the runtime-licence
+  collector before it rebuilds `SHA256SUMS` and writes the tarball.
 - The ffmpeg-rockchip source is built with `--enable-gpl --enable-version3
   --enable-libdrm --enable-rkmpp --enable-rkrga --enable-openssl --enable-zlib
   --disable-autodetect --disable-ffplay --enable-shared` (see
@@ -296,40 +339,89 @@ echo "mpv rkmpp copy-back device type + overlay registration patched"
 | `LICENSE.LGPL` | `72b67211…` | mpv — GNU LGPL v2.1 text |
 | `LuaJIT-COPYRIGHT.txt` | `6cda3076…` | LuaJIT — MIT licence text (upstream `COPYRIGHT`, 2,935 B) |
 
-### 2.6 Licence-text coverage gaps (read before wider redistribution)
+### 2.6 Licence texts for the copied runtime libraries and status
 
-The bundle's `licenses/` directory has the nine texts above, not one text
-per binary. uiux14 adds four more texts outside the bundle, under
-`ports/tern-tv/licenses/` (copied from `assets/licenses/` by the release
-build): `MPP-Apache-2.0.txt` (9,805 B, upstream `LICENSES/Apache-2.0`),
+**Already covered (§2.5).** The bundle's `licenses/` directory has the nine
+texts above, not one text per binary. uiux14 adds four more texts outside the
+bundle, under `ports/tern-tv/licenses/` (copied from `assets/licenses/` by the
+release build): `MPP-Apache-2.0.txt` (9,805 B, upstream `LICENSES/Apache-2.0`),
 `MPP-MIT.txt` (1,372 B, upstream `LICENSES/MIT`), `libdrm-MIT.txt` (1,364 B,
 the MIT notice from the 2.4.123 `xf86drm.c` header) and
 `libdisplay-info-MIT.txt` (1,089 B, upstream 0.1.1 `LICENSE`). Specifically:
 
-- **LuaJIT** (MIT) is now covered: its upstream `COPYRIGHT` text is shipped
+- **LuaJIT** (MIT) is covered: its upstream `COPYRIGHT` text is shipped
   as `gate3a-mpv/licenses/LuaJIT-COPYRIGHT.txt` (added in uiux13; the old
   bundle had no LuaJIT text).
 - **Rockchip MPP** (jellyfin-mpp fork) is Apache-2.0 / MIT; its source tree's
-  `LICENSES/Apache-2.0` and `LICENSES/MIT` are now shipped as
+  `LICENSES/Apache-2.0` and `LICENSES/MIT` are shipped as
   `ports/tern-tv/licenses/MPP-Apache-2.0.txt` / `MPP-MIT.txt` (uiux14; they
   are not inside `gate3a-mpv/licenses/`).
 - **libdrm** (2.4.123) and **libdisplay-info** (0.1.1) are MIT; their texts
-  are now shipped as `ports/tern-tv/licenses/libdrm-MIT.txt` and
+  are shipped as `ports/tern-tv/licenses/libdrm-MIT.txt` and
   `libdisplay-info-MIT.txt` (uiux14; not inside `gate3a-mpv/licenses/`).
-- `gate3a-mpv/lib/` also holds the ldd dependency closure copied from the
-  Ubuntu 22.04 build host (e.g. ALSA, libass, X11/xcb, PulseAudio, systemd,
-  OpenSSL, libgcrypt, freetype, fontconfig, harfbuzz, fribidi, glib, dbus,
-  zlib, zstd, lzma, brotli, EGL/GL dispatch, Wayland, …). Each keeps its
-  upstream licence; per-library licence texts were not all copied. See
-  `gate3a-mpv/SHA256SUMS` for the exact files and the upstream projects for
-  their terms.
+- **FFmpeg, mpv, libplacebo and RGA** keep their texts in
+  `gate3a-mpv/licenses/` (§2.5).
 - SDL2 is **not** bundled (device SDL 2.28.5, zlib licence); the stock
   `/usr/bin/mpv` 0.34 fallback is not bundled either. Both come from the
   device firmware and are outside this zip.
-- If the release is redistributed widely, add the remaining per-library
-  licences of the copied runtime libraries and resolve the gptokeyb vendor
-  source issue (§1), or reduce the `lib/` payload to what is actually needed.
-  The MPP / libdrm / libdisplay-info texts were added in uiux14.
+
+**Ubuntu runtime libraries — the AUDIT-5 L collector.** `gate3a-mpv/lib/`
+also holds the ldd dependency closure copied from the Ubuntu 22.04 build host
+(e.g. ALSA, libass, X11/xcb, PulseAudio, systemd, OpenSSL, libgcrypt,
+freetype, fontconfig, harfbuzz, fribidi, glib, dbus, zlib, zstd, lzma, brotli,
+EGL/GL dispatch, Wayland, …). Each keeps its upstream licence. The licence
+package covers them as follows:
+
+- `github-build/scripts/collect_runtime_licenses.sh <bundle_dir> [--sources <dir>]`
+  runs on the Ubuntu build host. For every file in `gate3a-mpv/lib/` it finds
+  the owning Ubuntu package (`dpkg -S`), copies the Debian copyright file to
+  `gate3a-mpv/licenses/runtime/<package>.copyright`, and writes
+  `gate3a-mpv/licenses/runtime/LIBRARIES.tsv` (file, package, version, source
+  package, first `License:` field, whether the bundled copy matches the host
+  copy). The 13 libraries built from source by the gate scripts (FFmpeg's
+  seven libav*/libsw* libraries, libplacebo, libdrm, libdisplay-info, LuaJIT,
+  MPP, RGA) are listed as `built-from-source` and are covered by §2.1–2.5.
+  It exits non-zero if any packaged library is unresolved or has no copyright
+  file.
+- `--sources <dir>` additionally downloads the exact Ubuntu source package
+  for each packaged library (`apt-get source --download-only <src>=<version>`).
+  The workflow writes these to `github-build/dist/runtime-src/` and
+  `make_source_archive.sh` includes them in the release source archive (§2.4).
+- In `github-build/.github/workflows/gate1b-mpv.yml` a step enables `deb-src`,
+  and the Gate 3a derivation runs as `bash scripts/gate3a_make_bundle.sh
+  --collect-licenses --runtime-src dist/runtime-src`, so the texts are in the
+  bundle before `SHA256SUMS` and the tarball are written. The workflow then
+  builds and uploads the source archive.
+
+**Status of the build in this tree (read before redistributing).** The
+repository-side package is in place: the collector, the workflow wiring, the
+source-archive helper, the `SOURCE.txt` template, `LICENSE` (GPL-3.0),
+`assets/licenses/GPL-2.0.txt` and this notice. The runtime licence texts and
+the source archive are produced on the Ubuntu 22.04-arm build runner, not on
+the Windows workstation where the release zip is assembled. For the bundle
+currently in `github-build/artifact-gate3a/gate3a-mpv/`:
+
+- `licenses/runtime/` (`LIBRARIES.tsv` and the `<package>.copyright` files)
+  has **not** been generated yet;
+- no `tern-tv-<build>-source.tar` has been published yet, so the `SOURCE.txt`
+  placeholders ({SOURCE_URL}, {SOURCE_SHA256}, …) are not filled yet either.
+
+So for the full build **those two items remain open until the Ubuntu workflow
+is run and the source archive is published next to the zip and referenced
+from `SOURCE.txt`**. Do not describe the full build as fully covered before
+then. What the package already fixes in this tree: the vendor gptokeyb binary
+is no longer shipped (§1), Tern TV's own code has a licence (§0), and the
+GPL-2.0 text no longer depends on the hardware bundle (it is in
+`assets/licenses/`). Note that the current mpv build already passes
+`-Dx11=disabled -Dwayland=disabled -Dpulse=disabled` yet the ldd closure
+still contains X11/xcb, Wayland and PulseAudio libraries; trimming the
+closure is a separate optimisation, not something this licence package does.
+
+If the release is redistributed widely before the workflow rerun, add the
+remaining per-library licences of the copied runtime libraries first, or
+reduce the `lib/` payload to what is actually needed. The MPP / libdrm /
+libdisplay-info texts were added in uiux14.
+
 
 ### 2.7 Not shipped: samples and probe script (F22)
 
@@ -371,9 +463,10 @@ build; the font binary files are copied from `assets/fonts/`.
   `deploy/update_sources.sh` (Guovin/iptv-api, YueChan/Live, iptv-org).
   Their availability and the rights to the streams they list are not
   verified here and are not covered by this document.
-- **Third-party code/data in `src/`:** the Lua UI, launcher, updater,
-  build script and docs are Tern TV's own files; `src/pinyin_data.lua` is
-  generated pinyin data from pypinyin (MIT, see §4).
+- **Tern TV's own files in `src/`:** the Lua UI, launcher, updater, build
+  scripts and docs are Tern TV's own files under GPL-3.0-or-later (§0);
+  `src/pinyin_data.lua` is generated pinyin data from pypinyin (MIT, see §4),
+  and `src/glyphs_*.lua` are rendered glyph atlases from the OFL fonts (§3).
 - **Build tooling** (Python 3 standard library only) is not part of the
   release zip payload; no third-party Python packages are bundled.
 - **Changes in the uiux13 release** (relative to uiux12): the
@@ -394,3 +487,12 @@ build; the font binary files are copied from `assets/fonts/`.
   glyph atlases are regenerated to 926 entries for the new UI strings
   (准备就绪, 即将停止, 睡眠结束后, 失败, 不支持测速, 最快 etc.). The gate3a-mpv
   binary bundle and LuaJIT 2.1.1795877850 from uiux13 are unchanged.
+- **AUDIT-5 licence package (2026-12-18, applied on top of uiux15):**
+  Tern TV's own code is now licensed GPL-3.0-or-later with `LICENSE` at the
+  root and SPDX headers added by `tools/add_spdx_headers.py`; the modified
+  vendor gptokeyb is no longer shipped (option A, §1); `assets/licenses/`
+  gains `GPL-2.0.txt`; the runtime-library licence collector, its workflow
+  wiring, the source-archive helper and the `SOURCE.txt` template are added
+  (§2.4, §2.6). The runtime texts and source archive for the existing
+  `gate3a-mpv` artifact still have to be generated on the Ubuntu runner — see
+  the status paragraph in §2.6 and `docs/licensing.md`.

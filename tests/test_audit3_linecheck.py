@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """AUDIT-3 line-check fixes (P5, P8, UX-C) exercised through the real src/tv.lua.
 
   * P5   curl probes send the same User-Agent/Referer as playback; non-HTTP(S)

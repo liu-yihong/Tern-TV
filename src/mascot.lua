@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tern TV mascot: pixel sprites and theme palettes (generated; edit the art, not the colours, here).
 -- Each sprite is a list of rows; '.' is transparent. Keys:
 --   K cap  W white  G wing grey  D wing tips/tail  O bill  o bill shade  R feet  E eye

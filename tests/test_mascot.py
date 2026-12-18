@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Mascot art adoption tests for Tern TV (uiux8).
 
 Covers the runtime sprite renderer copied from mascot/mascot.lua, its integer-

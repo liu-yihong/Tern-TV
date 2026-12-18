@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tern TV pinyin search matcher (uiux11).
 -- Data: pinyin_data.lua, generated from pypinyin 0.55.0 pinyin_dict.json (MIT).
 -- Matching supports:

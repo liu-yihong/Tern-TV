@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """AUDIT-4 low UI regressions for Tern TV (task-2): UX-M, UX-N, UX-O, UX-P, UX-Q, UX-R, UX-S.
 
 Drives the real src/tv.lua through the LuaJIT/mpv-stub harness.  Retro bitmap
@@ -299,6 +300,45 @@ class TestUXPSplashNoFakeProgress(AuditTestCase):
                                              int(f.get("w", -1)), int(f.get("h", -1)))
                         in ((28, 280, 456, 6), (24, 276, 464, 14))]
                 self.assertEqual(bars, [], "UX-P: progress bar/track must be removed: %r" % bars)
+                h.cleanup()
+
+    def test_splash_footer_follows_the_checklist_with_no_empty_band(self):
+        """AUDIT-5 UX-V: the footer sits directly below the checklist card (the
+        band where the progress bar used to be is gone) and the card is centred."""
+        for theme in ("amber", "green", "dos386"):
+            with self.subTest(theme=theme):
+                h = self.boot(DEFAULT_PLAYLIST,
+                              settings={"theme": theme, "timeout": 10, "splash_seconds": "1", "splash_detail": "1"},
+                              env={"TERN_SPLASH_MS": None}, preload_script=SPLASH_RECORDER)
+                texts = lua_to_py(h.eval("_BITMAP_TEXTS")) or []
+                footer = [int(t["y"]) for t in texts if str(t["s"]).startswith("按任意键立即进入")]
+                last_row = [int(t["y"]) for t in texts if str(t["s"]) == "恢复频道"]
+                self.assertTrue(footer, "splash footer missing")
+                self.assertTrue(last_row, "last checklist row missing")
+                foot_y, last_y = footer[-1], last_row[-1]
+                fills = lua_to_py(h.eval("_BITMAP_FILLS")) or []
+                panels = [f for f in fills if int(f.get("w", -1)) == 464 and int(f.get("h", -1)) == 140
+                          and str(f.get("key")) == "panel"]
+                self.assertEqual(len(panels), 1, "the checklist panel fill was not drawn: %r" % fills[:6])
+                panel_top, panel_bottom = int(panels[0]["y"]), int(panels[0]["y"]) + int(panels[0]["h"])
+                self.assertGreaterEqual(last_y, panel_top, "checklist row must start inside its panel")
+                self.assertLessEqual(last_y + 16, panel_bottom, "checklist row must fit inside its panel")
+                # 16 px glyphs: the footer (top y) must be close below the last row.
+                gap = foot_y - (last_y + 16)
+                self.assertGreaterEqual(gap, 0, "the footer overlaps the checklist")
+                self.assertLessEqual(gap, 40, "UX-V: empty band between checklist and footer: %d px" % gap)
+                self.assertGreaterEqual(foot_y - panel_bottom, 0,
+                                        "the footer must not overlap the checklist panel")
+                self.assertLessEqual(foot_y - panel_bottom, 20,
+                                     "UX-V: the footer should follow the checklist card directly")
+                self.assertLess(foot_y, 352, "UX-V: footer still floats at the old y=352")
+                # The card is centred: the band above the mascot (title y - 10, 28 px
+                # header) equals the band below the 16 px footer in the 384 px canvas.
+                brand_y = [int(t["y"]) for t in texts if str(t["s"]) == "Tern TV"][-1]
+                top_gap = (brand_y - 10) - 28
+                bottom_gap = 384 - (foot_y + 16)
+                self.assertGreaterEqual(top_gap, 40, "the card should be centred, not crammed under the header")
+                self.assertEqual(top_gap, bottom_gap, "UX-V: splash card should be vertically centred")
                 h.cleanup()
 
     def test_modern_has_no_splash_progress_decoration(self):

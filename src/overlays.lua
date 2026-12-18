@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tern TV playback overlays and status cards: channel banner, play messages,
 -- hints bar, play info card, buffering/connecting/paused cards, volume OSD,
 -- and the SELECT overlay cycle (hints -> hints + info -> hidden).  Also owns

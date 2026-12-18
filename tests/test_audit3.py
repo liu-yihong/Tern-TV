@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """AUDIT-3 / user-feedback regressions for Tern TV (drives the real src/tv.lua).
 
 Covers the follow-up issues reported after uiux6:

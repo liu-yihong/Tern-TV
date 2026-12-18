@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """uiux10 quick wins: clock/battery header cluster and background source auto-update."""
 import re
 import sys

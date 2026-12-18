@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tern TV source updates: the manual 全部更新 flow (progress/cancel files,
 -- summary parsing, first-run recommended download) and the headless opt-in
 -- background auto-update (max once per 6 h, deferred reload while playing).
@@ -74,21 +75,35 @@ function M.new(env)
       for line in out:gmatch("[^\n]+") do
         if line:match("^OK ") or line:match("^FAIL ") then log("source update: " .. line) end
       end
-      local okn, failn = out:match("SUMMARY ok=(%d+) fail=(%d+)")
+      -- AUDIT-5 S2: the updater now adds `total=` (8 built-ins + link sources).
+      -- Keep the old two-field regex as a fallback so older scripts/tests work;
+      -- totaln feeds UX-T's all-failed count and is always a number after this block.
+      local okn, failn, totaln = out:match("SUMMARY ok=(%d+) fail=(%d+) total=(%d+)")
+      if not failn then okn, failn = out:match("SUMMARY ok=(%d+) fail=(%d+)") end
       local cancelled = sp.cancelRequested or out:find("CANCELLED", 1, true) ~= nil
       if not failn then
-        local cok, cfail = out:match("CANCELLED ok=(%d+) fail=(%d+)")
-        if cok then okn, failn = cok, cfail; cancelled = true end
+        local cok, cfail, ctotal = out:match("CANCELLED ok=(%d+) fail=(%d+) total=(%d+)")
+        if not cok then cok, cfail = out:match("CANCELLED ok=(%d+) fail=(%d+)") end
+        if cok then okn, failn, totaln = cok, cfail, ctotal; cancelled = true end
       end
-      okn = tonumber(okn) or 0; failn = tonumber(failn)
+      okn = tonumber(okn) or 0; failn = tonumber(failn); totaln = tonumber(totaln) or (okn + (failn or 0))
+      -- AUDIT-5 UX-T: the failure copy depends on whether there is a usable
+      -- source to fall back to.  first_run keeps its old meaning; no_source
+      -- also covers "no usable source yet" for the copy only.
+      local no_source = #env.get_channels() == 0
+      local first_run = sp.firstRun and no_source
       os.remove(Config.UPDATE_PROGRESS); os.remove(Config.UPDATE_CANCEL)
       if not failn then
         log("source update: failed (no summary from updater)" .. (err and (" error=" .. tostring(err)) or ""))
         sp.cancelRequested = false
-        sp.msg = "更新失败：无法获取新列表。原节目源仍可使用"
+        if no_source then
+          sp.msg = "下载失败。请检查网络后重试，或选 输入链接。"
+        else
+          sp.msg = "更新失败。请检查网络后重试。原节目源仍可使用。"
+        end
         env.render(); return
       end
-      log(string.format("source update: ok=%d fail=%d cancelled=%s", okn, failn, tostring(cancelled)))
+      log(string.format("source update: ok=%d fail=%d total=%d cancelled=%s", okn, failn, totaln, tostring(cancelled)))
       local current = basename(Config.PLAYLIST)
       local refreshed = false
       for line in out:gmatch("[^\n]+") do
@@ -103,7 +118,6 @@ function M.new(env)
       if sp.index > stp + 12 then stp = sp.index - 12 end
       sp.top = math.max(1, math.min(stp, math.max(1, #sp.list - 12)))
       local keepi = sp.index
-      local first_run = sp.firstRun and #env.get_channels() == 0
       if refreshed then
         env.load_source(Config.PLAYLIST, true)
         state.sourcePicker = sp
@@ -132,9 +146,18 @@ function M.new(env)
       elseif failn == 0 then
         if not first_run then sp.msg = string.format("已更新 %d 个节目源", okn) end
       elseif okn > 0 then
-        sp.msg = string.format("已更新 %d 个节目源，%d 个未更新（保留原内容）", okn, failn)
+        -- AUDIT-5 UX-T: say how many failed and the likely cause.
+        sp.msg = string.format("已更新 %d 个节目源，%d 个节目源更新失败，可能没有联网。", okn, failn)
+      elseif no_source then
+        -- First run / nothing usable yet: there is no old source to keep.
+        sp.msg = "下载失败。请检查网络后重试，或选 输入链接。"
       else
-        sp.msg = "更新失败：无法获取新列表。原节目源仍可使用"
+        -- AUDIT-5 UX-T: the total comes from the updater summary (total= from
+        -- update_sources.sh, including link sources); older summaries without
+        -- it fall back to the attempted count, then to the listed sources.
+        local total = tonumber(totaln) or (okn + failn)
+        if not total or total <= 0 then total = #sp.list end
+        sp.msg = string.format("%d 个节目源都没有更新成功，可能没有联网。原节目源仍可使用。", total)
       end
       if state.sourcePicker ~= sp and state.settings == nil and state.sourceAdd == nil then state.sourcePicker = nil end
       env.render()
@@ -180,15 +203,18 @@ function M.new(env)
         env.render()  -- do not leave the waiting message on screen after the auto update ends
       end
       local out = tostring(result.stdout or "") .. "\n" .. tostring(result.stderr or "")
-      local okn, failn = out:match("SUMMARY ok=(%d+) fail=(%d+)")
+      -- AUDIT-5 S2: same dynamic total as the manual update (8 built-ins + links).
+      local okn, failn, totaln = out:match("SUMMARY ok=(%d+) fail=(%d+) total=(%d+)")
+      if not failn then okn, failn = out:match("SUMMARY ok=(%d+) fail=(%d+)") end
       if not failn then
-        local cok, cfail = out:match("CANCELLED ok=(%d+) fail=(%d+)")
-        if cok then okn, failn = cok, cfail end
+        local cok, cfail, ctotal = out:match("CANCELLED ok=(%d+) fail=(%d+) total=(%d+)")
+        if not cok then cok, cfail = out:match("CANCELLED ok=(%d+) fail=(%d+)") end
+        if cok then okn, failn, totaln = cok, cfail, ctotal end
       end
       os.remove(progress); os.remove(cancel)
       if not failn then log("auto update: failed (no summary)" .. (err and (" error=" .. tostring(err)) or "")); return end
-      okn = tonumber(okn) or 0; failn = tonumber(failn) or 0
-      log(string.format("auto update: ok=%d fail=%d", okn, failn))
+      okn = tonumber(okn) or 0; failn = tonumber(failn) or 0; totaln = tonumber(totaln) or (okn + failn)
+      log(string.format("auto update: ok=%d fail=%d total=%d", okn, failn, totaln))
       if okn > 0 then Util.write_atomic(stamp, tostring(os.time()) .. "\n") end
       local current = basename(Config.PLAYLIST)
       local refreshed = false

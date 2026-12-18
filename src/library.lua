@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- app/library.lua — M3 UX data layer: favourites, recents, channel-row view model.
 -- Channel mode: one row per (group, channel key) pair; each row carries every line of
 -- that channel across groups for failover. Per-line mode: one row per source line.

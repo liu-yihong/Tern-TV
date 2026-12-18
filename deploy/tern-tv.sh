@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Tern TV launcher — one long-lived mpv process hosting the Lua UI.
 # NGP45HT / EmuELEC 4.7: KMSDRM + Mali EGL/GLES + ALSA.
 GAMEDIR="/storage/roms/ports/tern-tv"
@@ -21,17 +22,21 @@ else
 fi
 STOCK_LD_LIBRARY_PATH="$LD_LIBRARY_PATH"
 HW_BUNDLE="$GAMEDIR/gate3a-mpv"
+# AUDIT-5 F2: always tell the app whether the hardware-decode bundle is present
+# (a lean zip has no gate3a-mpv/), not only when hardware decode is requested.
+if [ -x "$HW_BUNDLE/bin/mpv" ]; then export TERN_HWDEC_BUNDLE=1; else export TERN_HWDEC_BUNDLE=0; fi
 HW_REQUESTED=0
 if [ -f "$GAMEDIR/settings.txt" ] && grep -q "^hwdec=1$" "$GAMEDIR/settings.txt" 2>/dev/null; then HW_REQUESTED=1; fi
 case "${TERN_HWDEC:-}" in 1|true|on) HW_REQUESTED=1;; 0|false|off) HW_REQUESTED=0;; esac
 HW_AVAILABLE=0
-if [ "$HW_REQUESTED" = 1 ] && [ -x "$HW_BUNDLE/bin/mpv" ]; then HW_AVAILABLE=1; fi
+if [ "$HW_REQUESTED" = 1 ] && [ "$TERN_HWDEC_BUNDLE" = 1 ]; then HW_AVAILABLE=1; fi
 USE_HW=$HW_AVAILABLE
 export FONTCONFIG_FILE="$GAMEDIR/fonts.conf"
 export TERN_HOME="$GAMEDIR"
 export TERN_PLAYLIST="/storage/roms/TV/guovin2.m3u"
 echo "GAMEDIR=$GAMEDIR" >> "$LOGFILE"
 echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH FONTCONFIG_FILE=$FONTCONFIG_FILE" >> "$LOGFILE"
+echo "TERN_HWDEC_BUNDLE=$TERN_HWDEC_BUNDLE" >> "$LOGFILE"
 echo "core_limit=$(ulimit -c 2>/dev/null)" >> "$LOGFILE"
 
 if [ -z "$SDL_GAMECONTROLLERCONFIG_FILE" ] || [ ! -f "$SDL_GAMECONTROLLERCONFIG_FILE" ]; then
@@ -46,11 +51,20 @@ if [ -n "$SDL_GAMECONTROLLERCONFIG_FILE" ]; then export SDL_GAMECONTROLLERCONFIG
 chmod 666 /dev/uinput 2>/dev/null
 killall -9 gptokeyb 2>/dev/null
 
-# Phase 13: Tern-private gptokeyb (same 133,664-byte binary as /usr/bin/gptokeyb, one instruction
-# changed at file offset 0x7bc0: cmp w0,#0x11 -> cmp w0,#0xff) so the vendor ArcadeExit handler ignores
-# joystick button 17 (the BACK/M-Fn key). Stock gptokeyb dereferences NULL AppToKill there and SIGSEGVs.
-GPK_BIN="$GAMEDIR/bin/gptokeyb"
-if [ ! -x "$GPK_BIN" ]; then GPK_BIN="/usr/bin/gptokeyb"; fi
+# AUDIT-5 L1 option A: no gptokeyb is shipped in either zip. Prefer PortMaster's
+# copy (it installs and distributes it), then a user-supplied build in
+# $GAMEDIR/bin/gptokeyb, then the firmware binary — which is known to crash on
+# BACK/M-Fn (joystick button 17) and is logged with a warning when used.
+GPK_BIN=""
+for c in "/roms/ports/PortMaster/gptokeyb" "/storage/roms/ports/PortMaster/gptokeyb" \
+         "$GAMEDIR/bin/gptokeyb"; do
+    if [ -x "$c" ]; then GPK_BIN="$c"; break; fi
+done
+# Last resort: firmware binary (known to crash on BACK/M-Fn; logged).
+if [ -z "$GPK_BIN" ] && [ -x /usr/bin/gptokeyb ]; then
+    GPK_BIN=/usr/bin/gptokeyb
+    echo "$(date '+%m-%d %H:%M:%S') WARN: using firmware gptokeyb (BACK may crash it)" >> "$LOGFILE"
+fi
 echo "$(date '+%m-%d %H:%M:%S') gptokeyb_bin=$GPK_BIN" >> "$LOGFILE"
 GPK_SUP_PID=""
 # AUDIT-3 P1: if mpv crashed while listen-only had the screen off, the app left

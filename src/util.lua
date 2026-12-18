@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tern TV shared helpers: pure formatting/text utilities plus the small
 -- file, log and subprocess helpers used by tv.lua and the feature modules.
 -- Extracted from tv.lua (AUDIT-4 R2) so helpers live in one testable place

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """AUDIT-3 P1/P4/UX-F/UX-J regressions: backlight persistence, sleep timer end,
 listen-only warning/peek and the sleep-remaining readout.
 
@@ -10,7 +11,9 @@ P4   - sleep_end=stop|exit; listen-only keeps the screen dark after a timer
        fades the volume out.
 UX-F - listen-only warns for ~3 s before the first backlight-off; the first
        key wakes the screen for 5 s (banner + hints) and is consumed; B still
-       stops at once (AUDIT-4 UX-K/UX-L).
+       stops at once (AUDIT-4 UX-K/UX-L).  AUDIT-5 UX-U: that 5 s peek is dim,
+       30% of the saved brightness (204 -> 61); .backlight_saved stays intact
+       during the peek and only a full restore consumes it.
 UX-J - "睡眠 N 分钟" in the playback info card and the channel banner.
 """
 import shlex
@@ -380,16 +383,18 @@ class TestP4SleepTimerFlow(PowerTestCase):
         self.assertIn(SLEEP_WARN, plain(h.screen))
         self.assertEqual(self.bright(bl), "0", "the warning must not flash the listen-only screen")
         self.assertLess(h.get_prop("volume"), 80, "the volume fades during the warning")
-        # A key in the warning extends the timer and wakes the screen (not a zap).
+        # A key in the warning extends the timer and wakes the dim 5 s peek (not a zap).
         h.press("DOWN")
-        self.assertEqual(self.bright(bl), "204", "the extending key wakes the dark listen-only screen")
-        self.assertIsNone(self.saved(h))
+        self.assertEqual(self.bright(bl), "61", "the extending key wakes the dark screen at 30% of 204")
+        self.assertEqual(self.saved(h), "204", "the peek keeps the full value saved for the later restore")
+        self.assertIn("listen-only: peek backlight 61 (30% of 204)", h.logs)
         self.assertIn("睡眠已延长 15 分钟", plain(h.screen))
         self.assertIn("sleep timer extended by key: DOWN -> 15 min", h.logs)
         self.assertEqual(h.get_prop("volume"), 80, "extending restores the volume the fade lowered")
         self.assertEqual(h.loads(), loads_before, "DOWN must not also zap while extending/waking")
         h.advance(10)  # the 5 s wake peek ends; playback continues
         self.assertEqual(self.bright(bl), "0")
+        self.assertEqual(self.saved(h), "204", "the saved full brightness stays after the peek ends")
         self.assertIn("peek ended", h.logs)
         h.advance(60)  # the original 900 s mark has passed: still playing
         self.assertEqual(h.stop_count, 0)
@@ -436,10 +441,13 @@ class TestUXFListenOnly(PowerTestCase):
         self.assertEqual(self.bright(bl), "0")
         self.assertEqual(self.saved(h), "204")
         # AUDIT-4 UX-K: R2 is a normal playback key.  While the screen is dark
-        # it only wakes the screen for 5 s and is consumed (no volume change).
+        # it only wakes the screen for the dim 5 s peek (AUDIT-5 UX-U: 30% of
+        # the saved 204 -> 61) and is consumed (no volume change).
         h.press("R2")
-        self.assertEqual(self.bright(bl), "204", "any key wakes the listen-only screen")
-        self.assertIsNone(self.saved(h))
+        self.assertEqual(self.bright(bl), "61", "any key wakes the listen-only screen to the 30% peek")
+        self.assertEqual(self.saved(h), "204", "the peek leaves .backlight_saved intact for a crash/full restore")
+        self.assertIn("listen-only: peek backlight 61 (30% of 204)", h.logs)
+        self.assertIn("listen-only: screen woken for 5 s", h.logs)
         self.assertEqual(h.get_prop("volume"), 80, "the wake key is consumed, not handled normally")
         wake = plain(h.screen)
         self.assertIn("Alpha", wake, "the channel banner is shown on wake")
@@ -449,16 +457,17 @@ class TestUXFListenOnly(PowerTestCase):
         self.assertEqual(h.get_prop("volume"), 85, "presses during the peek act normally")
         self.assertTrue(h.volume_screen, "the volume OSD should appear for the acted-on key")
         h.advance(4.8)  # t=7.9: inside the 5 s peek
-        self.assertEqual(self.bright(bl), "204")
-        h.advance(0.3)  # t=8.2: the peek has expired
-        self.assertEqual(self.bright(bl), "0")
+        self.assertEqual(self.bright(bl), "61", "the peek stays dim for its whole 5 s")
         self.assertEqual(self.saved(h), "204")
+        h.advance(0.3)  # t=8.2: the peek has expired
+        self.assertEqual(self.bright(bl), "0", "the peek ends by blanking the screen again")
+        self.assertEqual(self.saved(h), "204", "ending the peek must not delete the saved marker")
         self.assertIn("peek ended", h.logs)
-        # Ordinary B stop after the peek still restores the brightness.
+        # Ordinary B stop after the peek still restores the full brightness.
         h.press("B"); h.advance(0.2)
         self.assertEqual(h.stop_count, 1)
-        self.assertEqual(self.bright(bl), "204")
-        self.assertIsNone(self.saved(h))
+        self.assertEqual(self.bright(bl), "204", "a full stop writes the saved full brightness, not the peek level")
+        self.assertIsNone(self.saved(h), "the full restore consumes the saved marker")
         h.advance(10)
         self.assertEqual(self.bright(bl), "204", "normal stop must leave the screen restored")
 

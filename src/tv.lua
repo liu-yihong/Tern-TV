@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tern TV — mpv-hosted Lua live-TV UI (modern ASS + retro bitmap renderers).
 -- Entry point: list ↔ playback, with settings, line picker, dialogs, five themes,
 -- source switching/updating, add-source and logs. Hardware decode is opt-in.
@@ -8,6 +9,8 @@ package.path = (os.getenv("TERN_HOME") or "/storage/roms/ports/tern-tv") .. "/sr
 
 local Config = require("config")
 local Util = require("util")
+local HiddenLines = require("hiddenlines")
+local Links = require("linksources")
 
 -- N13: keep one append handle instead of opening the log once per line.
 -- Every line is flushed immediately so crash logs and tests see it at once.
@@ -78,11 +81,16 @@ local function load_channels_from(sf, force)
 end
 
 local channels, boot_error = {}, nil
+-- AUDIT-5 F1: allChannels is the raw parsed source; channels is the visible
+-- list every row/picker/failover lookup indexes into. Hidden-line records live
+-- in their own file (hidden_lines.txt), so playlist updates and reset-defaults
+-- never erase them.
+local allChannels = {}
 do
   local sf = source_file(Config.PLAYLIST)
   local boot_channels, boot_result = load_channels_from(sf, false)
   if boot_channels then
-    channels = boot_channels
+    allChannels = boot_channels
   else
     if boot_result == "parse" then boot_error = "节目源解析失败，请检查文件或更换节目源"
     elseif boot_result ~= "missing" then boot_error = "无法读取节目源，请检查文件或更换节目源" end
@@ -90,6 +98,8 @@ do
     else log("playlist not found: " .. Config.PLAYLIST) end
   end
 end
+local hiddenLines = HiddenLines.load(Config.HIDDEN_LINES_PATH)
+channels = HiddenLines.filter(allChannels, hiddenLines)
 local allRows = lib.buildRows(channels, false)
 local tabs = lib.tabs(allRows)
 local state = { tab = tabs[3] and tabs[3].id or (tabs[1] and tabs[1].id), row = 1, top = 1,
@@ -166,6 +176,10 @@ if settings.bitrate ~= 0 and settings.bitrate ~= 1000000 and settings.bitrate ~=
 if settings.decode ~= "quality" and settings.decode ~= "smooth" then settings.decode = "quality" end
 if settings.play_info ~= "on" and settings.play_info ~= "off" then settings.play_info = "off" end
 if settings.hwdec ~= true then settings.hwdec = false end
+-- AUDIT-5 F2: the launcher always exports TERN_HWDEC_BUNDLE=1/0. Only an
+-- explicit "0" (lean zip / gate3a-mpv missing) disables hardware decode in the UI.
+local HWDEC_BUNDLE_ABSENT = (os.getenv("TERN_HWDEC_BUNDLE") == "0")
+local EDITION_LABEL = HWDEC_BUNDLE_ABSENT and "精简版" or "完整版"
 if settings.splash_seconds ~= 1 and settings.splash_seconds ~= 2 and settings.splash_seconds ~= 3 and settings.splash_seconds ~= 5 then settings.splash_seconds = 1 end
 if settings.splash_detail ~= true then settings.splash_detail = false end
 local render
@@ -307,6 +321,18 @@ local function save_goodlines()
   if content == goodlines_disk then return end
   if Util.write_atomic(Config.GOOD_PATH, content) then goodlines_disk = content end
 end
+-- AUDIT-5 F1: a remembered line that is already hidden must not linger in
+-- goodlines.txt (e.g. a record written by hand or a crash between the files).
+do
+  local dirty = false
+  for k, g in pairs(goodlines) do
+    if HiddenLines.is_hidden(hiddenLines, k, g) then
+      goodlines[k] = nil; dirty = true
+      log("goodline removed (line is hidden): " .. tostring(k))
+    end
+  end
+  if dirty then save_goodlines() end
+end
 local function goodline_index(row)
   if not settings.goodlines then return nil end
   if not row then return nil end
@@ -316,6 +342,26 @@ local function goodline_index(row)
     if c and c.url == u then return i end
   end
   return nil
+end
+-- AUDIT-5 F1: the line-picker title counts the channel's raw source lines and
+-- names how many are hidden: visible 9 + hidden 1 -> "10 条线路 · 已隐藏 1".
+local function picker_line_title(pr)
+  local n = #((pr and pr.lines) or {})
+  local total = (pr and HiddenLines.count_all(allChannels, pr.key)) or n
+  if total < n then total = n end
+  local text = tostring(total) .. " 条线路"
+  local hidden = total - n
+  if hidden > 0 then text = text .. " · 已隐藏 " .. tostring(hidden) end
+  return text
+end
+-- Restore-list row label: channel display name + host, e.g. CCTV-5 · 112.30.73.119.
+local function hidden_line_label(entry)
+  local name
+  for _, c in ipairs(allChannels) do
+    if HiddenLines.key_of(c) == entry.key then name = c.name or c.key; break end
+  end
+  name = ModernUI.display_name(name or entry.key or "")
+  return name .. " · " .. LineCheck.url_host(entry.url or "")
 end
 -- UX-A: search is the first START-menu item (START, A).  This one table drives
 -- both the modern list and the retro bitmap menu; menu_key dispatches by label
@@ -331,7 +377,9 @@ local function list_sources()
     end
     p:close()
   end
-  if not seen[Config.PLAYLIST] then list[#list + 1] = Config.PLAYLIST end
+  -- After the last source is removed Config.PLAYLIST is cleared to ""; do not
+  -- add an empty entry to the picker (AUDIT-5 S2).
+  if Config.PLAYLIST ~= "" and not seen[Config.PLAYLIST] then list[#list + 1] = Config.PLAYLIST end
   return list
 end
 
@@ -345,13 +393,14 @@ local function load_source(path, force)
     -- A malformed playlist must not lock the app: fall back to an empty list
     -- and show the parse error (audit F3).
     sourceName = Util.basename(path); Config.PLAYLIST = path
-    channels = {}; allRows = {}; tabs = lib.tabs({})
+    allChannels = {}; channels = {}; allRows = {}; tabs = lib.tabs({})
     state.tab = tabs[1] and tabs[1].id or "fav"; state.row = 1; state.top = 1
     state.loadError = "节目源解析失败，请更换节目源"
     return true
   end
   sourceName = Util.basename(path); Config.PLAYLIST = path
-  channels = c or {}
+  allChannels = c or {}
+  channels = HiddenLines.filter(allChannels, hiddenLines)
   state.loadError = nil
   allRows = filter_hidden(lib.buildRows(channels, settings.row_mode == "line"))
   tabs = lib.tabs(allRows)
@@ -371,6 +420,25 @@ local function clamp_view(rows)
   if state.top < 1 then state.top = 1 elseif state.top > maxtop then state.top = maxtop end
   if state.row < state.top then state.top = state.row
   elseif state.row > state.top + show - 1 then state.top = state.row - show + 1 end
+end
+
+-- AUDIT-5 F1: the hidden set changed -> re-derive the visible channels from
+-- the raw source, rebuild every row/tab, and keep the list selection if the
+-- channel is still there.  All rows (list, pickers, failover) use `channels`.
+local function rebuild_after_hidden_change()
+  local focus = state.capture_list_focus and state.capture_list_focus() or nil
+  channels = HiddenLines.filter(allChannels, hiddenLines)
+  allRows = filter_hidden(lib.buildRows(channels, settings.row_mode == "line"))
+  tabs = lib.tabs(allRows)
+  local oldtab = (focus and focus.tab) or state.tab
+  local found = false
+  for _, t in ipairs(tabs) do if t.id == oldtab then found = true; break end end
+  state.tab = found and oldtab or (tabs[3] and tabs[3].id or (tabs[1] and tabs[1].id))
+  state.row = 1; state.top = 1
+  local ok = false
+  if focus and state.restore_list_focus then ok = state.restore_list_focus(focus) end
+  if not ok and focus then state.row = math.min(focus.row or 1, math.max(1, #currentRows())); state.top = focus.top or 1 end
+  clamp_view(currentRows())
 end
 
 local function read_resume()
@@ -479,7 +547,9 @@ function draw_bitmap_list()
     end
     -- UX5: retro first run is the same card as modern: no tab strip, no empty
     -- side panel, title once, the 需要联网 and /storage/roms/TV/ lines, same buttons.
-    if #channels == 0 then
+    -- AUDIT-5 F1: first run means no source at all; hiding every line keeps the
+    -- normal list (with its START menu) so 已隐藏线路 can be restored.
+    if #allChannels == 0 then
       local fr = state.firstRun or { index = 1 }; state.firstRun = fr
       local err = state.loadError
       c:fill(0, 0, 512, 52, "panel2")
@@ -513,7 +583,7 @@ function draw_bitmap_list()
     for i, t in ipairs(gtabs) do if t.id == state.tab then gidx = i end end
     local right = (gidx > 0) and string.format("第 %d / %d 组", gidx, gtotal) or (state.tab == "fav" and "收藏" or "最近")
     local headTitle = sourceName
-    if #channels == 0 then headTitle = state.loadError and "无法读取节目源" or "还没有节目源"; right = "" end
+    if #allChannels == 0 then headTitle = state.loadError and "无法读取节目源" or "还没有节目源"; right = "" end
     local clocktext = Power.clock_battery_text()
     if clocktext ~= "" then right = (right ~= "" and (right .. "   " .. clocktext)) or clocktext end
     -- Retro canvas pixels are doubled on the 1024x768 screen, so sleek x1 here
@@ -576,7 +646,8 @@ function draw_bitmap_list()
     end
     if #rows == 0 then
       local msg
-      if gtotal == 0 then msg = "所有分组都已隐藏。按 START，在设置中重新显示。"
+      if #allChannels > 0 and #channels == 0 then msg = "所有线路已隐藏。按 START → 设置 → 维护 恢复。"
+      elseif gtotal == 0 then msg = "所有分组都已隐藏。按 START，在设置中重新显示。"
       elseif state.tab == "fav" then msg = "还没有收藏。在频道上按 Y 即可收藏。"
       elseif state.tab == "recent" then msg = "还没有播放记录。看过的频道会出现在这里。"
       else msg = "这个分组没有频道。" end
@@ -697,15 +768,22 @@ function draw_bitmap_modal()
       while #cs > 0 and ModernUI.name_width(c, table.concat(cs)) > maxw do table.remove(cs) end
       return table.concat(cs)
     end
-    local function shell(title, hint, name_title)
+    local function shell(title, hint, name_title, right)
       c:fill(4, 4, 504, 376, "panel")
       c:frame(4, 4, 504, 376, "frame")
+      -- AUDIT-5 F1: optional right-aligned count (picker line count / hidden count).
+      local titleMax = 490
+      if right and right ~= "" then
+        local rw = c:width(right)
+        c:text(500 - rw, 8, right, "accent")
+        titleMax = math.max(120, 490 - rw - 12)
+      end
       -- UX-N: a picker title contains a channel name, so in mono it is drawn
       -- and fitted in the same 16 px Unifont face as every other channel name.
       if name_title then
-        ModernUI.name_text(c, 12, 8, fit_name(title, 490), "title")
+        ModernUI.name_text(c, 12, 8, fit_name(title, titleMax), "title")
       else
-        c:text(12, 8, fit(title, 490), "title")
+        c:text(12, 8, fit(title, titleMax), "title")
       end
       c:fill(12, 28, 488, 1, "frame")
       c:fill(12, 356, 488, 1, "frame")
@@ -773,9 +851,22 @@ function draw_bitmap_modal()
     elseif state.confirm then
       local cf = state.confirm
       shell(cf.title or "确认", "←→ 选择   A 确定   B 取消")
-      if cf.text and cf.text ~= "" then c:text(16, 44, fit(cf.text, 480), "text") end
-      button(30, 90, 110, cf.cancel_label or "取消", cf.index == 1)
-      button(160, 90, 110, cf.ok_label or "确定", cf.index == 2)
+      -- AUDIT-5 F1: wrap long confirmation text (and its last-line warning) over
+      -- as many lines as it needs instead of truncating it to one bitmap line.
+      local clines = {}
+      if cf.text and cf.text ~= "" then
+        local cur = ""
+        for _, ch in ipairs(Util.utf8chars(cf.text)) do
+          if cur ~= "" and c:width(cur .. ch) > 480 then clines[#clines + 1] = cur; cur = ch else cur = cur .. ch end
+        end
+        if cur ~= "" then clines[#clines + 1] = cur end
+      end
+      local ty = 44
+      for _, line in ipairs(clines) do c:text(16, ty, line, "text"); ty = ty + 22 end
+      -- Short confirmations keep the original button row at y=90.
+      local by = (#clines > 1) and math.max(90, 44 + #clines * 22 + 8) or 90
+      button(30, by, 110, cf.cancel_label or "取消", cf.index == 1)
+      button(160, by, 110, cf.ok_label or "确定", cf.index == 2)
     elseif state.fail then
       local f = state.fail
       shell(f.title or "播放失败", "←→ 选择   A 确定   B 返回列表")
@@ -817,6 +908,22 @@ function draw_bitmap_modal()
       end
       if #lv.lines == 0 then c:text(16, 44, "暂无运行日志", "dim") end
       c:text(16, 326, (#lv.lines == 0) and "共 0 行" or string.format("第 %d-%d 行 / 共 %d 行", top, last, #lv.lines), "accent")
+    elseif state.hiddenLines then
+      -- AUDIT-5 F1: restore screen, same shape as 隐藏分组.
+      local hl = state.hiddenLines
+      shell("已隐藏线路", "↑↓ 选择   A 恢复   B 返回", false, tostring(#hiddenLines) .. " 条")
+      local n = #hiddenLines
+      if n == 0 then c:text(16, 44, "没有已隐藏的线路", "dim")
+      else
+        local top = hl.top or 1
+        local last = math.min(n, top + 11)
+        for i = top, last do
+          local y = 38 + (i - top) * 24
+          local sel = (i == hl.index)
+          if sel then c:fill(10, y - 2, 492, 20, "focusBg") end
+          c:text(16, y, fit(hidden_line_label(hiddenLines[i]), 480), sel and "focusFg" or "text")
+        end
+      end
     elseif state.settings then
       local sc = state.settings
       local tab = sc.tab or "play"
@@ -881,7 +988,7 @@ function draw_bitmap_modal()
     elseif state.sourcePicker then
       local sp = state.sourcePicker
       local n = #sp.list
-      shell("节目源   共 " .. tostring(n) .. " 个", "↑↓ 选择  L1/R1 翻页  A 使用  X 添加  Y 全部更新  B 返回")
+      shell("节目源   共 " .. tostring(n) .. " 个", "↑↓ 选择  A 使用  X 添加  SELECT 删除  Y 全部更新  L1/R1 翻页  B 返回")
       local show = 11
       local top = math.max(1, math.min(sp.top or 1, math.max(1, n - show + 1)))
       local last = math.min(n, top + show - 1)
@@ -898,7 +1005,7 @@ function draw_bitmap_modal()
       shell("关于 Tern TV", "A / B 返回")
       local mpvver = nil; pcall(function() mpvver = mp.get_property("mpv-version") end)
       local mpvshort = tostring(mpvver or ""):match("(%d+%.%d+)")
-      c:text(16, 44, fit("Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ")", 480), "accent")
+      c:text(16, 44, fit("Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ") · " .. EDITION_LABEL, 480), "accent")
       c:text(16, 68, fit("播放器 mpv" .. (mpvshort and (" " .. mpvshort) or "") .. " · Lua UI · 1024×768", 480), "text")
       c:text(16, 92, fit("当前解码: " .. Overlays.decoder_label(), 480), "text")
       c:text(16, 116, "数据目录: " .. fit(Config.HOME, 360), "text")
@@ -939,9 +1046,9 @@ function draw_bitmap_modal()
     elseif state.picker then
       local pr = state.picker.row
       local lc = state.lineCheck
-      local phint = "↑↓ 选择  A 播放  Y 测线  B 返回  L1/R1 翻页"
-      if lc and lc.row == pr and lc.busy then phint = "测线 " .. tostring(lc.done) .. "/" .. tostring(lc.total) .. "  " .. phint end
-      shell("线路选择 — " .. ModernUI.display_name(pr.name or ""), phint, true)
+      local phint = "↑↓ 选择  A 播放  Y 测线  SELECT 隐藏线路  B 返回  L1/R1 翻页"
+      if lc and lc.row == pr and lc.busy then phint = "测线 " .. tostring(lc.done) .. "/" .. tostring(lc.total) .. " " .. phint end
+      shell("线路选择 — " .. ModernUI.display_name(pr.name or ""), phint, true, picker_line_title(pr))
       local gi = goodline_index(pr)
       local fastest = LineCheck.fastest_line_index(pr)
       local order = LineCheck.line_order(pr)
@@ -963,6 +1070,8 @@ function draw_bitmap_modal()
         local text = prefix .. gap .. fit(host, math.max(40, 480 - c:width(prefix .. gap)))
         c:text(16, y, fit(text, 480), sel and "focusFg" or "text")
       end
+      -- AUDIT-5 F1: the hide toast sits under the 12 visible rows.
+      if state.toast then c:text(16, 330, fit(tostring(state.toast), 480), "warn") end
     else
       error("draw_bitmap_modal called without a modal state")
     end
@@ -998,14 +1107,15 @@ function draw_bitmap_splash()
     for _, t in ipairs(tabs) do if t.id == state.tab then tlabel = t.label or t.id; break end end
     tlabel = ModernUI.display_group(tlabel)
     local resumeText
-    if #channels == 0 then resumeText = "等待添加节目源"
+    if #allChannels == 0 then resumeText = "等待添加节目源"
+    elseif #channels == 0 then resumeText = "所有线路已隐藏"
     elseif settings.start_mode == "first" then resumeText = "从第一个频道开始"
     elseif settings.start_mode == "auto" then resumeText = "自动播放 · " .. selname
     else resumeText = (tlabel ~= "" and (tlabel .. " · ") or "") .. selname end
     local checks = {
       { "读取设置", Config.THEME_NAMES[settings.theme] or tostring(settings.theme) },
       { "读取节目源", sourceName or "?" },
-      { "载入频道", (#channels > 0) and string.format("%d 个 · %d 行", #channels, #allRows) or (state.loadError or "还没有节目源") },
+      { "载入频道", (#channels > 0) and string.format("%d 个 · %d 行", #channels, #allRows) or ((#allChannels > 0) and "所有线路已隐藏" or (state.loadError or "还没有节目源")) },
       { "恢复频道", resumeText },
     }
     -- UX-E: everything the checklist names is already loaded before the first
@@ -1024,19 +1134,25 @@ function draw_bitmap_splash()
     local tag = (stage > #checks) and "准备就绪" or "启动中"
     c:text(508 - c:width(tag), 8, tag, "accent")
     local t = "Tern TV"
+    local footY
     if detail then
       -- Brand block at the top, then the real (already completed) boot checklist.
       -- UX-P: no always-100% progress bar; the four ticks, real loaded values
       -- and the 按任意键立即进入 footer carry the state.
-      c:text(math.floor((512 - c:width(t)) / 2), 44, t, "title")
-      c:fill(160, 66, 192, 1, "dim")
+      -- AUDIT-5 UX-V: with the bar gone the footer follows the checklist card
+      -- and the whole card sits centred vertically (58 px above and below on the
+      -- 384 px canvas), so no empty band remains between checklist and footer.
+      local brandY = 96
+      c:text(math.floor((512 - c:width(t)) / 2), brandY, t, "title")
+      c:fill(160, brandY + 22, 192, 1, "dim")
       if Mascot then
         local f = Mascot.frame("idle_sleek", elapsed)
         local mw = Mascot.size(settings.theme, f, 4)
-        Mascot.bitmap(c, settings.theme, f, 504 - mw, 34, 4)
+        Mascot.bitmap(c, settings.theme, f, 504 - mw, brandY - 10, 4)
       end
-      c:text(math.floor((512 - c:width(headline)) / 2), 78, fit(headline, 480), "accent")
-      local px, py, pw, ph = 24, 104, 464, 140
+      c:text(math.floor((512 - c:width(headline)) / 2), brandY + 34, fit(headline, 480), "accent")
+      local px, py, pw, ph = 24, brandY + 60, 464, 140
+      footY = py + ph + 14
       c:fill(px, py, pw, ph, "panel")
       c:frame(px, py, pw, ph, "frame")
       for i, row in ipairs(checks) do
@@ -1060,20 +1176,24 @@ function draw_bitmap_splash()
     else
       -- Splash detail off: the original compact brand card, but with the new
       -- duration and ready-state wording.
+      -- AUDIT-5 UX-V: centre the compact card too, with the footer directly
+      -- under the source line (14 px gap) instead of floating at the bottom.
+      local topY = 99
       if Mascot then
         local f = Mascot.frame("idle_sleek", elapsed)
         local mw = Mascot.size(settings.theme, f, 5)
-        Mascot.bitmap(c, settings.theme, f, math.floor((512 - mw) / 2), 30, 5)
+        Mascot.bitmap(c, settings.theme, f, math.floor((512 - mw) / 2), topY, 5)
       end
-      c:text(math.floor((512 - c:width(t)) / 2), 128, t, "title")
-      c:fill(160, 154, 192, 1, "dim")
+      c:text(math.floor((512 - c:width(t)) / 2), topY + 98, t, "title")
+      c:fill(160, topY + 124, 192, 1, "dim")
       local sub = (stage > #checks) and "准备就绪" or headline
-      c:text(math.floor((512 - c:width(sub)) / 2), 170, fit(sub, 480), "text")
+      c:text(math.floor((512 - c:width(sub)) / 2), topY + 140, fit(sub, 480), "text")
       local s = string.format("源: %s   %d 个频道   %d 行", sourceName, #channels, #allRows)
       if c:width(s) > 480 then s = string.format("源: %s   %d 个频道", sourceName, #channels) end
-      c:text(math.floor((512 - c:width(s)) / 2), 198, fit(s, 480), "accent")
+      c:text(math.floor((512 - c:width(s)) / 2), topY + 168, fit(s, 480), "accent")
+      footY = topY + 198
     end
-    c:text(math.floor((512 - c:width(foot)) / 2), 352, foot, "dim")
+    c:text(math.floor((512 - c:width(foot)) / 2), footY, foot, "dim")
     local pok, perr = c:present(Config.BITMAP_RAW, Config.BITMAP_ID)
     if not pok then error(perr or "present failed") end
   end)
@@ -1099,7 +1219,14 @@ local function settings_rows(tab)
     add("aspect", "画面比例", Config.ASPECT_NAMES[settings.aspect] or "原始（留黑边）", "原始保留完整画面；填满裁切会放大到无黑边。")
     add("bitrate", "码率上限", Config.BITRATE_NAMES[tonumber(settings.bitrate) or 0] or "不限", "限制多码率 HLS 的最大带宽；单码率源不受影响。")
     add("decode", "卡顿时降低画质", Config.DECODE_NAMES[settings.decode] or "关", "关：不跳过；开：跳过部分画面解码运算，适合卡顿设备。")
-    add("hwdec", "硬件解码（实验）", settings.hwdec and "开" or "关", "重启后生效；当前解码：" .. Overlays.decoder_label() .. "。")
+    -- AUDIT-5 F2: in a lean zip (no gate3a-mpv bundle) the hardware-decode row
+    -- stays in place but is dimmed/unavailable; the saved setting is untouched.
+    if HWDEC_BUNDLE_ABSENT then
+      add("hwdec", "硬件解码（实验）", "不可用", "精简版不含硬件解码组件；需要时请安装完整版。")
+      rows[#rows].dim = true
+    else
+      add("hwdec", "硬件解码（实验）", settings.hwdec and "开" or "关", "重启后生效；当前解码：" .. Overlays.decoder_label() .. "。")
+    end
     add("sleep_timer", "睡眠定时", Config.SLEEP_TIMER_NAMES[tonumber(settings.sleep_timer) or 0] or "关", "开始播放后计时，到点自动停止；每次从列表播放重新计时。")
     add("volume_level", "音量均衡", settings.volume_level and "开" or "关", "平衡不同频道的音量（mpv dynaudnorm）。")
     add("listen_only", "只听模式", settings.listen_only and "开" or "关", "只听声音：关闭视频并熄灭屏幕，按 B 停止恢复。")
@@ -1136,11 +1263,19 @@ local function settings_rows(tab)
     add("view_logs", "查看运行日志", "执行", "查看应用和启动器的最近日志。", true)
     add("reset_defaults", "恢复默认设置", "执行", "收藏和播放记录会保留。", true)
     add("auto_update", "自动更新节目源", settings.auto_update and "开" or "关", "开启后最多每 6 小时自动更新全部节目源；失败保留原内容。")
+    add("hidden_lines", "已隐藏线路", tostring(#hiddenLines) .. " 条", "查看并恢复已隐藏的线路。", true)
   end
   return rows
 end
 
 local function settings_change(id, dir)
+  -- AUDIT-5 F2: a lean zip has no hardware-decode bundle. ←/→ (and A) show
+  -- why it is unavailable and return without saving or changing settings.hwdec,
+  -- so installing a full zip later restores the previous choice.
+  if id == "hwdec" and HWDEC_BUNDLE_ABSENT then
+    state.settingsMsg = "精简版不支持硬件解码"
+    return false
+  end
   local changed = true
   if id == "auto_failover" then settings.auto_failover = not settings.auto_failover; state.settingsMsg = "自动换线: " .. (settings.auto_failover and "开" or "关")
   elseif id == "timeout" then settings.timeout = Util.settings_cycle(Config.TIMEOUT_VALUES, settings.timeout, dir); state.settingsMsg = "连接超时: " .. tostring(settings.timeout) .. " 秒"
@@ -1387,7 +1522,7 @@ local function render_modern()
     local cf = state.confirm
     m_title(out, cf.title or "确认")
     local clines = {}
-    if cf.text and cf.text ~= "" then clines = U.wrap(cf.text, 30, 920, 2) end
+    if cf.text and cf.text ~= "" then clines = U.wrap(cf.text, 30, 920, 6) end
     local ty = 124
     for _, line in ipairs(clines) do ty = ty + 44 end
     -- UX8: title, text, 24 px, buttons, 24 px — no fixed 360 px empty card.
@@ -1479,6 +1614,16 @@ local function render_modern()
     if ad.shift then U.text(out, 1000, 516, "大写", 26, T.accent, 6, false) end
     -- UX1: B 返回 comes before the rarely-used keys; all eight fit with the 22 px hint gap.
     m_footer(out, { { "方向", "选择" }, { "A", "输入" }, { "X", "删除" }, { "Y", "大小写" }, { "B", "返回" }, { "L1/R1", "快捷词" }, { "SELECT", "清空" }, { "START", "确定" } })
+  elseif state.hiddenLines then
+    -- AUDIT-5 F1: restore screen, same shape as 隐藏分组.
+    local hl = state.hiddenLines
+    m_title(out, "已隐藏线路", tostring(#hiddenLines) .. " 条")
+    m_panel(out, 24, 80, 976, 618)
+    local items = {}
+    for i, e in ipairs(hiddenLines) do items[i] = { label = hidden_line_label(e) } end
+    if #items == 0 then U.text(out, 48, 130, "没有已隐藏的线路", 30, T.dim, 4, false)
+    else hl.top = U.list(out, 24, 88, 976, 44, 12, items, hl.index, hl.top or 1, {}) end
+    m_footer(out, { { "↑↓", "选择" }, { "A", "恢复" }, { "B", "返回" } })
   elseif state.settings then
     local sc = state.settings
     local tab = sc.tab or "play"
@@ -1508,7 +1653,7 @@ local function render_modern()
     if ahint then shints[#shints + 1] = { "A", ahint } end
     shints[#shints + 1] = { "B", "返回" }
     m_footer(out, shints)
-  elseif state.sourcePicker and state.sourcePicker.firstRun and #channels == 0 then
+  elseif state.sourcePicker and state.sourcePicker.firstRun and #allChannels == 0 then
     render_firstrun(out)
   elseif state.sourcePicker then
     local sp = state.sourcePicker
@@ -1523,7 +1668,7 @@ local function render_modern()
     if sp.index < 1 or sp.index > math.max(1, n) then sp.index = 1 end
     sp.top = U.list(out, 24, 80, 976, 46, 13, items, sp.index, sp.top or 1, {})
     if sp.msg and sp.msg ~= "" then m_message_box(out, sp.msg) end
-    m_footer(out, { { "A", "使用" }, { "X", "添加" }, { "Y", "全部更新" }, { "L1/R1", "翻页" }, { "B", "返回" } })
+    m_footer(out, { { "A", "使用" }, { "X", "添加" }, { "Y", "全部更新" }, { "SELECT", "删除" }, { "L1/R1", "翻页" }, { "B", "返回" } })
   elseif state.about then
     -- UX7: app build first, player version clearly labelled, real decoder + data.
     m_title(out, "关于 Tern TV")
@@ -1532,7 +1677,7 @@ local function render_modern()
     local mpvshort = tostring(mpvver or ""):match("(%d+%.%d+)")
     local player = "播放器 mpv" .. (mpvshort and (" " .. mpvshort) or "") .. " · Lua UI · 1024×768"
     local rows = {
-      { "Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ")", 30, T.accent, true },
+      { "Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ") · " .. EDITION_LABEL, 30, T.accent, true },
       { player, 28, T.text, false },
       { "当前解码: " .. Overlays.decoder_label(), 28, T.text, false },
       { "数据目录: " .. Config.HOME, 28, T.text, false },
@@ -1569,7 +1714,7 @@ local function render_modern()
     local pr = state.picker.row
     local p = state.picker
     local lc = state.lineCheck
-    local title_right = tostring(#pr.lines) .. " 条线路"
+    local title_right = picker_line_title(pr)
     if lc and lc.row == pr and lc.busy then title_right = "测线 " .. tostring(lc.done) .. "/" .. tostring(lc.total) .. " · " .. title_right end
     m_title(out, "线路选择 — " .. U.fit(ModernUI.display_name(pr.name or pr.key or ""), 36, 720), title_right)
     m_panel(out, 24, 80, 976, 618)
@@ -1586,8 +1731,9 @@ local function render_modern()
       items[d] = { label = label, value = LineCheck.url_host(ch and ch.url or ""), mark = (oi == gi) and "playing" or nil }
     end
     p.top = U.list(out, 24, 80, 976, 44, 13, items, p.index, p.top or 1, {})
-    m_footer(out, { { "↑↓", "选择" }, { "L1/R1", "翻页" }, { "Y", "测线" }, { "A", "播放此线路" }, { "B", "返回" } })
-  elseif #channels == 0 then
+    m_footer(out, { { "↑↓", "选择" }, { "L1/R1", "翻页" }, { "Y", "测线" }, { "SELECT", "隐藏线路" }, { "A", "播放此线路" }, { "B", "返回" } })
+    if state.toast then m_message_box(out, state.toast) end
+  elseif #allChannels == 0 then
     render_firstrun(out)
   else
     local rows = currentRows()
@@ -1615,7 +1761,8 @@ local function render_modern()
     if #rows > 0 then m_panel(out, 682, 114, 318, 584) end
     if #rows == 0 then
       local msg
-      if gtotal == 0 then msg = "所有分组都已隐藏。按 START，在设置中重新显示。"
+      if #allChannels > 0 and #channels == 0 then msg = "所有线路已隐藏。按 START → 设置 → 维护 恢复。"
+      elseif gtotal == 0 then msg = "所有分组都已隐藏。按 START，在设置中重新显示。"
       elseif state.tab == "fav" then msg = "还没有收藏。在频道上按 Y 即可收藏。"
       elseif state.tab == "recent" then msg = "还没有播放记录。看过的频道会出现在这里。"
       else msg = "这个分组没有频道。" end
@@ -1734,7 +1881,7 @@ render = function()
     if draw_bitmap_splash() then return end
   end
   if Bitmap and Config.THEMES[settings.theme] then
-    if (state.confirm or state.fail or state.settings or state.sourcePicker or state.about or state.menu or state.picker or state.groups or state.logView or state.sourceAdd or state.search or state.tabPicker) then
+    if (state.confirm or state.fail or state.settings or state.sourcePicker or state.about or state.menu or state.picker or state.groups or state.hiddenLines or state.logView or state.sourceAdd or state.search or state.tabPicker) then
       if draw_bitmap_modal() then return end
     elseif draw_bitmap_list() then
       return
@@ -2278,7 +2425,9 @@ local function open_picker()
   if not r then return end
   local logical = (settings.row_mode == "line" and lib.logicalRow) and (lib.logicalRow(allRows, r) or r) or r
   local count = #logical.lines
-  if count <= 1 then Overlays.toast("这个频道只有 1 条线路"); return end
+  -- AUDIT-5 F1: the picker also opens on the last remaining line so that line
+  -- can be hidden too (the confirmation warns the channel will leave the list).
+  if count < 1 then return end
   local idx = goodline_index(logical)
   if not idx and logical.key == state.lastKey and state.lineIdx and state.lineIdx <= count then idx = state.lineIdx end
   idx = idx or LineCheck.fastest_line_index(logical) or 1
@@ -2291,6 +2440,73 @@ local function open_picker()
   local top = math.max(1, math.min(index - math.floor(show / 2), math.max(1, count - show + 1)))
   state.lineCheckSeq = state.lineCheckSeq + 1; state.lineCheck = nil
   state.picker = { row = logical, sourceRow = r, index = index, top = top }
+  render()
+end
+
+-- AUDIT-5 F1: confirm + hide the focused picker line.  On confirm: add the
+-- channel key <TAB> URL record, save hidden_lines.txt atomically, clear a
+-- matching remembered goodline, rebuild every row without the line, and keep
+-- the picker on the next line (close it when the channel's last line went).
+local function ask_hide_picker_line(p)
+  local order = LineCheck.line_order(p.row)
+  local li = order[p.index] or p.index
+  local ch = channels[p.row.lines[li]]
+  if not ch then return end
+  local name = ModernUI.display_name(p.row.name or p.row.key or "")
+  local host = LineCheck.url_host(ch.url)
+  local text = host .. " · 以后不再显示，也不会自动换到这条线路。可在 设置 → 维护 → 已隐藏线路 恢复。"
+  if #p.row.lines <= 1 then
+    text = text .. " 这是最后一条线路，隐藏后 " .. name .. " 会从列表中消失。"
+  end
+  local key, url = p.row.key, ch.url
+  local group = (p.sourceRow and p.sourceRow.group) or p.row.group
+  state.confirm = { title = "隐藏 " .. name .. " 的线路 " .. tostring(li) .. "？", text = text,
+    cancel_label = "取消", ok_label = "隐藏", index = 1, on_ok = function()
+      local entry = HiddenLines.add(hiddenLines, key, url)
+      if entry then
+        local g = goodlines[key]
+        if g and HiddenLines.matches(entry, key, g) then
+          goodlines[key] = nil; save_goodlines()
+          log("goodline removed after hide: " .. tostring(key))
+        end
+        HiddenLines.save(Config.HIDDEN_LINES_PATH, hiddenLines, Util)
+        log("hidden line: " .. tostring(key) .. " line " .. tostring(li) .. " " .. Util.redact_url(url))
+      end
+      -- The next line is the following picker row, or the previous one when
+      -- the last visible line was hidden.
+      local nextLi = order[p.index + 1] or order[p.index - 1]
+      local nextUrl = nextLi and channels[p.row.lines[nextLi]] and channels[p.row.lines[nextLi]].url
+      state.lineCheckSeq = state.lineCheckSeq + 1; state.lineCheck = nil
+      rebuild_after_hidden_change()
+      local base
+      for _, r in ipairs(allRows) do
+        if r.key == key and ((r.group or "未分组") == (group or "未分组")) then base = r; break end
+      end
+      if not base then for _, r in ipairs(allRows) do if r.key == key then base = r; break end end end
+      local logical = base
+      if base and settings.row_mode == "line" and lib.logicalRow then logical = lib.logicalRow(allRows, base) or base end
+      if not logical or #logical.lines == 0 then
+        state.picker = nil
+        Overlays.toast("已隐藏线路 " .. tostring(li) .. "，还剩 0 条")
+        return
+      end
+      local newLi
+      if nextUrl then
+        for j, ci in ipairs(logical.lines) do
+          local c2 = channels[ci]
+          if c2 and (c2.url == nextUrl or HiddenLines.base_url(c2.url) == HiddenLines.base_url(nextUrl)) then newLi = j; break end
+        end
+      end
+      local count = #logical.lines
+      local newOrder = LineCheck.line_order(logical)
+      local newIndex
+      if newLi then for d, oi in ipairs(newOrder) do if oi == newLi then newIndex = d; break end end end
+      newIndex = math.max(1, math.min(count, newIndex or p.index))
+      local show = (settings.theme == "modern") and 13 or 12
+      local newTop = math.max(1, math.min(newIndex - math.floor(show / 2), math.max(1, count - show + 1)))
+      state.picker = { row = logical, sourceRow = base, index = newIndex, top = newTop }
+      Overlays.toast("已隐藏线路 " .. tostring(li) .. "，还剩 " .. tostring(count) .. " 条")
+    end }
   render()
 end
 
@@ -2321,6 +2537,8 @@ local function picker_key(k)
     state.picker = nil
     Overlays.arm_play_help()
     play_row(row, state.row, false, li)
+  elseif k == "z" then
+    ask_hide_picker_line(p)
   elseif k == "x" or k == "q" or k == "p" then
     state.lineCheckSeq = state.lineCheckSeq + 1; state.lineCheck = nil
     state.picker = nil; render()
@@ -2469,6 +2687,10 @@ local function settings_key(k)
         if state.settings then state.settings.tab = "play"; state.settings.index = 1; state.settings.top = 1 end
       end }
       render()
+    elseif row.id == "hidden_lines" then
+      state.settingsMsg = nil
+      state.hiddenLines = { index = 1, top = 1 }
+      render()
     else
       SettingsKit.change(row.id, 1)
       render()
@@ -2476,6 +2698,46 @@ local function settings_key(k)
     return
   end
   if k == "x" or k == "q" then state.settings = nil; state.settingsMsg = nil; render() end
+end
+
+-- AUDIT-5 F1: 设置 → 维护 → 已隐藏线路, built like the 隐藏分组 screen.
+-- A restores the selected record, brings its line back and saves the file.
+local function hidden_lines_key(k)
+  local hl = state.hiddenLines
+  local n = #hiddenLines
+  if k == "x" or k == "q" then state.hiddenLines = nil; render(); return end
+  if n == 0 then return end
+  if k == "UP" then hl.index = ((hl.index - 2) % n) + 1
+  elseif k == "DOWN" then hl.index = (hl.index % n) + 1
+  elseif k == "c" or k == "ENTER" then
+    local entry = hiddenLines[hl.index]
+    if not entry then return end
+    local label = hidden_line_label(entry)
+    HiddenLines.remove_at(hiddenLines, hl.index)
+    HiddenLines.save(Config.HIDDEN_LINES_PATH, hiddenLines, Util)
+    log("restored hidden line: " .. tostring(entry.key) .. " " .. Util.redact_url(entry.url))
+    rebuild_after_hidden_change()
+    state.settingsMsg = "已恢复线路：" .. label
+    n = #hiddenLines
+    if n == 0 then hl.index = 1; hl.top = 1
+    else
+      if hl.index > n then hl.index = n end
+      local show = 12
+      local top = hl.top or 1
+      if hl.index < top then top = hl.index end
+      if hl.index > top + show - 1 then top = hl.index - show + 1 end
+      hl.top = math.max(1, math.min(top, math.max(1, n - show + 1)))
+    end
+    render(); return
+  else
+    return
+  end
+  local show = 12
+  local top = hl.top or 1
+  if hl.index < top then top = hl.index end
+  if hl.index > top + show - 1 then top = hl.index - show + 1 end
+  hl.top = math.max(1, math.min(top, math.max(1, n - show + 1)))
+  render()
 end
 
 local function refresh_current_source()
@@ -2560,31 +2822,45 @@ local function validate_source_file(path)
   return true, #parsed
 end
 
-local function source_add_unique_dest(name)
+-- AUDIT-5 S2: a new link source never clobbers an existing file or a name that
+-- another link record / one of the eight built-ins already owns.  `reserved`
+-- holds lower-cased names (linksources.reserved_names).
+local function source_add_unique_dest(name, reserved)
   local base, ext = name:match("^(.*)(%.[%w]+)$")
   if not base then base = name; ext = "" end
-  local dest = Config.TV_DIR .. "/" .. name
-  local n = 1
-  while Util.file_exists(dest) do
-    n = n + 1; dest = Config.TV_DIR .. "/" .. base .. "_" .. tostring(n) .. ext
+  local function taken(candidate)
+    return Util.file_exists(Config.TV_DIR .. "/" .. candidate)
+      or (reserved ~= nil and reserved[candidate:lower()] == true)
   end
-  return dest
+  local candidate = name
+  local n = 1
+  while taken(candidate) do
+    n = n + 1; candidate = base .. "_" .. tostring(n) .. ext
+  end
+  return Config.TV_DIR .. "/" .. candidate
 end
 
-local function source_add_finish(dest)
+local function source_add_finish(dest, message)
   state.sourceAdd = nil
   state.sourceDraft = nil
-  if state.firstRun and #channels == 0 then
-    if load_source(dest) then
+  local was_current = (dest == Config.PLAYLIST)
+  if state.firstRun and #allChannels == 0 then
+    if load_source(dest, true) then
       state.sourcePicker = nil; state.firstRun = nil
       log("source added: " .. tostring(dest))
       render(); return
     end
   end
+  -- Re-adding the URL of the current source replaces its file in place; re-read
+  -- it (forced, ignoring the old cache) so the list cannot keep stale channels.
+  if was_current and not state.playing then load_source(dest, true) end
   local sp = state.sourcePicker or { index = 1 }
   sp.list = list_sources(); sp.index = 1; sp.top = 1; sp.busy = false
-  for i, p in ipairs(sp.list) do if p == dest then sp.index = i; break end end
+  local found = false
+  for i, p in ipairs(sp.list) do if p == dest then sp.index = i; found = true; break end end
+  if not found then sp.list[#sp.list + 1] = dest; sp.index = #sp.list end
   if sp.index > 13 then sp.top = sp.index - 12 end
+  if message and message ~= "" then sp.msg = message end
   state.sourcePicker = sp
   log("source added: " .. tostring(dest))
   render()
@@ -2596,12 +2872,24 @@ function source_add_submit()
   local txt = tostring(ad.text or "")
   if txt == "" then ad.error = "请先输入路径或链接"; render(); return end
   if txt:match("^https?://") then
-    local pathPart = txt:gsub("[?#].*$", ""):match("/([^/]+)$") or ""
-    local name = nil
-    local lower = pathPart:lower()
-    if pathPart:match("^[%w%._%-]+$") and (lower:match("%.m3u8?$") or lower:match("%.txt$")) then name = pathPart end
-    if not name then name = "net_" .. tostring(os.time()) .. ".m3u" end
-    local dest = source_add_unique_dest(name)
+    local existing_links = Links.read(Config.LINKS_PATH)
+    local known = Links.find_url(existing_links, txt)
+    local name, dest
+    if known then
+      -- Re-adding a known URL reuses its recorded destination and replaces the
+      -- file in place (validated .part -> rename), never name_2 / name_3.
+      name = known.name
+      dest = Config.TV_DIR .. "/" .. name
+    else
+      local pathPart = txt:gsub("[?#].*$", ""):match("/([^/]+)$") or ""
+      local candidate = nil
+      if Links.safe_name(pathPart) then candidate = pathPart end
+      if not candidate then candidate = "net_" .. tostring(os.time()) .. ".m3u" end
+      -- Unknown URL: keep the old unique-destination rule, also avoiding an
+      -- existing manual file, another link record or a built-in name.
+      dest = source_add_unique_dest(candidate, Links.reserved_names(existing_links, txt))
+      name = Links.filename(dest)
+    end
     ad.seq = (ad.seq or 0) + 1
     local seq = ad.seq
     local part = dest .. ".part." .. tostring(seq)
@@ -2624,7 +2912,16 @@ function source_add_submit()
       local okr = os.rename(part, dest)
       if not okr then fail("保存节目源失败"); return end
       log("source add validated: " .. tostring(dest) .. " channels=" .. tostring(detail))
-      source_add_finish(dest)
+      -- AUDIT-5 S2: only a validated, installed download becomes a link source.
+      local okrec, recerr = Links.record(Config.LINKS_PATH, name, txt)
+      local message
+      if okrec then
+        message = (known and "已更新链接源：" or "已添加链接源：") .. name
+      else
+        log("source link record failed: " .. tostring(recerr))
+        message = (known and "已更新链接源：" or "已添加节目源：") .. name .. "（链接记录写入失败）"
+      end
+      source_add_finish(dest, message)
     end
     try_wget = function()
       if not is_current() then os.remove(part); return end
@@ -2650,7 +2947,9 @@ function source_add_submit()
   local valid, detail = validate_source_file(txt)
   if not valid then ad.error = detail or "节目源无效"; render(); return end
   if txt:match("^" .. Config.TV_DIR:gsub("([^%w])", "%%%1") .. "/") then source_add_finish(txt); return end
-  local dest = source_add_unique_dest(fname)
+  -- A copied local file must not take a destination that a link record (or a
+  -- built-in) already owns either (AUDIT-5 S2).
+  local dest = source_add_unique_dest(fname, Links.reserved_names(Links.read(Config.LINKS_PATH), nil))
   ad.seq = (ad.seq or 0) + 1
   local seq = ad.seq
   ad.busy = true; ad.error = ""; ad.msg = "正在复制节目源…"
@@ -2742,6 +3041,23 @@ local function source_key(k)
       render()
     else
       render()
+    end
+  elseif k == "z" then
+    -- AUDIT-5 S2: SELECT removes a user-added source after confirmation.
+    local path = sp.list[sp.index]
+    if path then
+      local fname = Links.filename(path)
+      local tvdir = Config.TV_DIR:gsub("/+$", "")
+      local in_tv = (path:sub(1, #tvdir + 1) == tvdir .. "/") and not fname:find("/", 1, true)
+      if Links.is_builtin(fname) then
+        sp.msg = "内置节目源不能删除"; render()
+      elseif not in_tv then
+        sp.msg = "无法删除：不在节目源目录中"; render()
+      else
+        state.confirm = { title = "删除节目源？", text = "将删除节目源文件：" .. fname .. "。删除后无法恢复。",
+          cancel_label = "取消", ok_label = "删除", index = 1, on_ok = function() Links.delete_source(Ctx, path) end }
+        render()
+      end
     end
   elseif k == "x" or k == "q" then state.sourcePicker = nil; render() end
 end
@@ -2842,22 +3158,23 @@ local function key_handler(k)
     stop_playback()
     return
   end
+  -- AUDIT-5 S1: analog sticks use separate raw keys (i/k/j/m).  While playing
+  -- they are dropped here, BEFORE Power.ambient_key: a drifting stick must not
+  -- wake a dark listen-only screen or extend the sleep warning (nor zap or
+  -- touch any overlay).  Outside playback they map to the D-pad (UI-UX.md §4).
+  local analog = ({ i = "UP", k = "DOWN", j = "LEFT", m = "RIGHT" })[k]
+  if analog and state.playing then return end
   -- Sleep-dark wake (AUDIT-3 P4), the one-minute warning extend (AUDIT-4 R1)
   -- and the listen-only first-press-only wake (AUDIT-4 UX-K) live in power.lua;
   -- they consume the key they handle.
   if Power.ambient_key(k) then return end
-  -- Analog sticks use separate raw keys (i/k/j/m) so drift cannot zap channels
-  -- while playing; outside playback they behave like the D-pad (UI-UX.md §4).
-  local analog = ({ i = "UP", k = "DOWN", j = "LEFT", m = "RIGHT" })[k]
-  if analog then
-    if state.playing then return end
-    k = analog
-  end
+  if analog then k = analog end
   if state.splash then state.splash = false; render(); maybe_auto_start(); return end
   if state.auto_start then state.auto_start = false end
   if state.confirm then confirm_key(k); return end
   if state.fail then fail_key(k); return end
   if state.groups then group_key(k); return end
+  if state.hiddenLines then hidden_lines_key(k); return end
   if state.logView then log_key(k); return end
   if state.sourceAdd then source_add_key(k); return end
   if state.search then Search.key(k); return end
@@ -2874,7 +3191,7 @@ local function key_handler(k)
     if on_play_key(k) then return end
     return
   end
-  if #channels == 0 then
+  if #allChannels == 0 then
     local fr = state.firstRun or { index = 1 }
     state.firstRun = fr
     if k == "LEFT" or k == "UP" then fr.index = ((fr.index - 2) % 3) + 1; render()
@@ -3105,6 +3422,13 @@ Ctx.list_sources = list_sources
 Ctx.load_source = load_source
 Ctx.play_row = play_row
 Ctx.stop_playback = stop_playback
+Ctx.toast = Overlays.toast
+-- AUDIT-5 S2: clear the list when the last source is deleted (linksources).
+Ctx.clear_channels = function()
+  allChannels = {}; channels = {}; allRows = {}; tabs = lib.tabs({})
+  state.tab = tabs[1] and tabs[1].id or "fav"; state.row = 1; state.top = 1
+  state.loadError = nil; sourceName = Util.basename("")
+end
 
 mp.set_property_number("volume", settings.volume)
 apply_playback_options()

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """AUDIT-3 P2: the retro bitmap renderer must actually run in the test suite.
 
 Before this fix tv.lua wrote the retro frame to a fixed /tmp/tern_frame.raw.

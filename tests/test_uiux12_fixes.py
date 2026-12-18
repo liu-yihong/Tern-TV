@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """uiux12 stability fixes: ARM64 old-LuaJIT JIT workaround and playback-overlay state reset on stop."""
 import sys
 import unittest

@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tern TV power features: backlight control, listen-only screen state machine,
 -- sleep timer (warning, extend, fade, end action), the one-minute warning key
 -- handling, and the header clock/battery text.
@@ -25,6 +26,10 @@ function M.new(env)
     or (backlight_path:gsub("/brightness$", "/max_brightness"))
   local backlight_original = nil
   api.backlight_off = false
+  -- AUDIT-5 UX-U: a listen-only peek lights the screen dimly while
+  -- .backlight_saved still holds the full original; see set_backlight_peek.
+  api.backlight_peek = false
+  local PEEK_PERCENT = 30
 
   local function read_line(path)
     local f = io.open(path, "r")
@@ -44,6 +49,43 @@ function M.new(env)
     if not f then return false end
     f:write(tostring(v) .. "\n"); f:close()
     return true
+  end
+
+  -- AUDIT-5 UX-U: a listen-only peek is ~30% of the saved brightness, floored
+  -- and never below 1: 204 -> 61 (30% of 204 is 61.2).  The full value stays in
+  -- .backlight_saved for the whole peek so a crash recovers full brightness.
+  local function peek_brightness()
+    return math.max(1, math.floor(backlight_original * PEEK_PERCENT / 100))
+  end
+
+  -- End a dim peek: write 0 again and mark the backlight off, but keep
+  -- .backlight_saved (and backlight_original) so a crash still recovers the full
+  -- value and a later full restore still writes it.
+  local function backlight_peek_end()
+    if not backlight_write(0) then return false end
+    api.backlight_off = true
+    api.backlight_peek = false
+    log("listen-only: peek off; backlight 0 again (saved " .. tostring(backlight_original) .. " kept)")
+    return true
+  end
+
+  -- AUDIT-5 UX-U: enter/leave the dim listen-only peek.  It can only start from
+  -- the blanked state (or another peek), where .backlight_saved already holds
+  -- the original.  Leaving it writes 0 again without consuming that marker; a
+  -- full restore always goes through api.set_backlight_off(false).
+  function api.set_backlight_peek(on)
+    if not backlight_original then return end
+    if on then
+      if not (api.backlight_off or api.backlight_peek) then return end
+      local peek = peek_brightness()
+      if backlight_write(peek) then
+        api.backlight_off = false
+        api.backlight_peek = true
+        log("listen-only: peek backlight " .. tostring(peek) .. " (" .. tostring(PEEK_PERCENT) .. "% of " .. tostring(backlight_original) .. ")")
+      end
+    elseif api.backlight_peek then
+      backlight_peek_end()
+    end
   end
 
   function api.init_backlight()
@@ -80,6 +122,12 @@ function M.new(env)
   function api.set_backlight_off(off)
     if not backlight_original then return end
     if off and not api.backlight_off then
+      -- AUDIT-5 UX-U: ending a dim peek just blanks again.  The marker written
+      -- when the screen first went off is still on disk and stays untouched.
+      if api.backlight_peek then
+        backlight_peek_end()
+        return
+      end
       -- Persist the original first: if that fails, do not blank the screen.
       if not Util.write_atomic(backlight_saved_path, tostring(backlight_original) .. "\n") then
         log("listen-only: cannot write .backlight_saved; screen left on")
@@ -92,11 +140,16 @@ function M.new(env)
         os.remove(backlight_saved_path)
         log("listen-only: cannot write backlight; screen left on")
       end
-    elseif (not off) and api.backlight_off then
+    elseif (not off) and (api.backlight_off or api.backlight_peek) then
+      -- AUDIT-5 UX-U: a full restore (stop, leaving listen-only, shutdown, quit)
+      -- writes the saved full brightness even from a dim peek, then consumes
+      -- the marker; the peek itself never deleted it.
+      local was_peek = api.backlight_peek
       if backlight_write(backlight_original) then
         os.remove(backlight_saved_path)
         api.backlight_off = false
-        log("listen-only: backlight restored " .. tostring(backlight_original))
+        api.backlight_peek = false
+        log("listen-only: backlight restored " .. tostring(backlight_original) .. (was_peek and " (full, from peek)" or ""))
       end
     end
   end
@@ -131,6 +184,8 @@ function M.new(env)
   -- shows a warning for 3 s before the backlight is blanked.  AUDIT-4 UX-K: while
   -- the screen is off the first key only wakes it for 5 s (channel banner + hints)
   -- and is consumed (B stops at once); presses during the peek act normally.
+  -- AUDIT-5 UX-U: that 5 s peek is dim (~30% of the saved brightness) and keeps
+  -- .backlight_saved so a crash restores the full value; a full restore consumes it.
   --   state.listenPending  the initial 3 s warning/delay is running
   --   state.listenDark     the screen is blanked for listen-only
   --   state.listenPeek     the screen is temporarily awake (5 s)
@@ -142,15 +197,27 @@ function M.new(env)
     state.listenPending = false
     state.listenDark = false
     state.listenPeek = true
-    api.set_backlight_off(false)
+    -- AUDIT-5 UX-U: the 5 s peek is dim (~30% of the saved brightness) and
+    -- leaves .backlight_saved intact; only a full restore consumes it.
+    api.set_backlight_peek(true)
     state.help = true
     log("listen-only: screen woken for 5 s")
     if settings.channel_banner then env.overlays.show_channel_banner() else env.overlays.draw_play_overlay() end
     mp.add_timeout(5.0, function()
       if state.listenSeq ~= seq or not state.listenPeek then return end
-      if not state.playing or state.stopping or not settings.listen_only then return end
+      if not state.playing or state.stopping then return end
+      if not settings.listen_only then
+        -- AUDIT-5 UX-U: listen-only was left during the peek: that is a full
+        -- restore, not a return to the dark state.
+        state.listenPeek = false; state.listenDark = false
+        api.set_backlight_off(false)
+        env.overlays.draw_play_overlay()
+        return
+      end
       state.listenPeek = false
       state.listenDark = true
+      -- Ends the dim peek by writing 0 again and keeping the saved marker; if
+      -- the initial blank had failed, this also retries it like before.
       api.set_backlight_off(true)
       log("listen-only: peek ended; screen off again")
       env.overlays.draw_play_overlay()
@@ -322,8 +389,9 @@ function M.new(env)
     end
     -- AUDIT-4 UX-K: in listen-only with the screen off, the first key press only
     -- wakes the screen for 5 s (banner + hints) and is consumed; presses during
-    -- the following peek take the normal path below.  Putting this before the
-    -- analog mapping also covers the raw stick keys i/k/j/m.
+    -- the following peek take the normal path below.  AUDIT-5 S1: key_handler
+    -- drops the raw stick keys i/k/j/m while playing before calling this, so a
+    -- drifting stick can neither wake this peek nor extend the sleep warning.
     if state.playing and settings.listen_only and state.listenDark then
       api.listen_wake()
       return true

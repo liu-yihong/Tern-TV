@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Run every unittest in tern-tv/tests (audit suite + module tests).
 
     python tern-tv/tests/run_tests.py

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Extra audit coverage for findings not exercised by test_audit.py.
 
 Covers F9/F12/F14/F15/F18/F20/F21/F22, U1/U2/U4/U5/U6/U8/U10/U11/U12/U13 plus
@@ -556,7 +557,7 @@ class TestF4ProgressAppendAndSummary(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST, tv_files={"other.m3u": other})
         h.press("START"); h.press("DOWN"); h.press("A"); h.press("Y")
         self.assertTrue(h.complete_subprocess(status=0, stdout="OK other.m3u\nFAIL bad.m3u\nSUMMARY ok=1 fail=1\n"))
-        self.assertIn("已更新 1 个节目源，1 个未更新（保留原内容）", plain(h.screen))
+        self.assertIn("已更新 1 个节目源，1 个节目源更新失败，可能没有联网。", plain(h.screen))
 
 
 class TestRetroPlaybackOverlay(AuditTestCase):

@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- app/data.lua — text sanitising + M3U/TXT parsing + channel finalise + parse-cache I/O (M1 extraction)
 -- State/constants are injected by main.lua; behaviour and log strings unchanged from v2.8.
 local M = {}

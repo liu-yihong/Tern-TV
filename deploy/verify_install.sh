@@ -1,4 +1,5 @@
 #!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 systemctl stop emustation; sleep 1
 bash -n /storage/roms/ports_scripts/tern-tv.sh && echo LAUNCHER_SYNTAX_OK
 cd /storage/roms/ports/tern-tv/src && lua -e 'local f,e=loadfile("tv.lua"); print(f and "TV_SCRIPT_SYNTAX_OK" or e)'

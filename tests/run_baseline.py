@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Run test_audit.py against the pre-audit snapshots in tests/baseline/.
 
 The four `*.orig.lua` snapshots are the Tern TV modules as shipped in

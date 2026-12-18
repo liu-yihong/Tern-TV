@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Focused module tests for the Tern TV audit remediation.
 
 Covers only the modules owned by the data/lib workstream:

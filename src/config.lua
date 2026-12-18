@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tern TV configuration constants (paths, timings, settings enums, text tables).
 -- Kept out of tv.lua: the main chunk must stay well below LuaJIT's 200-local limit
 -- (AUDIT-4 R2).  Pure data only: no tv.lua state, no UI side effects.
@@ -9,8 +10,19 @@ Config.PLAYLIST = os.getenv("TERN_PLAYLIST") or "/storage/roms/TV/guovin2.m3u"
 Config.TV_DIR = os.getenv("TERN_TV_DIR") or "/storage/roms/TV"
 Config.SETTINGS_PATH = Config.HOME .. "/settings.txt"
 Config.GOOD_PATH = Config.HOME .. "/goodlines.txt"
+Config.HIDDEN_LINES_PATH = Config.HOME .. "/hidden_lines.txt"
 Config.UPDATE_PROGRESS = Config.HOME .. "/.update_progress"
 Config.UPDATE_CANCEL = Config.HOME .. "/.update_cancel"
+-- AUDIT-5 S2: sources added from an http(s) link are recorded as
+-- "name<TAB>url" here; deploy/update_sources.sh reads the same file.
+Config.LINKS_PATH = Config.HOME .. "/sources_links.txt"
+-- The eight managed sources fetched by update_sources.sh.  Everything else
+-- found in Config.TV_DIR is a user-added source and can be removed from the
+-- sources screen (AUDIT-5 S2).
+Config.BUILTIN_SOURCES = {
+  "guovin_api.m3u", "guovin_full.m3u", "yuechan_gntv.m3u", "yuechan_hunan.m3u",
+  "iptvorg_zho.m3u", "iptvorg_hk.m3u", "iptvorg_tw.m3u", "iptvorg_us.m3u",
+}
 
 -- Screen, timing and build identity.
 Config.W, Config.H = 1024, 768

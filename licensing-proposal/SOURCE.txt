@@ -1,0 +1,35 @@
+Tern TV — where to get the source code
+=======================================
+
+Build: {BUILD_ID}   Variant: {VARIANT}
+
+Tern TV's own files (src/, ports_scripts/tern-tv.sh, update_sources.sh,
+tern.gptk, fallback.conf) are included in this archive as source.
+
+Some components in this archive are licensed under the GNU GPL or LGPL:
+{GPL_COMPONENTS}
+
+The complete corresponding source code for those components, exactly as used
+to build this release, is published next to it:
+
+  {SOURCE_URL}
+  file:   tern-tv-{BUILD_ID}-source.tar
+  sha256: {SOURCE_SHA256}
+
+It contains the upstream source archives at the pinned commits (with their
+sha256), the patches Tern TV applies, the build scripts, and the source
+packages of the Ubuntu libraries copied into the hardware-decode bundle.
+THIRD_PARTY.md lists every component, its version and its licence; the
+licence texts are in ports/tern-tv/licenses/ (and gate3a-mpv/licenses/ in the
+full variant).
+
+If that download is ever unavailable, write to {CONTACT} within three years
+of receiving this release and you will be sent the same source archive, on a
+medium customarily used for software interchange, for no more than the cost
+of physically performing the transfer.
+
+—
+
+源代码获取：本发行包中使用 GPL / LGPL 许可的组件，其完整对应源代码与本版本一同发布于
+{SOURCE_URL}（文件 tern-tv-{BUILD_ID}-source.tar）。如无法下载，可在收到本版本后三年内
+联系 {CONTACT} 索取。

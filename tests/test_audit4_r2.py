@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """AUDIT-4 R2: tv.lua local-variable headroom and the module split.
 
 Guards:

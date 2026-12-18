@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tern TV channel search: pinyin/English matcher over all visible rows, the
 -- on-screen keyboard state machine and last-query persistence (UX-A).
 -- Extracted from tv.lua (AUDIT-4 R2).  Loadable on its own: require("search");

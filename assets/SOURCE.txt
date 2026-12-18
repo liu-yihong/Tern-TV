@@ -1,0 +1,54 @@
+Tern TV — licence and source information
+=========================================
+
+Build: {BUILD_ID}   Variant: {VARIANT}
+
+Tern TV is free software, licensed under the GNU General Public License,
+version 3 or (at your option) any later version (GPL-3.0-or-later). The full
+licence text is ports/tern-tv/LICENSE. Tern TV's own source files are included
+in this archive in readable form:
+
+  ports/tern-tv/src/*.lua          Lua UI and modules (see the note below for
+                                    the generated glyph and pinyin data)
+  ports_scripts/tern-tv.sh         launcher
+  ports/tern-tv/update_sources.sh  playlist updater
+  ports/tern-tv/tern.gptk          gamepad mapping (Tern TV's own file)
+  ports/tern-tv/fallback.conf      mpv input bindings
+
+Third-party components in this archive that are licensed under the GNU GPL or
+LGPL:
+{GPL_COMPONENTS}
+
+The complete corresponding source code for those components, exactly as used
+to build this release, is available here:
+
+  {SOURCE_URL}
+  sha256: {SOURCE_SHA256}
+
+For the full variant this is the companion archive
+tern-tv-{BUILD_ID}-source.tar published next to the release zip. It contains
+the upstream source archives at the pinned commits (with their sha256), the
+patches Tern TV applies, the build scripts and workflow, and the source
+packages of the Ubuntu libraries copied into the hardware-decode bundle. For
+the lean variant the same fields point to the Tern TV repository source
+archive at the release tag; the lean zip ships no third-party GPL/LGPL
+binaries, so no separate source archive is needed.
+
+THIRD_PARTY.md lists every component, its version and its licence; the licence
+texts are in ports/tern-tv/licenses/ (and ports/tern-tv/gate3a-mpv/licenses/
+in the full variant). Glyph atlases (src/glyphs_*.lua) are SIL OFL 1.1;
+src/pinyin_data.lua is MIT. Tern TV does not ship gptokeyb: the launcher uses
+PortMaster's gptokeyb, or the device firmware's /usr/bin/gptokeyb as a logged
+last resort.
+
+If that download is ever unavailable, write to {CONTACT} within three years
+of receiving this release and you will be sent the same source code, on a
+medium customarily used for software interchange, for no more than the cost
+of physically performing the transfer.
+
+—
+
+源代码获取：本发行包中使用 GPL / LGPL 许可的组件，其完整对应源代码发布于
+{SOURCE_URL}（sha256: {SOURCE_SHA256}）。如无法下载，可在收到本版本后三年内
+联系 {CONTACT} 索取。Tern TV 自身代码以 GPL-3.0-or-later 发布，许可证全文见
+ports/tern-tv/LICENSE；第三方组件清单见 THIRD_PARTY.md。

@@ -100,8 +100,18 @@ def make_entries(font, chars, skip_empty=False, skip_rows=None):
     return ent
 
 
-def write_lua(path, header, entries):
-    lines = ['-- ' + header, 'return {']
+UNIFONT_NOTICE = (
+    'SPDX-License-Identifier: OFL-1.1',
+    'GNU Unifont 18.0.02 — https://unifoundry.com/unifont/ — SIL Open Font License 1.1 (assets/licenses/Unifont-OFL-1.1.txt)',
+)
+FUSION_NOTICE = (
+    'SPDX-License-Identifier: OFL-1.1',
+    'Fusion Pixel Font (fusion-pixel-12px-proportional-zh_hans.ttf) — Copyright (c) 2022, TakWolf — SIL Open Font License 1.1 (assets/licenses/FusionPixel-OFL-1.1.txt)',
+)
+
+
+def write_lua(path, header, entries, notices=()):
+    lines = ['-- ' + n for n in notices] + ['-- ' + header, 'return {']
     for cp, w, h in entries:
         lines.append('  [%d] = { %d, "%s" },' % (cp, w, h))
     lines.append('}')
@@ -160,10 +170,10 @@ def main():
     print('charset %d (UI sources %d, tv.lua %d)' % (len(allchars), len(ui_charset()), len(chars_of(TV_LUA))))
     ufont = ImageFont.truetype(str(FONTS / 'unifont-18.0.02.otf'), 16)
     uent = make_entries(ufont, allchars)
-    write_lua(OUT / 'glyphs_unifont.lua', 'Generated from unifont-18.0.02.otf at 16px with Pillow; 16 rows/glyph, 16-bit rows.', uent)
+    write_lua(OUT / 'glyphs_unifont.lua', 'Generated from unifont-18.0.02.otf at 16px with Pillow; 16 rows/glyph, 16-bit rows.', uent, UNIFONT_NOTICE)
     ff = ImageFont.truetype(str(FONTS / 'fusion-pixel-12px-proportional-zh_hans.ttf'), 12)
     fent = make_entries(ff, allchars)
-    write_lua(OUT / 'glyphs_fusion.lua', 'Generated from fusion-pixel-12px-proportional-zh_hans.ttf at 12px with Pillow; same charset as Unifont; 16 rows/glyph.', fent)
+    write_lua(OUT / 'glyphs_fusion.lua', 'Generated from fusion-pixel-12px-proportional-zh_hans.ttf at 12px with Pillow; same charset as Unifont; 16 rows/glyph.', fent, FUSION_NOTICE)
     # Verify from the files on disk: every UI-source char, in both atlases, with ink.
     print(verify_curated(load_entries(OUT / 'glyphs_unifont.lua'), load_entries(OUT / 'glyphs_fusion.lua')))
     # broad fallback: only codepoints not in the curated Unifont table
@@ -182,7 +192,7 @@ def main():
     ImageDraw.Draw(probe_im).text((0, 0), chr(0x0378), font=ufont, fill=255)
     notdef = rows_of(probe_im)
     fent2 = make_entries(ufont, extra, skip_empty=True, skip_rows=notdef)
-    write_lua(OUT / 'glyphs_fallback.lua', 'Lazy broad fallback: real Unifont 16px glyphs for characters missing from the curated UI/playlist set (CJK 4E00-9FFF, Ext-A 3400-4DBF, kana, punctuation, fullwidth); missing-in-font placeholders excluded so unknown glyphs fall back to ?. Loaded only on first unknown glyph.', fent2)
+    write_lua(OUT / 'glyphs_fallback.lua', 'Lazy broad fallback: real Unifont 16px glyphs for characters missing from the curated UI/playlist set (CJK 4E00-9FFF, Ext-A 3400-4DBF, kana, punctuation, fullwidth); missing-in-font placeholders excluded so unknown glyphs fall back to ?. Loaded only on first unknown glyph.', fent2, UNIFONT_NOTICE)
     print('done %.1fs' % (time.time() - t0))
     return 0
 

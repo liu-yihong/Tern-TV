@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Audit regression tests for Tern TV (drives the real src/tv.lua in LuaJIT).
 
 Every test asserts the *desired* behaviour from tern-tv/AUDIT.md, not today's

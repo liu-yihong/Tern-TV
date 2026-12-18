@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """AUDIT-3 low UI regressions for Tern TV (task-7): UX-B, UX-D, UX-G, UX-H, UX-I.
 
 Drives the real src/tv.lua in the LuaJIT harness.  Retro (bitmap) screens are

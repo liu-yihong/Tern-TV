@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """uiux11: line check, pinyin/English search, volume levelling and listen-only mode."""
 import json
 import sys

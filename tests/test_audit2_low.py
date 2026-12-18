@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """AUDIT-2 "low/UX" regression wave for Tern TV (drives the real src/tv.lua in LuaJIT).
 
 Companion to test_audit2.py. Covers the medium/low and UI/UX findings that the

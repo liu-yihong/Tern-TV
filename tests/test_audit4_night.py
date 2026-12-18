@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """AUDIT-4 night regressions: R1 (sleep warning extends), UX-K (first key only
 wakes the dark listen-only screen), UX-L (no light during the listen-only sleep
 warning, volume fades out), and R3 (the sleep_end description).
@@ -9,9 +10,14 @@ R1   - a key during the one-minute warning re-arms the timer with the chosen
        way to cancel for good.
 UX-K - while the listen-only screen is dark, the first key press only wakes it
        for 5 s (banner + hints) and is consumed: DOWN does not zap, A does not
-       pause, Y does not favourite, SELECT does not cycle, etc.  The raw
-       analog stick keys i/k/j/m wake too.  Presses during the peek act
-       normally.  B (raw x) is the exception: it stops playback immediately.
+       pause, Y does not favourite, SELECT does not cycle, etc.  Presses during
+       the peek act normally.  B (raw x) is the exception: it stops playback
+       immediately.  AUDIT-5 S1: the raw analog stick keys i/k/j/m are dropped
+       during playback, so they never wake or extend anything.
+UX-U - the 5 s wake peek is dim: 30% of the saved brightness, floored and at
+       least 1 (204 -> 61).  .backlight_saved stays on disk for the whole peek
+       and is only consumed when full brightness is restored (stop, leaving
+       listen-only, shutdown).
 UX-L - the sleep warning never wakes the dark listen-only screen; the volume
        fades from the current level to 0 in ten steps over the last minute
        without touching settings.volume, and is restored on extend, stop,
@@ -105,37 +111,29 @@ class TestR1SleepWarningExtends(NightCase):
         self.assertEqual(h.stop_count, 1)
         self.assertIn("全部分组", plain(h.screen))
 
-    def test_analog_key_during_listen_only_warning_extends_and_wakes_without_zapping(self):
+    def test_analog_key_during_listen_only_warning_is_ignored(self):
+        """AUDIT-5 S1: a drifting stick must not extend the warning or wake the screen."""
         h, bl = self.boot_dark(sleep_timer="15")
         loads = list(h.loads())
         self.advance_to_warning(h)  # t=840.2
         self.assertIn(SLEEP_WARN, plain(h.screen))
         self.assertEqual(self.bright(bl), "0")
         self.assertLess(h.get_prop("volume"), 80)
-        h.press("k")  # raw analog DOWN: must extend/wake, never zap
-        self.assertEqual(self.bright(bl), "204", "the extending analog key wakes the 5 s peek")
-        self.assertIn(EXTEND15, plain(h.screen))
-        self.assertIn("sleep timer extended by key: k -> 15 min", h.logs)
-        self.assertNotIn(SLEEP_WARN, plain(h.screen))
-        self.assertEqual(h.loads(), loads, "the analog key must not zap")
-        self.assertEqual(h.get_prop("volume"), 80, "extending restores the volume the fade lowered")
-        self.assertEqual(h.stop_count, 0)
-        h.advance(10)  # t=850.2: peek (until 845.2) has ended again
+        for key in ("i", "k", "j", "m"):
+            h.press(key)  # raw analog keys: dropped before ambient_key while playing
+            self.assertEqual(self.bright(bl), "0", "stick %s must not wake the dark screen" % key)
+            self.assertEqual(self.saved(h), "204", "the saved brightness marker must stay intact")
+            self.assertEqual(h.loads(), loads, "the analog key must not zap")
+            self.assertEqual(h.stop_count, 0, "the analog key must not stop playback")
+        self.assertNotIn(EXTEND15, plain(h.screen), "a stick must not extend the sleep timer")
+        self.assertNotIn("睡眠已延长", plain(h.screen))
+        self.assertFalse(h.log_has("sleep timer extended"), h.logs[-1200:])
+        self.assertFalse(h.log_has("screen woken for 5 s"), h.logs[-1200:])
+        self.assertEqual(h.get_prop("volume"), 72, "the fade keeps its schedule")
+        h.advance(60)  # t=900.2: the un-extended deadline still fires on time
+        self.assertEqual(h.stop_count, 1, "the timer was not extended by the sticks")
         self.assertEqual(self.bright(bl), "0")
-        h.advance(60)  # t=910.2: the original 900 s deadline has passed
-        self.assertEqual(h.stop_count, 0)
-        self.assertIn("sleep timer extended by key: k -> 15 min", h.logs)
-        # New deadline 840.2 + 900 = 1740.2; the warning repeats at 1680.2.
-        h.advance(770.2)  # t=1680.4
-        self.assertIn(SLEEP_WARN, plain(h.screen))
-        self.assertEqual(self.bright(bl), "0", "the repeated listen-only warning stays dark")
-        self.assertEqual(h.get_prop("volume"), 72, "the repeated warning fades again")
-        h.advance(54.0)  # t=1734.4: the new fade has reached 0
-        self.assertEqual(h.get_prop("volume"), 0)
-        h.advance(6.0)  # t=1740.4: the extended deadline fires
-        self.assertEqual(h.stop_count, 1)
         self.assertEqual(h.get_prop("volume"), 80, "the timer fire restores the volume")
-        self.assertEqual(self.bright(bl), "0")
 
     def test_b_during_sleep_warning_stops_playback_instead_of_extending(self):
         h, bl = self.boot_dark(sleep_timer="15")
@@ -184,8 +182,8 @@ class TestUXKFirstPressOnlyWakes(NightCase):
                 fav = h.read_home("favorites.txt")
                 settings_before = h.read_home("settings.txt")
                 h.press(key)
-                self.assertEqual(self.bright(bl), "204", "the dark first press must wake the screen")
-                self.assertIsNone(self.saved(h), "waking clears the saved-brightness marker")
+                self.assertEqual(self.bright(bl), "61", "the dark first press wakes the dim 30% peek")
+                self.assertEqual(self.saved(h), "204", "the peek keeps the saved-brightness marker")
                 wake = plain(h.screen)
                 self.assertIn("Alpha", wake, "the channel banner is shown on wake")
                 self.assertIn("换台", wake, "the playback hints are shown on wake")
@@ -200,34 +198,45 @@ class TestUXKFirstPressOnlyWakes(NightCase):
                 self.assertEqual(h.loads(), loads, "%s must not zap/switch line after a delay" % key)
                 self.assertEqual(h.read_home("settings.txt"), settings_before, "%s must not change a setting" % key)
                 self.assertEqual(h.get_prop("volume"), 80)
-                self.assertEqual(self.bright(bl), "204", "still inside the 5 s peek")
+                self.assertEqual(self.bright(bl), "61", "still inside the 5 s peek")
+                self.assertEqual(self.saved(h), "204", "the peek keeps the saved-brightness marker")
 
-    def test_analog_stick_keys_wake_from_dark_and_do_not_act(self):
+    def test_analog_stick_keys_do_not_wake_the_dark_screen(self):
+        """AUDIT-5 S1: sticks in listenDark have no effect; a normal key still wakes."""
         for key in ("i", "k", "j", "m"):
             with self.subTest(key=key):
                 h, bl = self.boot_dark()
                 loads = list(h.loads())
+                fav = h.read_home("favorites.txt")
                 h.press(key)
-                self.assertEqual(self.bright(bl), "204", "analog key must wake the dark screen")
+                self.assertEqual(self.bright(bl), "0", "analog key must not wake the dark screen")
+                self.assertEqual(self.saved(h), "204", "the saved brightness marker must stay intact")
+                self.assertNotIn("listen-only: screen woken for 5 s", h.logs)
+                self.assertEqual(h.read_home("favorites.txt"), fav)
+                self.assertFalse(h.get_prop("pause"))
+                self.assertEqual(h.get_prop("volume"), 80, "the stick is dropped, not acted on")
+                self.assertEqual(h.loads(), loads)
+                self.assertEqual(h.stop_count, 0)
+                h.advance(0.8)  # past the zap debounce: still dark, still nothing happened
+                self.assertEqual(self.bright(bl), "0")
+                self.assertEqual(self.saved(h), "204")
+                self.assertEqual(h.loads(), loads, "analog drift must not zap")
+                # A normal key still wakes the dark screen (into the dim 5 s peek).
+                h.press("DOWN")
+                self.assertEqual(self.bright(bl), "61", "a normal key must still wake the dim peek")
+                self.assertEqual(self.saved(h), "204")
+                self.assertEqual(h.loads(), loads, "the waking key is consumed, not a zap")
+                self.assertIn("listen-only: screen woken for 5 s", h.logs)
                 wake = plain(h.screen)
                 self.assertIn("Alpha", wake)
                 self.assertIn("换台", wake)
-                self.assertEqual(h.loads(), loads)
-                self.assertFalse(h.get_prop("pause"))
-                self.assertNotIn("已收藏", wake)
-                h.advance(0.8)  # past the zap debounce
-                self.assertEqual(h.loads(), loads, "analog drift must not zap")
-                self.assertEqual(self.bright(bl), "204", "still inside the 5 s peek")
-                # During the peek analog keys are still ignored in playback.
-                h.press(key)
-                h.advance(0.6)
-                self.assertEqual(h.loads(), loads, "analog keys stay ignored during playback")
 
     def test_presses_during_the_5s_peek_act_normally(self):
         h, bl = self.boot_dark()
         loads = list(h.loads())
-        h.press("DOWN")  # dark first press: only wakes
-        self.assertEqual(self.bright(bl), "204")
+        h.press("DOWN")  # dark first press: only wakes (dim peek)
+        self.assertEqual(self.bright(bl), "61", "the 5 s wake peek is dim: 30% of 204")
+        self.assertEqual(self.saved(h), "204")
         self.assertEqual(h.loads(), loads)
         h.press("DOWN")  # second press, during the peek: normal zap
         h.advance(0.45)
@@ -247,7 +256,8 @@ class TestUXKFirstPressOnlyWakes(NightCase):
         h.press("R2")
         self.assertEqual(h.get_prop("volume"), 85, "R2 during the peek changes the volume")
         self.assertTrue(h.volume_screen, "the volume OSD appears for the acted-on key")
-        self.assertEqual(self.bright(bl), "204", "still peeking while the keys act")
+        self.assertEqual(self.bright(bl), "61", "still peeking while the keys act")
+        self.assertEqual(self.saved(h), "204")
 
     def test_b_stops_playback_immediately_while_dark(self):
         h, bl = self.boot_dark()
@@ -291,10 +301,11 @@ class TestUXLSleepWarningDarkAndFade(NightCase):
         h, bl = self.boot_dark(sleep_timer="15")
         h.advance(837 - 3.1)  # t=837: wake so the 5 s peek (until 842) covers 840
         h.press("SELECT")
-        self.assertEqual(self.bright(bl), "204")
+        self.assertEqual(self.bright(bl), "61", "the wake peek is dim")
+        self.assertEqual(self.saved(h), "204")
         h.advance(3.2)  # t=840.2: warning while the peek is awake
         self.assertIn(SLEEP_WARN, plain(h.screen), "an already awake screen shows the warning normally")
-        self.assertEqual(self.bright(bl), "204", "the peek is still running")
+        self.assertEqual(self.bright(bl), "61", "the peek is still running")
         self.assertEqual(h.get_prop("volume"), 72, "the fade still runs during the peek")
         h.advance(2.0)  # t=842.2: the peek expires
         self.assertEqual(self.bright(bl), "0")
@@ -313,7 +324,8 @@ class TestUXLSleepWarningDarkAndFade(NightCase):
         self.assertEqual(h.get_prop("volume"), 56)
         self.assertEqual(self.bright(bl), "0")
         h.press("DOWN")  # extend + wake
-        self.assertEqual(self.bright(bl), "204")
+        self.assertEqual(self.bright(bl), "61", "extend wakes into the dim 30% peek")
+        self.assertEqual(self.saved(h), "204", "the peek keeps the saved marker")
         self.assertIn(EXTEND15, plain(h.screen))
         self.assertEqual(h.get_prop("volume"), 80, "extending restores the faded volume")
         self.assertIn("sleep fade: volume restored to 80", h.logs)

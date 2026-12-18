@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """AUDIT-3: automatic-update focus (P6), shared update busy state (P9), search UX-A."""
 import sys
 import unittest
@@ -186,7 +187,7 @@ class TestSharedUpdateBusyState(AuditTestCase):
                          "P9: auto failure left the shared busy flag set")
         # Manual updater failure too: the next Y must still be able to retry.
         self.assertTrue(h.complete_subprocess(status=1, stdout=""))
-        self.assertIn("更新失败：无法获取新列表。原节目源仍可使用", plain(h.screen))
+        self.assertIn("更新失败。请检查网络后重试。原节目源仍可使用。", plain(h.screen))
         h.press("Y")
         self.assertEqual(len(h.async_calls), 3,
                          "P9: manual failure left the shared busy flag set")

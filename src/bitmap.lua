@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tern TV Phase 2b — pixel-exact retro bitmap canvas using overlay-add BGRA.
 -- Virtual canvas 512x384, nearest x2 to 1024x768. Glyphs: generated 16px Unifont.
 local bit = require("bit")

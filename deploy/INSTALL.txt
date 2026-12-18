@@ -3,18 +3,24 @@ Tern TV beta — portable install
 Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 
 BUILD NAME
-  Release zips are named tern-tv-beta-<UTC timestamp>.zip (e.g.
-  tern-tv-beta-20261217-210500.zip), or with the id passed to
+  Every release is built in two variants: <build-id>-full.zip (with the
+  hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
+  e.g. tern-tv-beta-20261218-uiux16-full.zip and ...-lean.zip. The build id is
+  the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
-  overwrite an existing zip and bumps automatic ids with -2, -3, ...; keep the
-  previous zip for rollback.
+  overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
+  bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
 ZIP LAYOUT
   ports/tern-tv/            app code, fonts, licences, fonts.conf, tern.gptk,
                             fallback.conf, update_sources.sh, THIRD_PARTY.md
-  ports/tern-tv/gate3a-mpv/ optional hardware-decode bundle (mpv/FFmpeg/libs;
-                            SDL2 is NOT bundled; test samples and
-                            run_mpv_probe.sh are NOT shipped)
+  ports/tern-tv/gate3a-mpv/ full variant only: hardware-decode bundle
+                            (mpv/FFmpeg/libs; SDL2 is NOT bundled; test samples
+                            and run_mpv_probe.sh are NOT shipped). The lean
+                            variant has no gate3a-mpv/ path at all and also
+                            omits the bundle-only licence texts (MPP-*,
+                            libdrm-*, libdisplay-info-*); fonts licences,
+                            GPL-2.0.txt, LICENSE and SOURCE.txt stay in both.
   ports_scripts/tern-tv.sh  launcher (copy with chmod 755)
   ports_scripts/images/tern-tv.png  icon
   gamelist-entry.xml        snippet for ports_scripts/gamelist.xml
@@ -22,9 +28,22 @@ ZIP LAYOUT
   THIRD_PARTY.md            third-party notices, source pins and patches
                             (also at ports/tern-tv/THIRD_PARTY.md)
   manifest.json / manifest.sha256
-    Every payload file is listed with size + sha256. Verify a zip on a PC with
-    `python tools/build_release.py --verify release/<id>.zip`; a sidecar
-    <id>.zip.sha256 is written next to the zip.
+    Every payload file is listed with size + sha256; manifest.json records
+    "build": "<build-id>" and "variant": "full"|"lean". Verify a zip on a PC
+    with `python tools/build_release.py --verify release/<id>-full.zip` (or
+    ...-lean.zip); the verifier infers the variant from the manifest (or the
+    -full/-lean suffix) and fails a lean zip containing gate3a-mpv/, a full
+    zip without the bundle, or a manifest without a valid variant. Each zip
+    has its own sidecar <name>.zip.sha256 next to it.
+
+FULL / LEAN VARIANTS
+  full  includes ports/tern-tv/gate3a-mpv/ and enables 硬件解码（实验）.
+  lean  has no hardware-decode bundle; the 硬件解码（实验） row is dimmed with
+        value 不可用 and the app reports 精简版 in 关于.
+  换成精简版：删除 ports/tern-tv/gate3a-mpv/ 文件夹。
+  (Unzipping lean over a full install leaves gate3a-mpv/ in place, and the app
+  goes by that folder, not the zip. Unzip a full zip again to restore it; the
+  saved hardware-decode choice was left untouched while lean was installed.)
 
 INSTALL ON NGP45HT (SD card or SSH)
   1. Back up /storage/roms/ports_scripts/gamelist.xml.
@@ -46,6 +65,14 @@ LAUNCHER (deploy/tern-tv.sh)
   - gptokeyb supervisor: exponential backoff instead of a tight 0.3 s loop —
     0.3s, 0.6s, 1.2s, ... capped at 30s, reset to 0.3s after a run that stayed
     up >= 10s (F20).
+  - gptokeyb is not shipped. The launcher prefers PortMaster's
+    /roms/ports/PortMaster/gptokeyb, then /storage/roms/ports/PortMaster/gptokeyb,
+    then a user-supplied $GAMEDIR/bin/gptokeyb, then the firmware
+    /usr/bin/gptokeyb (logged with a WARN that BACK may crash it). The chosen
+    path is logged as gptokeyb_bin=....
+  - TERN_HWDEC_BUNDLE=1/0 is always exported according to whether
+    gate3a-mpv/bin/mpv exists and logged as TERN_HWDEC_BUNDLE=...; hardware
+    decode is still used only when requested and the bundle is present.
   - mpv arguments now include:
       --network-timeout=15                          (F2; default was 60)
       --input-conf="$GAMEDIR/fallback.conf"         (F3; fallback.conf has `q quit`)
@@ -92,11 +119,12 @@ SOURCE UPDATER (deploy/update_sources.sh)
 
 FONTS / LICENCES: own copies under ports/tern-tv/fonts and ports/tern-tv/licenses
   (LiberationSans OFL-1.1; DroidSansFallback Apache-2.0; Unifont OFL-1.1;
-  Fusion Pixel OFL-1.1). THIRD_PARTY.md covers the
-  modified gptokeyb (GPL-2.0-or-later, one-instruction patch, source status),
-  the private mpv/FFmpeg bundle (source pins, both local patches, licence
-  texts), fonts and other components. Read its §2.6 licence-text coverage gaps
-  before wider redistribution. gptokeyb's GPLv2 text is ports/tern-tv/licenses/GPL-2.0.txt.
+  Fusion Pixel OFL-1.1). THIRD_PARTY.md covers gptokeyb (not shipped; the
+  launcher uses PortMaster's copy or the firmware fallback), the private
+  mpv/FFmpeg bundle (source pins, both local patches, licence texts), fonts
+  and other components. Read its §2.6 licence-text coverage gaps before wider
+  redistribution. GPL-2.0.txt is ports/tern-tv/licenses/GPL-2.0.txt and ships
+  in both variants; LICENSE and SOURCE.txt ship in both.
 
 DEV DEPLOY (same machine, existing work/tv_migration/bin/dev.py):
   $env:TV_SSH_PW='<device password>'
@@ -109,11 +137,19 @@ DEV DEPLOY (same machine, existing work/tv_migration/bin/dev.py):
 
 BUILD ON A PC
   python tools/build_release.py --dry-run      # validate payload, show id/path
-  python tools/build_release.py                # UTC-timestamp id, never clobbers
+  python tools/build_release.py                # both variants, UTC-timestamp id
+  python tools/build_release.py --variant full # or lean, or both (default)
   python tools/build_release.py --build-id ID  # or TERN_BUILD_ID=ID; refuses to overwrite ID
-  python tools/build_release.py --verify release/<zip>
+  python tools/build_release.py --verify release/<id>-full.zip
+  Writes <requested>-full.zip and/or <requested>-lean.zip (manifest "build" is
+  the requested id, plus "variant"), each with its own .zip.sha256 sidecar.
   Excludes gate3a-mpv/samples, gate3a-mpv/run_mpv_probe.sh and other test
   videos/probe scripts; filters gate3a-mpv/SHA256SUMS to the shipped files.
+  gptokeyb is not shipped in either variant.
+  SOURCE.txt is filled per artifact: {BUILD_ID}, {VARIANT} and
+  {GPL_COMPONENTS} (variant-specific); TERN_SOURCE_URL, TERN_SOURCE_SHA256
+  and TERN_CONTACT override the honest "not provided yet" default text.
+  Any placeholder left unfilled fails the build.
 
 OPTIONAL HARDWARE DECODE (default OFF)
  设置 → 播放 → 硬件解码（实验） → 开, then restart Tern TV. The help line below
@@ -122,5 +158,8 @@ OPTIONAL HARDWARE DECODE (default OFF)
   ports/tern-tv/gate3a-mpv/ (device SDL 2.28.5 is used; no bundled SDL).
   If the bundle is missing or the private mpv exits non-zero, the launcher
   automatically falls back to stock /usr/bin/mpv --hwdec=no.
-  Rollback: set the option to 关 and restart; or reinstall the previous
-  tern-tv-beta-20261217.zip (setting the option off is enough; no state loss).
+  The lean zip has no bundle: the row is dimmed as 不可用 and ←/→ shows
+  精简版不支持硬件解码 without changing the saved setting; installing a full
+  zip later restores the previous choice. 关于 shows 完整版 / 精简版.
+  Rollback: set the option to 关 and restart; or reinstall a previous full zip
+  (setting the option off is enough; no state loss).

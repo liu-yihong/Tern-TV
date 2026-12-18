@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Repeatable dev deploy of Tern TV to the device via work/tv_migration/bin/dev.py."""
 import os, subprocess, sys
 from pathlib import Path

@@ -20,7 +20,7 @@ for ch in sorted(cs):
             if im.getpixel((x,y))>100: bits |= 1<<(15-x)
         rows.append('%04X'%bits)
     entries.append((cp,w,''.join(rows)))
-out=['-- Generated from unifont-18.0.02.otf at 16px with Pillow; 16 rows/glyph, 16-bit rows.','return {']
+out=['-- SPDX-License-Identifier: OFL-1.1','-- GNU Unifont 18.0.02 — https://unifoundry.com/unifont/ — SIL Open Font License 1.1 (assets/licenses/Unifont-OFL-1.1.txt)','-- Generated from unifont-18.0.02.otf at 16px with Pillow; 16 rows/glyph, 16-bit rows.','return {']
 for cp,w,h in entries: out.append('  [%d] = { %d, "%s" },'%(cp,w,h))
 out.append('}')
 pathlib.Path('tern-tv/src/glyphs_unifont.lua').write_text('\n'.join(out)+'\n',encoding='utf-8')

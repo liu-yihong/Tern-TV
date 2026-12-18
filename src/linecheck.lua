@@ -1,3 +1,4 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
 -- Tern TV line check (测线): curl latency probing for the line picker, the
 -- per-URL timing store (7-day TTL, negative sentinels) and the sorted picker
 -- display order.  Extracted from tv.lua (AUDIT-4 R2).  Loadable on its own:

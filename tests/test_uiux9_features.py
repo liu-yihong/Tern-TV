@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """uiux9: retro logo size fix, previous-channel toggle and sleep timer."""
 import sys
 import unittest

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Deploy the Tern TV brand images from the mascot art (no redrawing).
 
 The artwork lives in `mascot/`; this copies the 300x200 EmulationStation image

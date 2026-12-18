@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Off-device LuaJIT harness for the Tern TV audit regression tests.
 
 Runs the real tern-tv/src/*.lua code inside lupa's LuaJIT 2.1 runtime (from
