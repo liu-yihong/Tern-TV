@@ -1,8 +1,8 @@
 # Tern TV beta 2026-12-18 — uiux16: AUDIT-5 remediation (full + lean)
 
 **Build:** `uiux16` (Tern TV 2026.12.18 (uiux16)), supersedes uiux15.
-**Full zip (with hardware-decode bundle):** `tern-tv-beta-20261218-uiux16-full.zip` — 200 payload files, 27,398,581 B, sha256 `5bec564185900929adfd1d38d572b9487f579b830ce7a424520c669f88bd7bef`.
-**Lean zip (no hardware-decode bundle):** `tern-tv-beta-20261218-uiux16-lean.zip` — 94 payload files, 3,734,248 B, sha256 `607123ac330897957c9f57e15ca5f4cd00f7959ffea62dcd94ccd9bb1098498f`.
+**Full zip (with hardware-decode bundle):** `tern-tv-beta-20261218-uiux16-full.zip` — 200 payload files, 27,401,273 B, sha256 `a0003719d67ec52b98d2801fd42368d65c31c7085af3da8bd49e0912b3891928`.
+**Lean zip (no hardware-decode bundle):** `tern-tv-beta-20261218-uiux16-lean.zip` — 94 payload files, 3,736,945 B, sha256 `41cfd5c82306534611985535e8d2dd336c2403d1cb4134ec76b8931be65456c6`.
 **Base:** `tern-tv-beta-20261218-uiux15`; same hardware bundle (LuaJIT 2.1.1795877850). Hardware decode remains opt-in and default OFF. Each zip has its own .sha256 sidecar. `release/SHA256SUMS` lists both plus the accepted 20261217 and 20261215 zips.
 
 Full detail: [docs/audit5-remediation.md](docs/audit5-remediation.md).

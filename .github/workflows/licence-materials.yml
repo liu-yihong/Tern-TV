@@ -1,0 +1,104 @@
+name: Licence materials - runtime texts + source archive
+
+# Manual workflow for AUDIT-5 L.  It checks out the private github-build repo
+# (read-only token), derives the Gate 3a bundle from its accepted gate1b
+# artifact, collects the Ubuntu runtime copyright texts + source packages and
+# builds the release source archive.  No mpv/FFmpeg rebuild.
+#
+# Setup: add a fine-grained/classic read-only token for the private build repo
+# as repository secret GH_BUILD_TOKEN (Contents: Read).  Then run this workflow
+# from the Actions tab and download the two artifacts.
+# If you prefer not to add a secret, run the equivalent workflow directly in
+# the private github-build repo (licence-materials.yml) instead.
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_repo:
+        description: Private build repository (owner/name)
+        required: true
+        default: liu-yihong/github-build
+      build_ref:
+        description: Branch or tag in the private build repository
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  licence-materials:
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 60
+    steps:
+      - name: Check out Tern TV (for LICENSE and docs)
+        uses: actions/checkout@v4
+
+      - name: Check out private github-build repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.build_repo }}
+          ref: ${{ inputs.build_ref }}
+          token: ${{ secrets.GH_BUILD_TOKEN }}
+          path: github-build
+          persist-credentials: false
+
+      - name: Check accepted Gate 1b artifact is present
+        run: |
+          set -eu
+          if [ ! -d github-build/artifact-gate1b/gate1b-mpv ] || [ ! -f github-build/artifact-gate1b/gate1b-mpv/SHA256SUMS ]; then
+            echo "ERROR: artifact-gate1b/gate1b-mpv is not in the private build repo checkout."
+            echo "Use the full 'Gate 1b - mpv rkmpp/DRM/GLES bundle (aarch64)' workflow in github-build first."
+            exit 1
+          fi
+
+      - name: Install runtime-library mapping dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential git curl ca-certificates xz-utils file pkg-config \
+            libdrm-dev libssl-dev zlib1g-dev ffmpeg \
+            libass-dev libsdl2-dev libgbm-dev libegl-dev libgles-dev \
+            libasound2-dev libfontconfig1-dev libfreetype6-dev \
+            libharfbuzz-dev libfribidi-dev hwdata
+
+      - name: Enable deb-src for Ubuntu runtime source packages
+        run: |
+          if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+            sudo sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
+          fi
+          for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+            [ -f "$f" ] || continue
+            sudo sed -i -E 's/^# ?(deb-src .*)/\1/' "$f"
+          done
+          if [ -f /etc/apt/sources.list ] && ! grep -Eq '^[[:space:]]*deb-src[[:space:]]' /etc/apt/sources.list; then
+            awk '/^[[:space:]]*deb[[:space:]]/ { sub(/^[[:space:]]*deb[[:space:]]+/, ""); print "deb-src " $0 }' /etc/apt/sources.list | sudo tee -a /etc/apt/sources.list >/dev/null
+          fi
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dpkg-dev
+
+      - name: Derive Gate 3a + collect runtime licence texts + Ubuntu sources
+        run: bash github-build/scripts/gate3a_make_bundle.sh --src github-build/artifact-gate1b/gate1b-mpv --out github-build/dist/gate3a-mpv --collect-licenses --runtime-src github-build/dist/runtime-src
+
+      - name: Build release source archive
+        run: bash github-build/scripts/make_source_archive.sh --name tern-tv-source --runtime-src github-build/dist/runtime-src
+
+      - name: Upload gate3a bundle with runtime licence texts
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate3a-mpv
+          path: |
+            github-build/dist/gate3a-mpv.tar.gz
+            github-build/dist/gate3a-mpv.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: tern-tv-source
+          path: |
+            github-build/dist/tern-tv-source.tar
+            github-build/dist/tern-tv-source.tar.sha256
+          if-no-files-found: error
+          retention-days: 30

@@ -74,38 +74,62 @@ Run the workflow once and check it exits 0 before relying on it.
 
 ## Run the licence-material workflow on GitHub.com
 
-**The helper is not in the public Tern TV repository.** It lives in the separate
-private **github-build** repository (git-ignored here; no build-chain file is in
-Tern TV's history). Everything below is in that private repo:
+**The helper is not in the public Tern TV source tree; it lives in the separate
+private github-build repository.** The private repo is git-ignored here and no
+build-chain file is in Tern TV's history. Tern TV's public repo carries a
+manual workflow that fetches that private repo with a read-only token, so you
+can run everything from the public repo's Actions tab.
 
-- `.github/workflows/licence-materials.yml` — **new fast workflow**, added 2026-12-18. No mpv/FFmpeg rebuild: it derives Gate 3a from the accepted `artifact-gate1b/gate1b-mpv`, runs the runtime-licence collector + Ubuntu source downloads, then builds the source archive.
-- `.github/workflows/gate1b-mpv.yml` — the full Gate 1b rebuild workflow; it also runs the same collector and source-archive steps.
-- `scripts/collect_runtime_licenses.sh`, `scripts/make_source_archive.sh`, `scripts/gate3a_make_bundle.sh`.
+### Option 1 (recommended) — run from Tern TV's Actions tab
 
-Steps:
+The workflow is `.github/workflows/licence-materials.yml` in this repository.
+It needs the read-only token once:
 
-1. In the private github-build repo, commit/push the current `github-build` contents (including `.github/workflows/licence-materials.yml` and `artifact-gate1b/gate1b-mpv/`).
-2. On GitHub.com: repo **Actions** → **Licence materials - runtime texts + source archive (fast, no rebuild)** → **Run workflow** → branch `main` → Run.
-   Uses `ubuntu-22.04-arm`. Standard arm64 GitHub-hosted runners are available in private repos (usage counts against the account's included minutes).
-3. Success looks like: the collector prints `problems: 0` (no `MISSING copyright file` / `could not fetch source`) and the job ends green. The workflow uploads:
-   - **gate3a-mpv** — `gate3a-mpv.tar.gz` + `.sha256`, with `licenses/runtime/LIBRARIES.tsv` and `<package>.copyright` inside;
-   - **tern-tv-source** — `tern-tv-source.tar` + `.sha256` (upstream archives at the pins, patches, build scripts/workflow, Ubuntu source packages, `LICENSE`, `SOURCES.txt`, `SHA256SUMS`).
-4. Download both artifacts from the run page. Locally:
-   - extract `gate3a-mpv.tar.gz` over `tern-tv/github-build/artifact-gate3a/gate3a-mpv/` (replace the bundle directory; keep the new `gate3a-mpv.tar.gz` + `.sha256` in `artifact-gate3a/`);
-   - copy `tern-tv-source.tar` to `tern-tv/release/tern-tv-beta-20261218-uiux16-source.tar` (or a later build id), upload it to a public release location, and record its URL and sha256.
-5. Rebuild both release zips with the real fields filled:
-   ```sh
-   TERN_SOURCE_URL='https://github.com/<owner>/Tern-TV/releases/download/<tag>/tern-tv-beta-20261218-uiux16-source.tar' \
-   TERN_SOURCE_SHA256='<sha256 from tern-tv-source.tar.sha256>' \
-   TERN_CONTACT='<a real monitored contact for the written offer>' \
+1. Create a fine-grained PAT limited to the private `github-build` repo with
+   **Contents: Read** (a classic PAT with `repo` scope also works). Add it in
+   Tern TV → **Settings → Secrets and variables → Actions → New repository
+   secret** as `GH_BUILD_TOKEN`.
+2. Tern TV → **Actions → Licence materials - runtime texts + source archive →
+   Run workflow**. Inputs: `build_repo` (default `liu-yihong/github-build`;
+   change it to the actual owner/name) and `build_ref` (default `main`).
+   The job uses `ubuntu-22.04-arm` (standard arm64 GitHub-hosted runner).
+3. It checks out Tern TV (for `LICENSE`), checks out the private build repo,
+   installs the runtime library package set, enables `deb-src`, derives Gate 3a
+   from the accepted `artifact-gate1b/gate1b-mpv`, runs
+   `scripts/gate3a_make_bundle.sh --src github-build/artifact-gate1b/gate1b-mpv --out github-build/dist/gate3a-mpv --collect-licenses --runtime-src github-build/dist/runtime-src`,
+   then `scripts/make_source_archive.sh --name tern-tv-source --runtime-src github-build/dist/runtime-src`.
+4. Success looks like the collector printing `problems: 0` and the job ending
+   green. Download two artifacts from the run page:
+   - **gate3a-mpv** — `gate3a-mpv.tar.gz` + `.sha256` with
+     `licenses/runtime/LIBRARIES.tsv` and `<package>.copyright` inside;
+   - **tern-tv-source** — `tern-tv-source.tar` + `.sha256` (upstream archives at
+     the pins, patches, scripts/workflow, Ubuntu source packages, `LICENSE`,
+     `SOURCES.txt`, `SHA256SUMS`).
+
+`artifact-gate1b/gate1b-mpv` must be committed in the private build repo (its
+first check says so if not). If it is missing, run the full **Gate 1b - mpv
+rkmpp/DRM/GLES bundle (aarch64)** workflow in github-build instead; it rebuilds
+everything and runs the same licence/source steps. (The private repo also
+contains a secret-free copy of the fast workflow, `.github/workflows/licence-materials.yml`,
+with name **Licence materials - runtime texts + source archive (fast, no
+rebuild)**; use that if you prefer not to add a token. Both paths need
+`artifact-gate1b`.)
+
+### After either workflow — put the material into the release
+
+1. Extract the new `gate3a-mpv.tar.gz` over `tern-tv/github-build/artifact-gate3a/gate3a-mpv/` in the private repo (replace the bundle; keep its tar + sha256 in `artifact-gate3a/`).
+2. Copy `tern-tv-source.tar` to `tern-tv/release/tern-tv-beta-20261218-uiux16-source.tar` (or a later build id), upload it to a public release location and record its URL + sha256.
+3. Rebuild both zips with real fields (set `TERN_CONTACT` to a monitored address for the written offer):
+   ```
+   TERN_SOURCE_URL=https://github.com/<owner>/Tern-TV/releases/download/<tag>/tern-tv-beta-20261218-uiux16-source.tar \
+   TERN_SOURCE_SHA256=<sha256 from tern-tv-source.tar.sha256> \
+   TERN_CONTACT=<real monitored contact> \
    python tools/build_release.py tern-tv-beta-20261218-uiux16 --variant both
    ```
-   Check `--verify` on both zips, then upload the full zip + source tar (and lean zip) to the release.
-6. Update `THIRD_PARTY.md` §2.6, `docs/licensing.md` status, the README status line, the bundle counts/hashes, and move the docs out of “not yet generated”.
+   Run `--verify` on both zips, then upload full zip + source tar (+ lean zip) to the release.
+4. Update `THIRD_PARTY.md` §2.6, this file's status, the README status line, the bundle counts/hashes; move docs out of “not yet generated”.
 
-If `artifact-gate1b/gate1b-mpv` is not in the private repo (the fast workflow's first check says so), use the full **Gate 1b - mpv rkmpp/DRM/GLES bundle (aarch64)** workflow instead. It rebuilds everything and performs the same collector + source-archive steps; this is the path the original proposal described. Either workflow needs no secret or release permission.
-
-> Note: the runtime texts and source archive were **not generated by the assistant** (this workstation has no Ubuntu/arm64 dpkg environment and no network to GitHub). The workflows are prepared but have not been run on GitHub.com yet; see the status below.
+> The runtime texts and source archive have **not been generated by the assistant** (this workstation has no Ubuntu/arm64 dpkg environment and no network to GitHub). The workflows and runbook are prepared; they have not been run on GitHub.com yet.
 
 ## Status of the build in this tree — what is NOT done yet
 
