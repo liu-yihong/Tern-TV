@@ -103,11 +103,23 @@ The user completed the physical checks (real-controller hold and stick drift, re
   - paused card `已暂停` with `A 继续 / B 返回`; lower-centre `已收藏 …` messages and `音量` OSD now use the modern 420×60 zone at y 628;
   - hint strip uses the new map (`B 返回`, `SELECT 信息/隐藏`, `L1/R1 换台`, `X 换线`) and drops items from the end to fit, like modern.
 - Verified on device in amber with Unifont/theme colours: `53` list after fix, `54` banner + new hint strip, `55` seven-row info, `56` lower-centre volume with info card (no overlap). Modern overlays are unchanged and the 118 off-device tests pass (36 extras include the new retro-overlay tests for amber and mono).
-- This changes `tv.lua` after the `uiux2` archive; final archive is **`tern-tv-beta-20261217-uiux4`** (see `release/SHA256SUMS`).
+- This changes `tv.lua` after the `uiux2` archive; `uiux4` added the underline clearance in §7, and the final archive after the wording fix in §8 is **`tern-tv-beta-20261217-uiux5`** (see `release/SHA256SUMS`).
 
 ### 7. Tab underline clearance and the U+231E/U+231F suggestion (uiux4)
 
 - On the amber bitmap list the 4-screen-px underline sat at virtual rows 44–46 while the 16 px tab glyphs occupy through row 45: pixel zoom of `37` showed the line touching/clipping the bottoms of the current group name (e.g. `央视频道`). This is the reported "underlined group tab hides group name".
 - **U+231E (BOTTOM LEFT CORNER) / U+231F (BOTTOM RIGHT CORNER) are not available in any bundled font** — checked cmap coverage of Liberation Sans Regular, Droid Sans Fallback, Unifont 18 and Fusion Pixel: all four lack both codepoints. Drawn via `U.text` they would be missing/tofu on the device, and the bitmap atlas has no such glyphs. They were therefore not used; the same corner idea could be drawn as rectangles if a bracket-style focus is still preferred.
 - Instead the retro tab labels were raised one virtual pixel (y 30 → 29) and the underline moved to y 46–47 with 2 virtual rows (exactly 4 screen px on the 2× canvas), leaving a clear row above the divider at y 49. Verified by pixel crop of `61`; `60` is the first y-46-only attempt. Modern underline already has clear space below the glyphs and is unchanged.
-- No separate **video-resolution** setting exists: 播放 has `画面比例` (原始/填满裁切/拉伸) and `清晰度上限` (HLS bitrate cap 1M/2.5M/5M/不限), which is not a resolution cap. The info card shows the native stream resolution (e.g. 1920×1080) and SDL scales it to the 1024×768 panel. Adding a true resolution preference would require HLS variant filtering (or an output-scale control), not just another mpv flag.
+- No separate **video-resolution** setting exists: 播放 has `画面比例` (原始/填满裁切/拉伸) and the bitrate cap described in §8, which is not a resolution cap. The info card shows the native stream resolution (e.g. 1920×1080) and SDL scales it to the 1024×768 panel. Adding a true resolution preference would require HLS variant filtering (or an output-scale control), not just another mpv flag.
+
+### 8. Video-resolution investigation and wording fix (uiux5, user-approved option 2)
+
+- **What mpv can do:** only `--hls-bitrate` exists (`options.rst`); it selects HLS variants by **BANDWIDTH**, not resolution. FFmpeg's HLS `struct variant` stores only `bandwidth`; mpv's demux_lavf selection compares `variant_bitrate`. There is no resolution selector in the bundled stack.
+- **What the live sources offer:** read-only sampling through the device's network:
+  - `guovin_api`: 31 sampled channels → 12 valid `#EXTM3U`; 2 were master playlists, **each with only one variant**; none had a `RESOLUTION=` attribute.
+  - `guovin2`: 24 sampled → 19 valid; 2 single-variant masters; none multi-variant.
+  - Working CCTV-2 and 广东珠江 URLs resolve to **direct media playlists** (segments directly, no `#EXT-X-STREAM-INF`).
+  - So the current source has one effective resolution per channel; a resolution menu would be inert there. A real one would need our own HLS master parsing/variant choice (only helps future multi-variant sources).
+- **Chosen fix (option 2):** renamed `清晰度上限` → **`码率上限`**; values are now `不限` / `5 Mbps` / `2.5 Mbps` / `1 Mbps`; description: `限制多码率 HLS 的最大带宽；单码率源不受影响，不限表示不限制。`; the change confirmation says `码率上限: …`. Behaviour (the `hls-bitrate` cap) is unchanged; old ASS fallback labels were updated too. `tests/test_extras.py` now asserts the new label, absence of `清晰度上限`, the description and the `1 Mbps` value; 118 tests pass.
+- Verified on the device in amber (`62`): the focused row reads `码率上限`, `← 不限 →`, and the full description fits on one line; pressing RIGHT gives `← 1 Mbps →`, `码率上限: 1 Mbps` and `bitrate=1000000` in settings (`63`). The test value was reverted and the user's pre-test state restored.
+- Deferred (not implemented): resolution-aware HLS master prefetch, output downscale, transcoding. The old `清晰度上限` wording was misleading because most current streams are single-variant.

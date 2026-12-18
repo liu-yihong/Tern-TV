@@ -292,7 +292,7 @@ local HINT_MODE_NAMES = { on = "开", off = "关" }
 local ASPECT_ORDER = { "keep", "panscan", "stretch" }
 local ASPECT_NAMES = { keep = "原始（留黑边）", panscan = "填满裁切", stretch = "拉伸" }
 local BITRATE_ORDER = { 1000000, 2500000, 5000000, 0 }
-local BITRATE_NAMES = { [1000000] = "省流 1M", [2500000] = "标准 2.5M", [5000000] = "高 5M", [0] = "不限" }
+local BITRATE_NAMES = { [1000000] = "1 Mbps", [2500000] = "2.5 Mbps", [5000000] = "5 Mbps", [0] = "不限" }
 local DECODE_ORDER = { "quality", "smooth" }
 local DECODE_NAMES = { quality = "画质优先", smooth = "流畅优先" }
 local SOURCE_KB_ROWS = {
@@ -331,7 +331,7 @@ function playback_settings_items()
   return {
     { "自动换线", settings.auto_failover and "开" or "关" },
     { "画面比例", ASPECT_NAMES[settings.aspect] or "原始(黑边)" },
-    { "清晰度上限", BITRATE_NAMES[tonumber(settings.bitrate) or 0] or "最高" },
+    { "码率上限", BITRATE_NAMES[tonumber(settings.bitrate) or 0] or "不限" },
     { "解码策略", DECODE_NAMES[settings.decode] or "画质优先" },
     { "播放信息", settings.play_info == "on" and "开" or "关" },
     { "硬件解码(实验)", hwdec_setting_label() },
@@ -1151,7 +1151,7 @@ local function settings_rows(tab)
     add("auto_failover", "自动换线", settings.auto_failover and "开" or "关", "线路打不开或缓冲超时后，自动尝试下一条线路。")
     add("timeout", "连接超时", tostring(settings.timeout) .. " 秒", "连接等待超过这个时间会换到下一条线路。")
     add("aspect", "画面比例", ASPECT_NAMES[settings.aspect] or "原始（留黑边）", "原始保留完整画面；填满裁切会放大到无黑边。")
-    add("bitrate", "清晰度上限", BITRATE_NAMES[tonumber(settings.bitrate) or 0] or "不限", "限制 HLS 的最大码率；不限表示最高清晰度。")
+    add("bitrate", "码率上限", BITRATE_NAMES[tonumber(settings.bitrate) or 0] or "不限", "限制多码率 HLS 的最大带宽；单码率源不受影响，不限表示不限制。")
     add("decode", "解码策略", DECODE_NAMES[settings.decode] or "画质优先", "流畅优先会跳过部分画面运算，适合卡顿的设备。")
     add("hwdec", "硬件解码（实验）", settings.hwdec and "开" or "关", "降低处理器占用。重新打开 Tern TV 后生效，当前使用：" .. decoder_label() .. "。")
   elseif tab == "list" then
@@ -1185,7 +1185,7 @@ local function settings_change(id, dir)
   if id == "auto_failover" then settings.auto_failover = not settings.auto_failover; state.settingsMsg = "自动换线: " .. (settings.auto_failover and "开" or "关")
   elseif id == "timeout" then settings.timeout = settings_cycle(TIMEOUT_VALUES, settings.timeout, dir); state.settingsMsg = "连接超时: " .. tostring(settings.timeout) .. " 秒"
   elseif id == "aspect" then settings.aspect = settings_cycle(ASPECT_ORDER, settings.aspect, dir); state.settingsMsg = "画面比例: " .. (ASPECT_NAMES[settings.aspect] or settings.aspect)
-  elseif id == "bitrate" then settings.bitrate = settings_cycle(BITRATE_ORDER, settings.bitrate, dir); state.settingsMsg = "清晰度上限: " .. (BITRATE_NAMES[tonumber(settings.bitrate) or 0] or "不限")
+    elseif id == "bitrate" then settings.bitrate = settings_cycle(BITRATE_ORDER, settings.bitrate, dir); state.settingsMsg = "码率上限: " .. (BITRATE_NAMES[tonumber(settings.bitrate) or 0] or "不限")
   elseif id == "decode" then settings.decode = settings_cycle(DECODE_ORDER, settings.decode, dir); state.settingsMsg = "解码策略: " .. (DECODE_NAMES[settings.decode] or settings.decode)
   elseif id == "hwdec" then settings.hwdec = not settings.hwdec; state.settingsMsg = "硬件解码: " .. (settings.hwdec and "开" or "关") .. "（重新打开 Tern TV 后生效）"; log("hardware decode setting: " .. (settings.hwdec and "on" or "off") .. " (restart required)")
   elseif id == "row_mode" then settings.row_mode = (settings.row_mode == "line") and "channel" or "line"; rebuild_row_mode(); state.settingsMsg = "列表模式: " .. ((settings.row_mode == "line") and "每条线路一行" or "每频道一行")
@@ -1670,7 +1670,7 @@ render = function()
       out[#out + 1] = string.format(style, y) .. it[1]
       out[#out + 1] = string.format([[{\an7\pos(690,%d)\fs32\c&H%s&}%s]], y, sel and C(MODERN.focusFg) or C(MODERN.accent), it[2])
     end
-    out[#out + 1] = [[{\an7\pos(36,510)\fs28\c&HCCCCCC&}更改后立即保存；画面/清晰度/解码在下次播放生效。]]
+  out[#out + 1] = [[{\an7\pos(36,510)\fs28\c&HCCCCCC&}更改后立即保存；画面/码率/解码在下次播放生效。]]
     out[#out + 1] = [[{\an7\pos(36,552)\fs28\c&HCCCCCC&}硬件解码需重启 Tern 才生效。]]
     out[#out + 1] = [[{\an7\pos(36,716)\fs28\c&HCCCCCC&}↑↓ 选择   ←→ 修改   B 返回]]
     ov.data = themed_data(out); pcall(function() ov:update() end); return

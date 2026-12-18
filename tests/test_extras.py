@@ -390,15 +390,22 @@ class TestSettingsTabsAndToggle(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST)
         open_settings(h, "play")
         play = lines(h)
-        for label in ("自动换线", "连接超时", "画面比例", "清晰度上限", "解码策略", "硬件解码（实验）"):
+        for label in ("自动换线", "连接超时", "画面比例", "码率上限", "解码策略", "硬件解码（实验）"):
             self.assertIn(label, play)
-        self.assertIn("不限", play, "resolution cap value should read 不限, not 最高")
+        self.assertIn("不限", play, "bitrate cap value should read 不限, not 最高")
+        self.assertNotIn("清晰度上限", play, "the cap is a bitrate cap, not a resolution selector")
         for absent in ("列表模式", "显示序号", "主题", "查看运行日志", "恢复默认设置"):
             self.assertNotIn(absent, play)
         self.assertIn("线路打不开或缓冲超时后，自动尝试下一条线路。", plain(h.screen))
         h.press("DOWN")
         self.assertIn("连接等待超过这个时间会换到下一条线路。", plain(h.screen),
                       "description should change with the focused row")
+        h.press("DOWN"); h.press("DOWN")  # 画面比例 -> 码率上限
+        self.assertIn("码率上限", lines(h))
+        self.assertIn("限制多码率 HLS 的最大带宽；单码率源不受影响，不限表示不限制。", plain(h.screen))
+        h.press("RIGHT")
+        self.assertIn("bitrate=1000000", h.read_home("settings.txt") or "")
+        self.assertIn("← 1 Mbps →", lines(h), "bitrate values are labelled in Mbps")
         h.press("R1"); lst = lines(h)
         for label in ("列表模式", "显示序号", "隐藏分组", "启动时", "记忆可用线路"):
             self.assertIn(label, lst)
