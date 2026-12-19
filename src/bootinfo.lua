@@ -166,10 +166,21 @@ function M.read(env, opts)
   -- battery (first power_supply with a capacity)
   local batt = opts.battery or env.battery
   if not batt then
-    local cap = read_shell("cat /sys/class/power_supply/*/capacity", opts)
-    local c = tonumber(trim(cap or ""):match("^(%d+)") or "")
+    local function lines(raw)
+      local out = {}
+      for l in (tostring(raw or "") .. "\n"):gmatch("([^\n]*)\n") do out[#out + 1] = trim(l) end
+      return out
+    end
+    local caps = lines(read_shell("cat /sys/class/power_supply/*/capacity", opts))
+    local sts = lines(read_shell("cat /sys/class/power_supply/*/status", opts))
+    -- Filter to type=Battery.  On the handheld ac/usb also expose capacity/status;
+    -- concatenating every supply produced "100% · Charging?Full?Charging".
+    local types = lines(read_shell("cat /sys/class/power_supply/*/type", opts))
+    local idx = 1
+    for j, t in ipairs(types) do if t:lower() == "battery" then idx = j; break end end
+    local c = tonumber((caps[idx] or ""):match("^(%d+)") or "")
     if c then
-      local st = trim(read_shell("cat /sys/class/power_supply/*/status", opts) or "")
+      local st = sts[idx] or sts[1] or ""
       local word = ({ Charging = "充电中", Discharging = "未充电", Full = "已充满", ["Not charging"] = "未充电" })[st] or st
       batt = word ~= "" and string.format("%d%% · %s", c, word) or (tostring(c) .. "%")
     end
@@ -208,7 +219,13 @@ function M.read(env, opts)
   if not util then local ok, u = pcall(require, "util"); if ok then util = u end end
   local up = opts.uptime_s or env.uptime_s
   if up == nil and util and type(util.uptime_ms) == "function" then
-    local ok, ms = pcall(util.uptime_ms); if ok and ms then up = math.floor(ms / 1000) end
+    local ok, ms = pcall(util.uptime_ms)
+    if ok and ms then
+      -- "本次" means this Tern TV session, not the handheld's system uptime:
+      -- subtract the script-load baseline captured by Util.BOOT_UPTIME_MS.
+      local base = tonumber(util.BOOT_UPTIME_MS) or 0
+      up = math.max(0, math.floor((tonumber(ms) or 0) - base) / 1000)
+    end
   end
   info.uptime_s = up
   info.last_run = opts.last_run or env.last_run or env.TERN_LAST_RUN or getenv("TERN_LAST_RUN")

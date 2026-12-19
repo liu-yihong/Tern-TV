@@ -150,7 +150,8 @@ class TestBootInfo(unittest.TestCase):
             state = {selfUpdate={slot='app/b'}}, get_channels=function() return {1,2,3} end,
             get_tabs=function() return {1,2} end, list_sources=function() return {1} end },
             { files = files, statvfs = function() return 123456789, 987654321 end,
-              shell = {['cat /sys/class/power_supply/*/capacity']='76\n', ['cat /sys/class/power_supply/*/status']='Discharging\n'},
+              shell = {['cat /sys/class/power_supply/*/capacity']='10\n76\n5\n', ['cat /sys/class/power_supply/*/status']='Charging\nDischarging\nCharging\n',
+                       ['cat /sys/class/power_supply/*/type']='Mains\nBattery\nUSB\n'},
               mp = { get_property = function(name)
                 if name == 'mpv-version' then return 'mpv 0.42.0' end
                 if name == 'ffmpeg-version' then return 'ffmpeg version 9.1' end
@@ -189,9 +190,12 @@ class TestBootInfo(unittest.TestCase):
           local B = require('bootinfo')
           local e = B.read({ TERN_HWDEC_BUNDLE = '0' }, { files = {}, shell = {} })
           local n = B.read({ Config = {APP_VERSION='x', APP_BUILD='uiux21'}, sources=nil, channels=nil, groups=nil }, { files={}, shell={} })
-          return { edition = e.edition, sources = n.sources, channels = n.channels, groups = n.groups }
+          local s = B.read({ Config = {APP_VERSION='x', APP_BUILD='uiux21'},
+            Util = { uptime_ms = function() return 55000 end, BOOT_UPTIME_MS = 50000 } }, { files={}, shell={} })
+          return { edition = e.edition, sources = n.sources, channels = n.channels, groups = n.groups, session = s.uptime_s }
         """))
         self.assertEqual(out["edition"], "精简版")
+        self.assertEqual(out["session"], 5, "uptime is session time, not system uptime")
         self.assertIsNone(out.get("sources"))
         self.assertIsNone(out.get("channels"))
         self.assertIsNone(out.get("groups"))
@@ -420,12 +424,13 @@ class TestAboutTabsUI(AuditTestCase):
     def test_license_viewer_source_viewer_and_lean_y(self):
         h = _open_about(self, "modern")
         self.addCleanup(h.cleanup)
-        h.write_home("LICENSE", "GPL-3.0-or-later LICENSE TEXT\nline two\n")
+        h.write_home("LICENSE", "                    GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\nGPL-3.0-or-later LICENSE TEXT\nline two\n")
         h.write_home("SOURCE.txt", "SOURCE.txt offers the corresponding source\n")
         h.press("R1"); h.press("R1")
         h.press("X")
         text = plain(h.screen)
         self.assertIn("许可证全文", text)
+        self.assertIn("GNU GENERAL PUBLIC LICENSE", text, "licence lines wrap at words, not mid-word")
         self.assertIn("GPL-3.0-or-later LICENSE TEXT", text)
         h.press("B")
         self.assertIn("扫码打开仓库", plain(h.screen))
@@ -461,7 +466,9 @@ class TestAboutTabsUI(AuditTestCase):
         h.write_home("launcher.log", "2026-12-19 01:00:00 launcher https://example.test/b?token=LAUNCHTOKEN\n")
         h.press("R1")
         h.press("Y")
-        self.assertIn("已导出诊断信息", plain(h.screen))
+        self.assertIn("已导出诊断信息：tern-diagnostics-", plain(h.screen), "About message uses the short filename")
+        toast = str(h.eval("require('testapi').get().state.toast"))
+        self.assertTrue(toast.startswith("诊断已导出：tern-diagnostics-"), "toast uses the short filename")
         files = list(diag.glob("tern-diagnostics-*.txt"))
         self.assertEqual(len(files), 1)
         text = files[0].read_text(encoding="utf-8")
@@ -472,6 +479,12 @@ class TestAboutTabsUI(AuditTestCase):
             self.assertNotIn(tok, text)
         self.assertIn("app line 250", text)
         self.assertNotIn("app line 001", text)
+        # Diagnostics .txt files share TV_DIR with playlists but are not sources.
+        tvdir = Path(str(h.eval("require('config').TV_DIR")))
+        tvdir.mkdir(parents=True, exist_ok=True)
+        (tvdir / "tern-diagnostics-20261219-000000.txt").write_text("x", encoding="utf-8")
+        srcs = [str(s) for s in lua_to_py(h.eval("require('testapi').get().list_sources()"))]
+        self.assertFalse(any("tern-diagnostics" in s for s in srcs), "diagnostics export must not become a programme source")
 
     def test_overview_replay_hook_and_system_does_not_replay(self):
         h = _open_about(self, "modern")

@@ -24,18 +24,29 @@ local function utf8chars(s)
   return out
 end
 
-local function wrap_chars(text, maxu)
+local function wrap_words(text, maxu)
+  -- Word-aware wrapping for the licence viewer: fixed character chunks split
+  -- indented licence lines mid-word (e.g. "GNU GE / NERAL").  Trim indentation,
+  -- break at spaces where possible, and split only a single overlong word.
   local out = {}
-  for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
-    local chars = utf8chars(line)
-    if #chars == 0 then out[#out + 1] = ""
+  for raw in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
+    local line = raw:gsub("\r$", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if line == "" then out[#out + 1] = ""
     else
-      local start = 1
-      while start <= #chars do
-        local last = math.min(#chars, start + maxu - 1)
-        out[#out + 1] = table.concat(chars, "", start, last)
-        start = last + 1
+      local cur = ""
+      for word in line:gmatch("%S+") do
+        local w = word
+        while #utf8chars(w) > maxu do
+          if cur ~= "" then out[#out + 1] = cur; cur = "" end
+          local cs = utf8chars(w)
+          out[#out + 1] = table.concat(cs, "", 1, maxu)
+          w = table.concat(cs, "", maxu + 1)
+        end
+        if cur == "" then cur = w
+        elseif #utf8chars(cur) + 1 + #utf8chars(w) <= maxu then cur = cur .. " " .. w
+        else out[#out + 1] = cur; cur = w end
       end
+      if cur ~= "" then out[#out + 1] = cur end
     end
   end
   return out
@@ -210,9 +221,16 @@ function M.system_rows(ctx, info)
   add("显示", info.display)
   add("网络", info.network)
   add("电量", info.battery)
-  if info.mpv_version then add("播放器", "mpv " .. tostring(info.mpv_version)) end
+  if info.mpv_version then
+    local mv = tostring(info.mpv_version)
+    if not mv:match("^mpv[%s%-]") then mv = "mpv " .. mv end
+    add("播放器", mv)
+  end
   local comps = {}
-  if info.ffmpeg_version and info.ffmpeg_version ~= "" then comps[#comps + 1] = "FFmpeg " .. tostring(info.ffmpeg_version) end
+  if info.ffmpeg_version and info.ffmpeg_version ~= "" then
+    local fv = tostring(info.ffmpeg_version):gsub("^ffmpeg%s+version%s+", "")
+    comps[#comps + 1] = "FFmpeg " .. fv
+  end
   if info.luajit and info.luajit ~= "" then comps[#comps + 1] = tostring(info.luajit) end
   if #comps > 0 then add("组件", table.concat(comps, " · ")) end
   add("手柄", info.gptokeyb)
@@ -334,7 +352,7 @@ function M.build_viewer(ctx, name, opts)
   if not text then return nil, "未找到 " .. tostring(name) .. " 文件" end
   local theme = (ctx.settings and ctx.settings.theme) or "modern"
   local maxu = (theme == "modern") and 44 or 26
-  local raw = wrap_chars(text, maxu)
+  local raw = wrap_words(text, maxu)
   -- Drop a trailing empty line introduced by the final newline.
   while #raw > 0 and raw[#raw] == "" do table.remove(raw) end
   local lines = {}
@@ -503,7 +521,14 @@ function M.key(ctx, k)
   if k == "f" or k == "y" then
     if tab == "system" then
       local path, err = M.export_diagnostics(ctx, { info = M.info(ctx) })
-      if path then a.msg = "已导出诊断信息：" .. path; toast(ctx, a.msg)
+      if path then
+        -- One-line screen space is narrow: show the filename in the message and
+        -- toast (the full /storage/roms/TV/ folder is the known diagnostics dir;
+        -- the path was also logged); the old full path was fitted with an ellipsis.
+        local base = tostring(path):match("([^/]+)$") or tostring(path)
+        a.msg = "已导出诊断信息：" .. base
+        toast(ctx, "诊断已导出：" .. base)
+        if ctx.log then pcall(ctx.log, "diagnostics exported: " .. tostring(path)) end
       else a.msg = "诊断导出失败：" .. tostring(err) end
     elseif tab == "license" then
       if is_full(ctx) then

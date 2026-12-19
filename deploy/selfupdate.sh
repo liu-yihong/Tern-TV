@@ -84,6 +84,12 @@ stage-app)
     rm -rf "$APPS/$slot"                                   # the old, not-running slot
     mv "$APPS/$slot.new" "$APPS/$slot" || fail "commit"    # commit point
     printf '%s\n0\n' "$build" > "$APPS/trial.tmp" && mv -f "$APPS/trial.tmp" "$APPS/trial"
+    # A full-edition device downloads only the lean app payload when the hardware
+    # bundle is unchanged; keep the full edition's SOURCE.txt so About → 许可
+    # does not show "Variant: lean" on a 完整版 install (uiux21 device finding).
+    if [ "${TERN_HWDEC_BUNDLE:-0}" = 1 ] && [ -f "$GAMEDIR/SOURCE.txt" ] && grep -q 'Variant: full' "$GAMEDIR/SOURCE.txt" 2>/dev/null; then
+        cp "$GAMEDIR/SOURCE.txt" "$APPS/$slot/SOURCE.txt" 2>/dev/null || true
+    fi
     # The stub only changes when the release changes it; replace by rename.
     stub="${TERN_STUB_PATH:-$(dirname "$GAMEDIR")/../ports_scripts/tern-tv.sh}"
     if [ -f "$stub" ] && [ -f "$tmp/ports_scripts/tern-tv.sh" ] && ! cmp -s "$tmp/ports_scripts/tern-tv.sh" "$stub"; then

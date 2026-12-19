@@ -383,7 +383,7 @@ local function list_sources()
   if p then
     for line in p:lines() do
       line = line:gsub("\r", "")
-      if line ~= "" and not seen[line] then seen[line] = true; list[#list + 1] = line end
+      if line ~= "" and not seen[line] and not line:match("tern%-diagnostics%-[^/]*%.txt$") then seen[line] = true; list[#list + 1] = line end  -- diagnostics .txt is not a source
     end
     p:close()
   end
@@ -2328,7 +2328,7 @@ require("testapi").register({ state = state, settings = settings, SettingsKit = 
   draw_play_stats = draw_play_stats, draw_modern_volume_osd = draw_modern_volume_osd, draw_volume_osd = draw_volume_osd, show_volume_osd = show_volume_osd, overlay_style = overlay_style, add_overlay_box = add_overlay_box, play_help_text = play_help_text, toggle_play_info = toggle_play_info, toggle_play_help = toggle_play_help,
   show_channel_banner = show_channel_banner, toggle_fav = toggle_fav, play_line = play_line, try_next_line = try_next_line, build_log_view = build_log_view, source_add_submit = source_add_submit, update_all_sources = update_all_sources, open_add_source = open_add_source,
   Overlays = Overlays, AutoUpdate = AutoUpdate, SelfUpdate = SelfUpdate, BootAnim = BootAnim, Quit = Quit, Volume = Volume,
-  BootSeq = BootSeq, BootModern = BootModern, BootSound = BootSound, get_channels = function() return channels end, get_rows = function() return allRows end, currentRows = currentRows })
+  BootSeq = BootSeq, BootModern = BootModern, BootSound = BootSound, list_sources = list_sources, get_channels = function() return channels end, get_rows = function() return allRows end, currentRows = currentRows })
 
 mp.set_property_number("volume", settings.volume)
 apply_playback_options()
