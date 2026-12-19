@@ -1,6 +1,6 @@
 # Renderer split — post-AUDIT-5 / uiux16 follow-up
 
-Status: **complete** (2026-12-19; source-only, the released uiux16 zips and source tar are untouched).
+Status: **complete** (2026-12-19). The split was developed after uiux16 and is first shipped in **uiux17** (build `tern-tv-beta-20261219-uiux17`); the uiux16 zips and source tar remain untouched. Release prepared (not yet published): full zip 269 payload files, 27,602,510 B, sha256 `9da99348268ba777c75f9b54331ed3cd971a93795b0f73d2ecce84bda96cf60b`; lean zip 99 payload files, 3,752,144 B, sha256 `a8ff22e6a33166c801f4b7f4b31df8fa8ca4edcf1a7234e07aeb2b0fba893a58`; the source archive is reused byte-identically under its original uiux16 filename (`tern-tv-beta-20261218-uiux16-source.tar`, `0fee7eee…30a3d2`). See [uiux17-release.md](uiux17-release.md).
 
 ## Result
 
@@ -55,5 +55,5 @@ The local view arrays are reassigned at runtime (source switch, hidden-line rebu
 
 - No screen text, layout, key handling or state mutation was changed; the snapshot matrix and the 407 tests guard this.
 - `ModernUI.render` was **not** in the old `jit.off` list and is still not added; the set is unchanged (15 calls).
-- No release artifacts were rebuilt. No package.json/version/build changes.
+- The split commit itself rebuilt no release artifacts and made no version change; uiux17 is the first release containing it. The uiux17 build changes only `APP_VERSION`/`APP_BUILD` (+ release docs) on top of the split.
 - No new test methods were added: existing module guards, JIT test and S3 test were extended instead, so the suite remains 407 tests.

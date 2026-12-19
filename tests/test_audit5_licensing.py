@@ -65,7 +65,8 @@ class TestLicenceFiles(unittest.TestCase):
                          {"BUILD_ID", "VARIANT", "GPL_COMPONENTS", "SOURCE_URL", "SOURCE_SHA256", "CONTACT"},
                          "only the documented six placeholders should appear in SOURCE.txt")
         self.assertIn("ports/tern-tv/LICENSE", text)
-        self.assertIn("{BUILD_ID}-source.tar", text)
+        self.assertIn("companion source archive", text)
+        self.assertNotIn("{BUILD_ID}-source.tar", text, "source archive may be reused across builds")
         self.assertIn("three years", text)
 
 

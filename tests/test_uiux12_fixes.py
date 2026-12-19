@@ -20,7 +20,7 @@ class TestUiux12Fixes(AuditTestCase):
 
     def test_old_arm64_luajit_disables_render_jit_new_keeps_it(self):
         old = self.boot(None, settings=FAST,
-                        preload_script='jit.version="LuaJIT 2.1.0-beta3"; jit.arch="arm64"; __jit_off={}; local __jit_off_orig=jit.off; jit.off=function(f, recursive) __jit_off[#__jit_off+1]=f; return __jit_off_orig(f, recursive) end')
+                        preload_script='jit.version="LuaJIT 2.1.0-beta3"; jit.arch="arm64"; __jit_off={}; __jit_off_rec={}; local __jit_off_orig=jit.off; jit.off=function(f, recursive) __jit_off[#__jit_off+1]=f; __jit_off_rec[#__jit_off_rec+1]=recursive; return __jit_off_orig(f, recursive) end')
         self.assertTrue(old.eval("jit.status()"), "global JIT stays on; only selected render functions are off")
         self.assertTrue(any("JIT disabled for UI render functions" in line for line in old.logs.splitlines()),
                         "render-JIT-off workaround should be logged")
@@ -39,9 +39,11 @@ for _, n in ipairs({"render", "draw_bitmap_volume", "draw_bitmap_list", "draw_bi
 end
 local ov_count = 0
 for _, f in pairs(api.Overlays) do if type(f) == "function" and seen[f] then ov_count = ov_count + 1 end end
-return table.concat(missing, ",") .. "|" .. tostring(#__jit_off) .. "|" .. tostring(ov_count)
+local rec_ok = true
+for _, r in ipairs(__jit_off_rec) do if r ~= true then rec_ok = false end end
+return table.concat(missing, ",") .. "|" .. tostring(#__jit_off) .. "|" .. tostring(ov_count) .. "|" .. tostring(rec_ok)
 ''')
-        self.assertEqual(spy, "|15|5", "jit.off target identities changed: " + spy)
+        self.assertEqual(spy, "|15|5|true", "jit.off target identities/recursive flags changed: " + spy)
         new = self.boot(None, settings=FAST,
                         preload_script='jit.version="LuaJIT 2.1.2"; jit.arch="arm64"')
         self.assertTrue(new.eval("jit.status()"), "newer LuaJIT should keep JIT enabled")

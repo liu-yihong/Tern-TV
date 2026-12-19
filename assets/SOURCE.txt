@@ -25,8 +25,9 @@ to build this release, is available here:
   {SOURCE_URL}
   sha256: {SOURCE_SHA256}
 
-For the full variant this is the companion archive
-{BUILD_ID}-source.tar published next to the release zip. It contains
+For the full variant this is the companion source archive published next to
+the release zip (the URL above; the hardware-bundle source archive can keep
+the filename of the build that produced the unchanged bundle). It contains
 the upstream source archives at the pinned commits (with their sha256), the
 patches Tern TV applies, the build scripts and workflow, and the source
 packages of the Ubuntu libraries copied into the hardware-decode bundle. For

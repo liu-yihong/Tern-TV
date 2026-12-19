@@ -142,6 +142,11 @@ local L = require('linecheck').new(env)
 local S = require('search').new(env)
 local A = require('autoupdate').new(env)
 local O = require('overlays').new(env)
+local R = require('retroview').new(env)
+local M = require('modernview').new(env)
+local mk = {}
+for k in pairs(M) do mk[#mk+1] = k end
+table.sort(mk)
 local st = O.overlay_style()
 return {
   scheduled = scheduled,
@@ -150,6 +155,9 @@ return {
   s = type(S.find_channels), sk = type(S.key),
   a = type(A.run), au = type(A.update_all_sources),
   o = type(O.draw_play_overlay), ob = type(O.show_channel_banner), om = type(O.show_play_message),
+  rv = type(R.draw_bitmap_volume), rl = type(R.draw_bitmap_list),
+  rmd = type(R.draw_bitmap_modal), rsp = type(R.draw_bitmap_splash),
+  mr = type(M.render), mn = type(M.name_width), mkeys = table.concat(mk, ','),
   bg = st.bg, font = st.font,
   ipv6 = L.url_host('http://[2409:8a55:1234:5678::1]:8080/live/1.m3u8'),
   unsupported = L.time_text('rtmp://example.test/live/1'),
@@ -158,6 +166,13 @@ return {
         self.assertEqual(out["scheduled"], 3, "overlays should own the three periodic repaint timers")
         for key in ("p", "pb", "pa", "l", "lt", "ls", "s", "sk", "a", "au", "o", "ob", "om"):
             self.assertIn(out[key], ("function", "boolean", "number"), "missing interface %s: %r" % (key, out[key]))
+        # Post-AUDIT-5 renderer split: both view factories construct with a stubbed
+        # env and expose the exact renderer/ModernUI interface (independent of tv.lua).
+        for key in ("rv", "rl", "rmd", "rsp", "mr", "mn"):
+            self.assertEqual(out[key], "function", "missing renderer interface %s" % key)
+        self.assertEqual(out["mkeys"],
+                         "active_tab_index,display_group,display_name,group_counts,group_resolution,"
+                         "group_tabs,message_box,name_text,name_width,render,row_value")
         self.assertEqual(out["l"], "function")
         self.assertEqual(out["bg"], "0D0905", "modern overlay bg is rgb_bgr(05090D)")
         self.assertEqual(out["font"], "Noto Sans SC")
