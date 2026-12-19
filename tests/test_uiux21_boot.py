@@ -286,6 +286,18 @@ class TestQuitFlow(AuditTestCase):
         confirm_quit(h)
         self.assertIsNone(api.state.goodbye, '退出动画=关 skips the goodbye')
         self.assertEqual(h.exits, 1)
+        h.cleanup()
+        # Natural goodbye end must not abort the detached quit clip (the 1.28 s
+        # mono sound was cut at ~1.0 s on the uiux23 device sound check).
+        h = self.boot(DEFAULT_PLAYLIST, settings={**FAST, 'quit_anim': '1', 'boot_sound': 'both'})
+        api = test_api(h)
+        confirm_quit(h)
+        self.assertTrue(bool(api.state.goodbye))
+        h.advance(1.1)
+        self.assertEqual(h.exits, 1)
+        self.assertEqual(int(getattr(h.H, 'abort_count', 0) or 0), 0,
+                         'natural goodbye end must let the detached quit sound tail finish')
+        h.cleanup()
 
     def test_quit_restores_backlight_and_watch_time_persists(self):
         h = self.boot(DEFAULT_PLAYLIST, settings={**FAST, 'quit_anim': '1'})

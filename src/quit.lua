@@ -123,11 +123,17 @@ function M.new(env)
   end
 
   local goodbye_tick
-  function api.finish_goodbye()
+  function api.finish_goodbye(keep_sound)
     local g = state.goodbye
     if not g or not g.active then return end
     g.active = false
-    if g.sound_handle and env.BootSound and env.BootSound.abort then pcall(env.BootSound.abort, g.sound_handle) end
+    -- Natural end: the quit sound was started with detach=true, so let its
+    -- last tail play after the main mpv exits (uiux23 device check: aborting at
+    -- GOODBYE_MS cut the 1.28 s mono clip at ~1.0 s).  Any-key skip/error still
+    -- aborts it immediately.
+    if not keep_sound and g.sound_handle and env.BootSound and env.BootSound.abort then
+      pcall(env.BootSound.abort, g.sound_handle)
+    end
     state.goodbye = nil
     mp.command('quit')
   end
@@ -163,7 +169,7 @@ function M.new(env)
     local g = state.goodbye
     if not g or not g.active then return end
     local elapsed = Util.uptime_ms() - g.started
-    if elapsed >= (g.duration or GOODBYE_MS) then api.finish_goodbye(); return end
+    if elapsed >= (g.duration or GOODBYE_MS) then api.finish_goodbye(true); return end
     mp.add_timeout(0.08, goodbye_tick)
   end
 
