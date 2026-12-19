@@ -1,26 +1,26 @@
 {
   "schema": 1,
-  "build": "tern-tv-beta-20261221-uiux19",
-  "seq": 19,
-  "version": "2026.12.21",
-  "label": "uiux19",
-  "published": "2026-12-19T06:43:43Z",
+  "build": "tern-tv-beta-20261222-uiux20",
+  "seq": 20,
+  "version": "2026.12.22",
+  "label": "uiux20",
+  "published": "2026-12-19T07:05:42Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "关于页按 A 检查新版本时，会在关于页显示检查结果，不再返回上一页。",
-    "有可用更新时沿用相同的下载、安装和重启流程。"
+    "修复跨版本更新后未恢复上次列表选择、未显示已更新提示的问题。",
+    "关于页按 A 检查新版本时在本页显示结果；有可用更新时沿用相同的下载、安装和重启流程。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux19/tern-tv-beta-20261221-uiux19-lean.zip",
-      "size": 3795478,
-      "sha256": "d30f6e787ca61d822b3de3be6913c2fae4232ea9c2468dbd96231c9c83210d54"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux20/tern-tv-beta-20261222-uiux20-lean.zip",
+      "size": 3808290,
+      "sha256": "d189bfc0741ffdf67307930083a4a8b8ba9b395ac893a26588403abe8efad19a"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux19/tern-tv-beta-20261221-uiux19-full.zip",
-      "size": 27645858,
-      "sha256": "133aab975042da7e594aa9bdbd289e3058e3bd8f4c75951167a8db9c98644125"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux20/tern-tv-beta-20261222-uiux20-full.zip",
+      "size": 27658679,
+      "sha256": "f20673021a38a9080374dc9adb18d5d88395e2e77e85b3ef5b2f05bdcdddf546"
     }
   }
 }
