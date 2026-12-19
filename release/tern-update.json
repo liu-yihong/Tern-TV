@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "build": "tern-tv-beta-20261220-uiux18",
+  "seq": 18,
+  "version": "2026.12.20",
+  "label": "uiux18",
+  "published": "2026-12-19T06:01:48Z",
+  "min_seq": 18,
+  "bundle_id": "e02791f8e6bf",
+  "notes_zh": [
+    "新增应用内更新：设置 → 维护 → 检查新版本（关于页按 A 也可检查）。",
+    "下载完成后可立即重启或下次启动生效；启动失败自动回退上一版本。"
+  ],
+  "assets": {
+    "lean": {
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux18/tern-tv-beta-20261220-uiux18-lean.zip",
+      "size": 3781777,
+      "sha256": "efa978ad017aa18b813d6c9385863c6bfb2cc3f466bff64c12133a88216430bf"
+    },
+    "full": {
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux18/tern-tv-beta-20261220-uiux18-full.zip",
+      "size": 27632145,
+      "sha256": "80b058a29a458766410ffaf4bfe39c944927ad3d6fad9d3e7b3dec990df4b12a"
+    }
+  }
+}
