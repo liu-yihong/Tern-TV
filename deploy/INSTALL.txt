@@ -5,30 +5,44 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261224-uiux22-full.zip and ...-lean.zip (uiux22 release-prep example; uiux21 is the latest published build). The build id is
+  e.g. tern-tv-beta-20261225-uiux23-full.zip and ...-lean.zip (uiux23 pre-build example; uiux22 is the latest published build). The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX22 RELEASE PREPARED — awaiting publication (not yet published; no uiux22
-  CI/device claim): version 2026.12.24 / uiux22 / seq 22, min_seq 18, final build
-  commit b5d5eeb, build id tern-tv-beta-20261224-uiux22, target tag uiux22 (not
-  created yet). Fixes the 8 uiux21 device defects: diagnostics excluded from
-  list_sources + short toast (full path in log), battery type=Battery filter,
-  player mpv/FFmpeg prefix, appearance overlap (retro 24px pitch/capped modern
-  U.list; y=326 test), LICENSE word-wrap, SOURCE.txt copied from GAMEDIR on
-  full installs using a lean app zip, session uptime via BOOT_UPTIME_MS; plus
-  the About credits-lag fix and committed launch-about-mute/ reference mockups
-  (48 files; README/SPDX; not shipped). 510 tests OK (13 skipped); src/tv.lua
-  2,400 lines; 21 modules; SPDX 96/74; glyphs 974/974/6588. Final full (289
-  payload files, 27,726,062 B, sha256 e83445ad…5b11) and lean (119 files,
-  3,875,652 B, sha256 384aa409…1834) zips, tern-update.json (990 B, sha256
-  3df7e05e…4ad5) and SHA256SUMS (2,161 B, sha256 765c83ad…b349; five
-  tern-update lines, current 3df7e05e) are in release/ and verified locally
-  (--verify / --verify-update-json OK). Release set 9 assets = 7 uploaded + 2 auto;
-  tern-update.json last. uiux21 (seq 21) remains the latest published release;
-  no uiux22 release/tag/published URL/CI/device PASS claimed. Evidence:
+  UIUX23 PRE-BUILD (2026-12-25): version 2026.12.25 / uiux23 / seq 23, min_seq 18,
+  build id tern-tv-beta-20261225-uiux23. Fixes the two uiux22 device FAILs:
+  battery row missing (bootinfo reads each power-supply node's capacity/status
+  only when type=Battery; legacy fallback kept; 95% · 未充电 test) and SOURCE
+  still Variant: lean (About.license_text runtime fallback to HOME/SOURCE.txt
+  when edition full and HOME variant full; selfupdate.sh full-copy retained).
+  510 tests OK (13 skipped); tv.lua 2,400 lines; 21 modules; SPDX 96/74;
+  glyphs 974/974/6588. No uiux23 zips/hashes/release notes/GITHUB body/tag/CI/
+  device verification yet; uiux22 remains the latest published release. uiux22
+  device validation: real uiux21→uiux22 update PASS; 6 PASS / 2 FAIL (battery row
+  missing; SOURCE Variant: lean), both fixed in uiux23 pre-build. Evidence:
+  verification/uiux22-update-20261219/report.md; see README What changed in
+  uiux23 and CHANGELOG.md.
+
+  UIUX22 PUBLISHED 2026-12-19T16:47:05Z (release 489262205; tag uiux22 = 84237a0;
+  build commit b5d5eeb; not draft/prerelease; latest; 9 assets = 7 uploaded +
+  2 auto; tern-update.json last): final full (289 payload files, 27,726,062 B,
+  sha256 e83445ad…5b11) and lean (119 files, 3,875,652 B, sha256 384aa409…1834)
+  zips, tern-update.json (990 B, sha256 3df7e05e…4ad5) and SHA256SUMS (2,161 B,
+  sha256 765c83ad…b349; five tern-update lines, current 3df7e05e) are in
+  release/ and verified locally (--verify / --verify-update-json OK). Anonymous
+  latest/download URLs/hashes, source HEAD and GitHub asset digests verified;
+  GitHub Actions Tests green at 84237a0 (uiux22 run 50513069458, main run
+  50513068558; both success 2026-12-19T16:47Z). Fixes the 8 uiux21 device
+  defects (diagnostics source/short toast, battery filter, player prefix,
+  appearance overlap, LICENSE wrap, SOURCE under 完整版, session uptime); plus
+  About credits lag and committed launch-about-mute/ reference mockups (48 files;
+  README/SPDX; not shipped). 510 tests OK (13 skipped); tv.lua 2,400 lines;
+  21 modules; SPDX 96/74; glyphs 974/974/6588. Device validation (2026-12-19): real uiux21→uiux22 update PASS;
+  defect checks 6 PASS / 2 FAIL (battery row missing; SOURCE Variant: lean);
+  both fixed in uiux23 pre-build. uiux21
+  (seq 21) is the previous published release. Evidence:
   verification/uiux21-update-20261219/report.md and
   verification/launch-about-mute-20261219/report.md; see README What changed
   in uiux22, docs/uiux22-release.md and CHANGELOG.md.
@@ -47,7 +61,7 @@ BUILD NAME
   (--verify / --verify-update-json OK). Anonymous latest/download URLs/hashes,
   source HEAD and GitHub asset digests verified; GitHub Actions Tests green at
   a9a75e6 (uiux21 run 50464412263, main run 50464409817; both success
-  2026-12-19T08:18Z). Real uiux20→uiux21 update PASS + feature smoke PASS (2026-12-19); defects open at uiux21 release are recorded in `docs/uiux21-release.md` (fixed in uiux22 — release prepared — awaiting publication); uiux21 was not claimed fully polished. Rebuild history: first build commit 28683bc/
+  2026-12-19T08:18Z). Real uiux20→uiux21 update PASS + feature smoke PASS (2026-12-19); defects open at uiux21 release are recorded in `docs/uiux21-release.md` (fixed in uiux22); uiux21 was not claimed fully polished. Rebuild history: first build commit 28683bc/
   tag b52a8ae had empty src/volume.lua; Linux CI failed; fixed in 37dde08 and
   rebuilt at a9a75e6; old release deleted before any device install. uiux20
   (seq 20) is the previous published release. Design guide: LAUNCH-ABOUT-MUTE.md;

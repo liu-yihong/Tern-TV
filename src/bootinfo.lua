@@ -171,16 +171,29 @@ function M.read(env, opts)
       for l in (tostring(raw or "") .. "\n"):gmatch("([^\n]*)\n") do out[#out + 1] = trim(l) end
       return out
     end
-    local caps = lines(read_shell("cat /sys/class/power_supply/*/capacity", opts))
-    local sts = lines(read_shell("cat /sys/class/power_supply/*/status", opts))
-    -- Filter to type=Battery.  On the handheld ac/usb also expose capacity/status;
-    -- concatenating every supply produced "100% · Charging?Full?Charging".
-    local types = lines(read_shell("cat /sys/class/power_supply/*/type", opts))
-    local idx = 1
-    for j, t in ipairs(types) do if t:lower() == "battery" then idx = j; break end end
-    local c = tonumber((caps[idx] or ""):match("^(%d+)") or "")
+    -- Read capacity/status from the type=Battery node only.  ac/usb on the
+    -- handheld have type lines but no capacity file (and capacity glob output
+    -- can be shorter than the type/status lists), so index-aligned globs were
+    -- wrong both ways: concatenated states and then a missing battery row.
+    local function battery_field(field)
+      local cmd = "for d in /sys/class/power_supply/*; do [ \"$(cat \"$d/type\" 2>/dev/null)\" = Battery ] && cat \"$d/" .. field .. "\" 2>/dev/null; done"
+      local v = read_shell(cmd, opts)
+      if v ~= nil and trim(v) ~= "" then return trim(v) end
+      return nil
+    end
+    local c = tonumber((battery_field("capacity") or ""):match("^(%d+)") or "")
+    local st = battery_field("status") or ""
+    if not c then
+      -- Fallback for injected/older shells: index by the parallel type list.
+      local caps = lines(read_shell("cat /sys/class/power_supply/*/capacity", opts))
+      local sts = lines(read_shell("cat /sys/class/power_supply/*/status", opts))
+      local types = lines(read_shell("cat /sys/class/power_supply/*/type", opts))
+      local idx = 1
+      for j, t in ipairs(types) do if t:lower() == "battery" then idx = j; break end end
+      c = tonumber((caps[idx] or ""):match("^(%d+)") or "")
+      st = sts[idx] or sts[1] or ""
+    end
     if c then
-      local st = sts[idx] or sts[1] or ""
       local word = ({ Charging = "充电中", Discharging = "未充电", Full = "已充满", ["Not charging"] = "未充电" })[st] or st
       batt = word ~= "" and string.format("%d%% · %s", c, word) or (tostring(c) .. "%")
     end

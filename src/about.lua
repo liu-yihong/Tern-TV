@@ -336,7 +336,17 @@ function M.license_text(ctx, name, opts)
   if opts and opts.extra_dirs then for _, d in ipairs(opts.extra_dirs) do dirs[#dirs + 1] = tostring(d) end end
   for _, d in ipairs(dirs) do
     local text = read_file(d .. "/" .. name)
-    if text then return text end
+    if text then
+      -- A full-edition install receiving a lean app stage can keep a lean
+      -- SOURCE.txt in the slot (the staging updater may predate the copy fix).
+      -- Prefer the full-edition copy at the shared HOME when available.
+      if name == "SOURCE.txt" and text:find("Variant: lean", 1, true) and is_full(ctx) then
+        local home = cfg_of(ctx).HOME
+        local full = home and read_file(tostring(home) .. "/SOURCE.txt")
+        if full and full:find("Variant: full", 1, true) then return full end
+      end
+      return text
+    end
   end
   if name == "SOURCE.txt" then
     for _, d in ipairs(dirs) do

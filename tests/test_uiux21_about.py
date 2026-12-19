@@ -139,6 +139,7 @@ class TestBootInfo(unittest.TestCase):
         lua = runtime()
         out = lua_to_py(lua.execute(r"""
           local B = require('bootinfo')
+          local function bcmd(f) return 'for d in /sys/class/power_supply/*; do [ "$(cat "$d/type" 2>/dev/null)" = Battery ] && cat "$d/' .. f .. '" 2>/dev/null; done' end
           local files = {
             ['/proc/meminfo'] = 'MemTotal: 2048000 kB\nMemAvailable: 1400000 kB\n',
             ['/proc/device-tree/model'] = 'XIFAN NGP45HT\0',
@@ -150,7 +151,8 @@ class TestBootInfo(unittest.TestCase):
             state = {selfUpdate={slot='app/b'}}, get_channels=function() return {1,2,3} end,
             get_tabs=function() return {1,2} end, list_sources=function() return {1} end },
             { files = files, statvfs = function() return 123456789, 987654321 end,
-              shell = {['cat /sys/class/power_supply/*/capacity']='10\n76\n5\n', ['cat /sys/class/power_supply/*/status']='Charging\nDischarging\nCharging\n',
+              shell = {[bcmd('capacity')]='95\n', [bcmd('status')]='Discharging\n',
+                       ['cat /sys/class/power_supply/*/capacity']='10\n76\n5\n', ['cat /sys/class/power_supply/*/status']='Charging\nDischarging\nCharging\n',
                        ['cat /sys/class/power_supply/*/type']='Mains\nBattery\nUSB\n'},
               mp = { get_property = function(name)
                 if name == 'mpv-version' then return 'mpv 0.42.0' end
@@ -170,7 +172,7 @@ class TestBootInfo(unittest.TestCase):
             "version": "2026.12.22", "build": "uiux20", "edition": "完整版", "model": "XIFAN NGP45HT",
             "soc": "Rockchip RK3562", "cores": 3, "mem_total_kb": 2048000, "mem_avail_kb": 1400000,
             "storage_mount": "/storage/roms", "storage_fs": "exfat", "storage_free_b": 123456789,
-            "storage_total_b": 987654321, "network": "wlan0 已连接", "battery": "76% · 未充电",
+            "storage_total_b": 987654321, "network": "wlan0 已连接", "battery": "95% · 未充电",
             "mpv_version": "mpv 0.42.0", "ffmpeg_version": "ffmpeg version 9.1", "gptokeyb": "/usr/bin/gptokeyb",
             "app_dir": "/h/app/b", "slot": "app/b", "bundle_id": "e02791f8e6bf", "home": "/h",
             "uptime_s": 12, "boot_ms": 274, "last_run": "2026-12-19 01:00",
