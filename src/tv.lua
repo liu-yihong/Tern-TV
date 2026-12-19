@@ -2047,8 +2047,7 @@ local function key_handler(k)
   if state.sourcePicker then source_key(k); return end
   if state.about then
     if k == "c" or k == "ENTER" then
-      state.about = nil
-      SelfUpdate.manual_check()
+      SelfUpdate.manual_check(true)
     elseif k == "x" or k == "q" then state.about = nil; render() end
     return
   end

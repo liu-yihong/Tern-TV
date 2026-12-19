@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""uiux18 in-app-update release-side tests: VERSION, split launcher payload,
+"""uiux19 in-app-update release-side tests: VERSION, split launcher payload,
 --update-json, parameterised --verify, legacy zip acceptance, and the stub/
 selfupdate shell contracts.  The Lua-side selfupdate tests live elsewhere."""
 from __future__ import annotations
@@ -33,7 +33,7 @@ def _load_br():
 BR = _load_br()
 from test_audit5_release import _find_bash, _rewrite_zip, HAVE_BUNDLE  # noqa: E402
 
-BUILD_ID = "tern-tv-beta-20261220-uiux18"
+BUILD_ID = "tern-tv-beta-20261221-uiux19"
 BUNDLE_ID = "e02791f8e6bf"  # sha256(shipped gate3a-mpv/SHA256SUMS)[:12] for the unchanged bundle
 
 
@@ -141,9 +141,9 @@ class TestUiux18PayloadAndVerify(unittest.TestCase):
         self.assertFalse((self.tmp / "tern-update.json").exists())
 
     def test_read_config_identity_current(self):
-        self.assertEqual(self.ident["version"], "2026.12.20")
-        self.assertEqual(self.ident["label"], "uiux18")
-        self.assertEqual(self.ident["seq"], 18)
+        self.assertEqual(self.ident["version"], "2026.12.21")
+        self.assertEqual(self.ident["label"], "uiux19")
+        self.assertEqual(self.ident["seq"], 19)
         self.assertIn("commit=", BR.render_version_text("bid", env={"TERN_COMMIT": "abc123"}))
         self.assertIn("commit=abc123", BR.render_version_text("bid", env={"TERN_COMMIT": "abc123"}))
 
@@ -170,9 +170,9 @@ class TestUpdateJson(unittest.TestCase):
         info = self.info
         self.assertEqual(info["schema"], 1)
         self.assertEqual(info["build"], BUILD_ID)
-        self.assertEqual(info["seq"], 18)
-        self.assertEqual(info["version"], "2026.12.20")
-        self.assertEqual(info["label"], "uiux18")
+        self.assertEqual(info["seq"], 19)
+        self.assertEqual(info["version"], "2026.12.21")
+        self.assertEqual(info["label"], "uiux19")
         self.assertEqual(info["published"], "2026-12-20T09:00:00Z")
         self.assertEqual(info["min_seq"], 18)
         self.assertEqual(info["notes_zh"], ["修复 A", "新增 B"])
@@ -180,7 +180,7 @@ class TestUpdateJson(unittest.TestCase):
         self.assertEqual(info["bundle_id"], BR.bundle_id_for_zip(self.full))
         for variant, path in (("lean", self.lean), ("full", self.full)):
             a = info["assets"][variant]
-            self.assertEqual(a["url"], "https://github.com/liu-yihong/Tern-TV/releases/download/uiux18/%s-%s.zip" % (BUILD_ID, variant))
+            self.assertEqual(a["url"], "https://github.com/liu-yihong/Tern-TV/releases/download/uiux19/%s-%s.zip" % (BUILD_ID, variant))
             self.assertEqual(a["size"], path.stat().st_size)
             self.assertEqual(a["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
             self.assertNotIn("/latest/", a["url"])
@@ -190,9 +190,9 @@ class TestUpdateJson(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         rc, out = _quiet(BR.verify_update_json, self.json_path, config=BR.read_config_identity())
         self.assertEqual(rc, 0, out)
-        rc, out = _quiet(BR.verify_update_json, self.json_path, previous_json={"seq": 17})
-        self.assertEqual(rc, 0, out)
         rc, out = _quiet(BR.verify_update_json, self.json_path, previous_json={"seq": 18})
+        self.assertEqual(rc, 0, out)
+        rc, out = _quiet(BR.verify_update_json, self.json_path, previous_json={"seq": 19})
         self.assertNotEqual(rc, 0)
         self.assertIn("not greater", out)
         rc, out = _quiet(BR.main, ["--verify-update-json", str(self.json_path), "--out-dir", str(self.tmp)])
@@ -200,7 +200,7 @@ class TestUpdateJson(unittest.TestCase):
 
     def test_verify_update_json_rejects_url_and_size_tampering(self):
         bad = json.loads(json.dumps(self.info))
-        bad["assets"]["lean"]["url"] = bad["assets"]["lean"]["url"].replace("/download/uiux18/", "/latest/download/")
+        bad["assets"]["lean"]["url"] = bad["assets"]["lean"]["url"].replace("/download/uiux19/", "/latest/download/")
         p = self.tmp / "bad-url.json"
         p.write_text(json.dumps(bad), encoding="utf-8")
         rc, out = _quiet(BR.verify_update_json, p)
@@ -250,7 +250,7 @@ class TestLauncherScriptContracts(unittest.TestCase):
                        'sha256sum -c -', 'TERN_SELFUPDATE_ALLOW_HTTP', 'releases/download/*',
                        'VERSION does not match update info', 'bundle id mismatch', 'trial.tmp', 'selfupdate.sh'):
             self.assertIn(needle, su)
-        self.assertNotIn('latest/download/tern-tv-beta-20261220-uiux18', su)
+        self.assertNotIn('latest/download/tern-tv-beta-20261221-uiux19', su)
 
     def test_deploy_to_device_maps_new_launcher_files(self):
         t = (PROJECT / "tools" / "deploy_to_device.py").read_text(encoding="utf-8")
@@ -275,7 +275,7 @@ UNZIP = shutil.which("unzip")
 def _make_app(copy_dir, seq, build, body):
     (copy_dir / "src").mkdir(parents=True, exist_ok=True)
     (copy_dir / "src" / "tv.lua").write_text("-- test app\n", encoding="utf-8")
-    (copy_dir / "VERSION").write_text("build=%s\nseq=%d\nversion=2026.12.20\nlabel=uiux18\ncommit=test\n" % (build, seq), encoding="utf-8")
+    (copy_dir / "VERSION").write_text("build=%s\nseq=%d\nversion=2026.12.21\nlabel=uiux19\ncommit=test\n" % (build, seq), encoding="utf-8")
     (copy_dir / "run.sh").write_text(body, encoding="utf-8")
 
 
@@ -340,7 +340,7 @@ def _make_update_zip(zip_path, build, seq, *, include_ports_script=True, gate3a=
     files = {}
     def add(arc, data):
         files[arc] = data if isinstance(data, bytes) else data.encode("utf-8")
-    add("ports/tern-tv/VERSION", "build=%s\nseq=%d\nversion=2026.12.20\nlabel=uiux18\ncommit=test\n" % (build, seq))
+    add("ports/tern-tv/VERSION", "build=%s\nseq=%d\nversion=2026.12.21\nlabel=uiux19\ncommit=test\n" % (build, seq))
     add("ports/tern-tv/run.sh", "#!/bin/bash\nexit 0\n")
     add("ports/tern-tv/selfupdate.sh", "#!/bin/sh\nexit 0\n")
     add("ports/tern-tv/src/tv.lua", "-- test\n")

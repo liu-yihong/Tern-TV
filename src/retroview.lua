@@ -547,6 +547,7 @@ local function draw_bitmap_modal()
       local mpvver = nil; pcall(function() mpvver = mp.get_property("mpv-version") end)
       local mpvshort = tostring(mpvver or ""):match("(%d+%.%d+)")
       local slot = (state.selfUpdate and state.selfUpdate.slot) or "base"
+      local update_hint = (env.SelfUpdate and env.SelfUpdate.about_hint and env.SelfUpdate.about_hint()) or "检查新版本：A"
       c:text(16, 44, fit("Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ") · " .. EDITION_LABEL, 480), "accent")
       c:text(16, 68, fit("播放器 mpv" .. (mpvshort and (" " .. mpvshort) or "") .. " · Lua UI · 1024×768", 480), "text")
       c:text(16, 92, fit("当前解码: " .. Overlays.decoder_label(), 480), "text")
@@ -554,7 +555,7 @@ local function draw_bitmap_modal()
       c:text(16, 140, fit("节目源 " .. tostring(#list_sources()) .. " 个 · 频道 " .. tostring(#channels) .. " 个", 480), "text")
       c:text(16, 164, "开源许可见 THIRD_PARTY.md", "dim")
       c:text(16, 188, fit("程序: " .. slot .. " · " .. Config.APP_BUILD, 480), "text")
-      c:text(16, 212, "检查新版本：A", "dim")
+      c:text(16, 212, fit(update_hint, 480), "dim")
       if Mascot then
         local f = Mascot.frame("idle_sleek", Util.uptime_ms())
         local mw, mh = Mascot.size(settings.theme, f, 4)

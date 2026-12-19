@@ -112,6 +112,21 @@ function M.new(env)
   function api.has_update_badge()
     return su.phase == "available" or su.phase == "ready"
   end
+  -- About has the same check action as Settings -> 维护.  It stays on About while
+  -- checking and shows the outcome there; an available/ready update opens the
+  -- same dialog as the maintenance row (so closing it returns to About).
+  function api.about_hint()
+    local phase = su.phase or "idle"
+    if phase == "checking" then return "正在检查新版本…" end
+    if phase == "available" then
+      local label = su.info and (su.info.label or su.info.build) or ""
+      return "有新版本 " .. tostring(label) .. " · 按 A 查看"
+    end
+    if phase == "ready" then return "新版本已就绪 · 按 A 查看" end
+    if phase == "downloading" then return "正在下载新版本…" end
+    if (phase == "latest" or phase == "error") and su.msg and su.msg ~= "" then return su.msg end
+    return "检查新版本：A"
+  end
   function api.check_value()
     local phase = su.phase or "idle"
     if phase == "checking" then return "检查中…" end
@@ -149,7 +164,7 @@ function M.new(env)
     return best and best.label or nil
   end
 
-  function api.check(manual)
+  function api.check(manual, from_about)
     if su.phase == "checking" or su.phase == "downloading" then return end
     check_seq = check_seq + 1
     local seq = check_seq
@@ -163,7 +178,10 @@ function M.new(env)
         su.phase = "error"
         su.msg = "无法连接更新服务器。请检查网络后重试；当前版本不受影响。"
         su_log("check failed: " .. tostring(last))
-        if manual then show_error_dialog(su.msg); if state.settings then state.settingsMsg = su.msg end end
+        if manual then
+          show_error_dialog(su.msg)
+          if not (from_about and state.about) and state.settings then state.settingsMsg = su.msg end
+        end
         render(); return
       end
       local raw = read_file(SU .. "/update.json") or ""
@@ -173,7 +191,10 @@ function M.new(env)
         su.phase = "error"
         su.msg = "更新信息无法读取。请稍后再试。"
         su_log("bad update json")
-        if manual then show_error_dialog(su.msg); if state.settings then state.settingsMsg = su.msg end end
+        if manual then
+          show_error_dialog(su.msg)
+          if not (from_about and state.about) and state.settings then state.settingsMsg = su.msg end
+        end
         render(); return
       end
       local cur = tonumber(Config.APP_SEQ) or 0
@@ -182,8 +203,11 @@ function M.new(env)
         su.msg = "已是最新版本 · " .. Config.APP_BUILD
         su_log("latest build=" .. tostring(info.build))
         if manual then
-          if state.settings then state.settingsMsg = su.msg end
-          toast(su.msg)
+          if from_about and state.about then render()
+          else
+            if state.settings then state.settingsMsg = su.msg end
+            toast(su.msg)
+          end
         else render() end
         return
       end
@@ -192,8 +216,11 @@ function M.new(env)
         su.msg = "新版本需要先手动安装一次（见 GitHub 发布页）。"
         su_log("min_seq " .. tostring(info.min_seq) .. " > " .. tostring(cur))
         if manual then
-          if state.settings then state.settingsMsg = su.msg end
-          toast(su.msg)
+          if from_about and state.about then render()
+          else
+            if state.settings then state.settingsMsg = su.msg end
+            toast(su.msg)
+          end
         else render() end
         return
       end
@@ -202,7 +229,10 @@ function M.new(env)
         su.phase = "error"
         su.msg = "更新信息无法读取。请稍后再试。"
         su_log("invalid assets in update json")
-        if manual then show_error_dialog(su.msg); if state.settings then state.settingsMsg = su.msg end end
+        if manual then
+          show_error_dialog(su.msg)
+          if not (from_about and state.about) and state.settings then state.settingsMsg = su.msg end
+        end
         render(); return
       end
       su.info, su.plan = info, p
@@ -214,14 +244,15 @@ function M.new(env)
     end)
   end
 
-  function api.manual_check()
+  function api.manual_check(from_about)
+    if su.phase == "checking" then return end
     if su.phase == "available" then show_available_dialog(); su.index = 1; render(); return end
     if su.phase == "ready" then
       dialog_fields("新版本 " .. tostring(su.info and su.info.label or "") .. " 已就绪", { su.msg }, { "下次启动时", "立即重启" }, 1)
       render(); return
     end
     if su.phase == "downloading" then su.dialog = true; render(); return end
-    api.check(true)
+    api.check(true, from_about == true)
   end
 
   function api.cancel()

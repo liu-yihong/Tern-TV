@@ -419,6 +419,7 @@ local function render_modern()
     local mpvshort = tostring(mpvver or ""):match("(%d+%.%d+)")
     local player = "播放器 mpv" .. (mpvshort and (" " .. mpvshort) or "") .. " · Lua UI · 1024×768"
     local slot = (state.selfUpdate and state.selfUpdate.slot) or "base"
+    local update_hint = (env.SelfUpdate and env.SelfUpdate.about_hint and env.SelfUpdate.about_hint()) or "检查新版本：A"
     local rows = {
       { "Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ") · " .. EDITION_LABEL, 30, T.accent, true },
       { "程序: " .. slot .. " · " .. Config.APP_BUILD, 28, T.text, false },
@@ -427,7 +428,7 @@ local function render_modern()
       { "数据目录: " .. Config.HOME, 28, T.text, false },
       { "节目源 " .. tostring(#list_sources()) .. " 个 · 频道 " .. tostring(#channels) .. " 个", 28, T.text, false },
       { "开源许可见 THIRD_PARTY.md", 28, T.dim, false },
-      { "检查新版本：A", 28, T.dim, false },
+      { update_hint, 28, T.dim, false },
     }
     local ay = 112
     for _, row in ipairs(rows) do U.text(out, 48, ay, U.fit(row[1], row[2], 920), row[2], row[3], 4, row[4]); ay = ay + 40 end

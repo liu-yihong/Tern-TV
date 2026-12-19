@@ -5,7 +5,7 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261220-uiux18-full.zip and ...-lean.zip. The build id is
+  e.g. tern-tv-beta-20261221-uiux19-full.zip and ...-lean.zip. The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
@@ -14,9 +14,10 @@ BUILD NAME
 ZIP LAYOUT
   ports/tern-tv/            app code, fonts, licences, fonts.conf, tern.gptk,
                             fallback.conf, update_sources.sh, THIRD_PARTY.md,
-                            VERSION, run.sh, selfupdate.sh (uiux18 in-app update)
-  ports/tern-tv/VERSION     generated per build: build=<requested id>, seq=18,
-                            version=2026.12.20, label=uiux18, commit=<git/TERN_COMMIT>
+                            VERSION, run.sh, selfupdate.sh (in-app update, uiux18+)
+  ports/tern-tv/VERSION     generated per build: build=<requested id>, seq=19,
+                            version=2026.12.21, label=uiux19, commit=<git/TERN_COMMIT>
+                            (uiux18 was seq=18 / 2026.12.20 / uiux18)
   ports/tern-tv/run.sh      slot-aware real launcher (from deploy/tern-tv.sh)
   ports/tern-tv/selfupdate.sh  update download/verify/stage CLI (check|fetch|
                             stage-app|stage-bundle); used by selfupdate.lua
@@ -40,7 +41,7 @@ ZIP LAYOUT
     "build": "<build-id>" and "variant": "full"|"lean". Verify a zip on a PC
     with `python tools/build_release.py --verify release/<id>-full.zip` (or
     ...-lean.zip); the verifier infers the variant from the manifest (or the
-    -full/-lean suffix), checks VERSION/run.sh/selfupdate.sh for uiux18 zips,
+    -full/-lean suffix), checks VERSION/run.sh/selfupdate.sh for uiux18+ zips,
     and fails a lean zip containing gate3a-mpv/, a full zip without the bundle,
     or a manifest without a valid variant. Pre-uiux18 zips (no VERSION/new
     launchers) still verify through the legacy layout. Each zip has its own
@@ -97,7 +98,7 @@ LAUNCHER (stub ports_scripts/tern-tv.sh; real loop ports/tern-tv/run.sh from dep
     (START) does not affect a healthy UI because the Lua bindings win.
   - The 3/min mpv restart cap and stock /usr/bin/mpv --hwdec=no fallback are unchanged.
 
-IN-APP UPDATES (uiux18; docs/selfupdate.md)
+IN-APP UPDATES (uiux18+; docs/selfupdate.md)
   - Where: 设置 → 维护 → 检查新版本 / 自动检查新版本 / 回退到上一版本 (the last
     only when an older usable copy exists), or About → A. The check reads
     https://github.com/liu-yihong/Tern-TV/releases/latest/download/tern-update.json.
@@ -105,16 +106,22 @@ IN-APP UPDATES (uiux18; docs/selfupdate.md)
     download; when ready choose 下次启动时 or 立即重启. Restart skips the splash
     and reopens the playing channel. Automatic checks run 15 s after boot, at
     most once per 24 h, only while idle, and never show a dialog.
+  - About (uiux19+): A checks in place without leaving About — hint row
+    正在检查新版本… -> 已是最新版本 · uiux19, or 有新版本 uiux19 · 按 A 查看;
+    available/ready/downloading/error dialogs close back to About; B still
+    leaves About. 设置 → 维护 behaviour is unchanged.
   - Layout after the first update: base = ports/tern-tv (manual install);
     app/a and app/b hold complete app copies (no gate3a-mpv); gate3a-mpv is
     shared in base. State/settings/logs stay in ports/tern-tv. Trial: the stub
     tries a new build; two failed starts mark it bad and run the previous copy
     (toast 新版本启动失败，已恢复到 …). 回退到上一版本 marks the running build
     bad and soft-restarts. Manual downgrade: remove ports/tern-tv/app/.
-  - First self-updating release: uiux18 (min_seq=18). uiux17 and older need
-    one manual zip install; later releases update from the app. To test a
-    prerelease, set TERN_UPDATE_URL to its tern-update.json URL.
-  - Release asset set (uiux18): full zip, full .sha256, lean zip, lean .sha256,
+  - First self-updating release: uiux18 (min_seq=18); uiux19 is seq 19 with
+    min_seq still 18. uiux17 and older need one manual zip install; later
+    releases update from the app. To test a prerelease, set TERN_UPDATE_URL to
+    its tern-update.json URL.
+  - Release asset set (uiux18; same for uiux19, whose final hashes are written
+    after the build): full zip, full .sha256, lean zip, lean .sha256,
     SHA256SUMS, the reused old-name source archive
     (tern-tv-beta-20261218-uiux16-source.tar), and tern-update.json = 7
     uploaded + 2 auto source archives = 9 assets. Upload tern-update.json last
@@ -124,7 +131,8 @@ IN-APP UPDATES (uiux18; docs/selfupdate.md)
     JSON bundle_id (e02791f8e6bf for the unchanged bundle) differs from
     TERN_BUNDLE_ID. No signed JSON/mirrors/lean bundle download yet (phase 3).
   - SOURCE.txt lists run.sh and selfupdate.sh with the other own-code files; the
-    source archive licence/source fields are unchanged in uiux18.
+    source archive licence/source fields are unchanged in uiux18/uiux19 (same
+    old-name uiux16 source archive).
 GAMEPAD (deploy/tern.gptk)
   - D-pad up/down/left/right each have the extra `= repeat` line, so holding
     the D-pad repeats (gptokeyb defaults: 500 ms delay, 60 ms interval; U1).
@@ -196,7 +204,7 @@ BUILD ON A PC
   and map deploy/stub.sh -> ports_scripts/tern-tv.sh, deploy/tern-tv.sh ->
   ports/tern-tv/run.sh, deploy/selfupdate.sh -> ports/tern-tv/selfupdate.sh.
   --update-json is opt-in and needs both final zips + sidecars: it writes
-  tern-update.json (schema 1, seq=18, min_seq=18, UTC published, notes_zh,
+  tern-update.json (schema 1, seq=19 for uiux19, min_seq=18, UTC published, notes_zh,
   bundle_id from the FILTERED shipped gate3a/SHA256SUMS = e02791f8e6bf,
   tag-pinned lean/full URLs, real sizes/sha256). --verify checks VERSION and
   the new required files and still accepts pre-uiux18 legacy zips;
@@ -207,8 +215,9 @@ BUILD ON A PC
   SOURCE.txt is filled per artifact: {BUILD_ID}, {VARIANT} and
   {GPL_COMPONENTS} (variant-specific); TERN_SOURCE_URL, TERN_SOURCE_SHA256
   and TERN_CONTACT override the honest "not provided yet" default text.
-  Any placeholder left unfilled fails the build. Final uiux18 asset hashes go
-  in the release notes and release/SHA256SUMS after the final build.
+  Any placeholder left unfilled fails the build. Final uiux18 asset hashes are
+  in the release notes and release/SHA256SUMS; uiux19 final hashes go there
+  after its build.
 
 OPTIONAL HARDWARE DECODE (default OFF)
  设置 → 播放 → 硬件解码（实验） → 开, then restart Tern TV. The help line below

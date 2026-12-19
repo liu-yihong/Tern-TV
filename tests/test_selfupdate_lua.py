@@ -28,7 +28,7 @@ from test_audit2_low import BITMAP_RECORDER, bitmap_texts, reset_bitmap_texts  #
 
 TMP = HERE / ".tmp"
 NEW_LABEL = "uiux19"
-NEW_BUILD = "tern-tv-beta-20261220-uiux19"
+NEW_BUILD = "tern-tv-beta-20261221-uiux19"
 LEAN_URL = ("https://github.com/liu-yihong/Tern-TV/releases/download/uiux19/"
             + NEW_BUILD + "-lean.zip")
 FULL_URL = ("https://github.com/liu-yihong/Tern-TV/releases/download/uiux19/"
@@ -81,7 +81,7 @@ def make_info(h, **overrides):
         "schema": 1,
         "build": NEW_BUILD,
         "seq": cur + 1,
-        "version": "2026.12.20",
+        "version": "2026.12.21",
         "label": NEW_LABEL,
         "published": "2026-12-20T00:00:00Z",
         "min_seq": cur,
@@ -473,8 +473,8 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
 
     def test_on_started_rollback_toast_consumes_files_and_skips_resume(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
-            "app/rolled_back": "uiux19\n",
-            ".selfupdate/resume_once": "build=" + "uiux18" + "\nkey=CCTV-2\ngroup=央视\nline=1\n",
+            "app/rolled_back": "uiux20\n",
+            ".selfupdate/resume_once": "build=uiux19\nkey=CCTV-2\ngroup=央视\nline=1\n",
         })
         self.assertEqual(h.eval("require('testapi').get().state.toast"),
                          "新版本启动失败，已恢复到 " + app_build(h) + "。")
@@ -482,12 +482,12 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         self.assertFalse(h.home_exists(".selfupdate/resume_once"))
         self.assertIsNone(h.last_load, "a rolled-back start must not resume/play")
         self.assertFalse(h.eval("require('testapi').get().state.playing"))
-        self.assertIn("selfupdate: rolled back from uiux19", h.logs)
+        self.assertIn("selfupdate: rolled back from uiux20", h.logs)
 
     def test_on_started_resume_once_plays_saved_channel_and_toasts(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST,
                       home_files={".selfupdate/resume_once":
-                                  "build=uiux18\nkey=CCTV-2\ngroup=央视\nline=1\n"})
+                                  "build=uiux19\nkey=CCTV-2\ngroup=央视\nline=1\n"})
         self.assertEqual(h.last_load, "http://example.test/live/cctv2.m3u8")
         self.assertTrue(h.eval("require('testapi').get().state.playing"))
         expect = "已更新到 Tern TV " + app_version(h) + " (" + app_build(h) + ")"
@@ -509,7 +509,7 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         splash = {"theme": "amber", "splash": "1", "splash_seconds": "2", "timeout": 10}
         h = self.boot(DEFAULT_PLAYLIST, settings=splash, preload_script=BITMAP_RECORDER,
                       home_files={".selfupdate/resume_once":
-                                  "build=uiux18\nkey=CCTV-2\ngroup=央视\nline=1\n"})
+                                  "build=uiux19\nkey=CCTV-2\ngroup=央视\nline=1\n"})
         self.assertFalse(h.eval("require('testapi').get().state.splash"),
                          "an update restart must skip the splash")
         self.assertEqual(h.last_load, "http://example.test/live/cctv2.m3u8")
@@ -658,14 +658,75 @@ class TestSelfUpdateSettingsAndAbout(AuditTestCase):
                 self.assertIn("检查新版本：A", text)
                 self.assertIn("检查新版本", text)
                 self.assertIn("开源许可见 THIRD_PARTY.md", text)
-                if theme == "modern":
-                    h.press("A")  # About: A = manual check
-                    self.assertEqual(su(h)["phase"], "checking")
-                    self.assertEqual(len(h.async_calls), 1)
-                    self.assertEqual(async_argv(h)[2], "check")
-                    self.assertIsNone(h.eval("require('testapi').get().state.about"))
-                else:
+                if theme != "modern":
                     self.assertIn("A 检查新版本   B 返回", text)
+                # A on About checks in place: stay on About, show the checking
+                # line, then the result (do NOT bounce back to the menu/list).
+                reset_bitmap_texts(h)
+                h.press("A")
+                self.assertEqual(su(h)["phase"], "checking")
+                self.assertEqual(len(h.async_calls), 1)
+                self.assertEqual(async_argv(h)[2], "check")
+                self.assertTrue(h.eval("require('testapi').get().state.about"))
+                self.assertIn("正在检查新版本…", visible_text(h, theme))
+                reset_bitmap_texts(h)
+                complete_check(h, make_info(h, seq=app_seq(h)))
+                self.assertTrue(h.eval("require('testapi').get().state.about"))
+                self.assertEqual(su(h)["phase"], "latest")
+                self.assertIn("已是最新版本 · " + app_build(h), visible_text(h, theme))
+                self.assertIsNone(h.eval("require('testapi').get().state.toast"),
+                                  "latest from About must report in place, not as a list toast")
+                h.press("B")
+                self.assertIsNone(h.eval("require('testapi').get().state.about"),
+                                  "B still leaves About (to the menu)")
+                h.cleanup()
+
+    def test_about_a_available_uses_same_update_dialog_and_stays_on_about(self):
+        for theme in ("modern", "amber"):
+            with self.subTest(theme=theme):
+                h = boot_theme(self, theme)
+                h.press("START"); h.press("DOWN", 4); h.press("A")
+                reset_bitmap_texts(h)
+                h.press("A")
+                complete_check(h, make_info(h))
+                self.assertTrue(h.eval("require('testapi').get().state.about"))
+                self.assertEqual(su(h)["phase"], "available")
+                self.assertTrue(su(h)["dialog"])
+                text = visible_text(h, theme)
+                self.assertIn("新版本 uiux19", text)
+                self.assertIn("下载并安装", text)
+                # "稍后" closes only the dialog and returns to About's status.
+                reset_bitmap_texts(h)
+                h.press("A")
+                self.assertFalse(su(h)["dialog"])
+                self.assertTrue(h.eval("require('testapi').get().state.about"))
+                self.assertIn("有新版本 uiux19 · 按 A 查看", visible_text(h, theme))
+                # A again reopens the same available dialog; no second check.
+                reset_bitmap_texts(h)
+                h.press("A")
+                self.assertTrue(su(h)["dialog"])
+                self.assertEqual(len(h.async_calls), 1)
+                self.assertIn("下载并安装", visible_text(h, theme))
+                h.cleanup()
+
+    def test_about_a_error_dialog_closes_back_to_about_status(self):
+        for theme in ("modern", "amber"):
+            with self.subTest(theme=theme):
+                h = boot_theme(self, theme)
+                h.press("START"); h.press("DOWN", 4); h.press("A")
+                reset_bitmap_texts(h)
+                h.press("A")
+                h.complete_subprocess(status=1, stdout="FAIL network rc=22")
+                self.assertTrue(h.eval("require('testapi').get().state.about"))
+                self.assertEqual(su(h)["phase"], "error")
+                self.assertTrue(su(h)["dialog"])
+                self.assertIn("无法连接更新服务器", visible_text(h, theme))
+                reset_bitmap_texts(h)
+                h.press("A")  # close the error dialog
+                self.assertFalse(su(h)["dialog"])
+                self.assertTrue(h.eval("require('testapi').get().state.about"))
+                self.assertIn("无法连接更新服务器", visible_text(h, theme))
+                self.assertIn("检查新版本", visible_text(h, theme))  # footer still offers re-check
                 h.cleanup()
 
     def test_menu_badge_appears_only_when_update_available_modern_retro(self):
