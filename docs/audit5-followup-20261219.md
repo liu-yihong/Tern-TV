@@ -2,7 +2,7 @@
 
 Follow-up to [audit5-remediation.md](audit5-remediation.md), run over SSH on the NGP45HT on 2026-12-18 18:49 – 21:35 CST (times below are CST; UTC is +6 h). The final public **full** uiux16 zip (`e4707113…`; full hardware-decode bundle + runtime licence texts) was installed for the pass (the device had been on the old lean install). After the pass the user's baseline settings/state were restored and the device was left on its pre-test lean install (the full e470 install was used for the follow-up tests; see the evidence INDEX for the exact restored hashes).
 
-This pass did **not** change app code or any release asset. It supplies the device evidence that was previously harness-only. Controller input was supplied by a **uinput virtual gamepad** through the real SDL → PortMaster gptokeyb → uinput keyboard → tv.lua path (the test-only SDL mapping and tv.lua diagnostics were reverted: tv.lua sha256 `63d6bc2c…f2bdb`, SDL DB `8ab14911…b50d55`). Raw list keys were injected with the uinput keyboard helper. Real physical-controller feel and a real Wi-Fi radio-off remain the only un-repeated physical checks.
+This pass did **not** change app code or any release asset. It supplies the device evidence that was previously harness-only. Controller input was supplied by a **uinput virtual gamepad** through the real SDL → PortMaster gptokeyb → uinput keyboard → tv.lua path (the test-only SDL mapping and tv.lua diagnostics were reverted: tv.lua sha256 `63d6bc2c…f2bdb`, SDL DB `8ab14911…b50d55`). Raw list keys were injected with the uinput keyboard helper. The user reported the real physical-controller confirmation pass complete after this SSH pass (2026-12-18 evening CST); a real Wi-Fi radio-off remains un-repeated in the recorded evidence.
 
 Full local evidence: `verification/uiux16-audit5-followup-20261218/INDEX.md` (git-ignored) + logs/shots 300–358 there.
 
@@ -35,9 +35,9 @@ Full local evidence: `verification/uiux16-audit5-followup-20261218/INDEX.md` (gi
 - After the soak the baseline settings were intact (`theme=amber, hwdec=1, sleep_timer=0, auto_update=1, listen_only=0, volume=100, source=guovin_full`); resume was CCTV-6. The 10-minute gptokeyb survival requirement is covered by this 2 h soak (same gptokeyb, 0 exits).
 `
 
-## Still physical / not repeated
+## Physical confirmation / not repeated
 
-- Real physical controller press pass (button feel, real analog drift on the actual pad). The same SDL→PortMaster gptokeyb→uinput keyboard→tv.lua path was exercised with a uinput virtual gamepad.
-- Real Wi-Fi radio off / actual hotspot drop; UX-T used a WAN default-route blackhole so SSH stayed up.
+- **User-reported closure (2026-12-18 evening CST):** after this SSH pass the user reported the real physical-controller confirmation pass complete. The recorded automated controller evidence remains the uinput virtual gamepad through the same SDL→PortMaster gptokeyb→uinput keyboard→tv.lua path.
+- Real Wi-Fi radio off / actual hotspot drop was not repeated in the recorded SSH pass; UX-T used a WAN default-route blackhole so SSH stayed up.
 - UX-V splash layout / F2 lean About labels were not re-shot in this follow-up (already covered in the earlier uiux16 pass; the release build is unchanged).
 - No app-code or release-asset change in this pass; the published zips and source archive remain the ones recorded in [release/README.md](../release/README.md).
