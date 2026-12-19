@@ -83,7 +83,7 @@ class TestAudit5S3NoGlobals(HarnessTestCase):
         self.assertIn("全部分组", h.screen)
         # Overlay API and bitmap renderers are exposed too.
         self.assertIsNotNone(api.Overlays.overlay_style)
-        for name in ("draw_bitmap_list", "draw_bitmap_modal", "draw_bitmap_splash",
+        for name in ("draw_bitmap_list", "draw_bitmap_modal", "draw_bitmap_splash", "draw_bitmap_volume",
                      "draw_play_overlay", "draw_modern_overlay", "overlay_style"):
             self.assertEqual(h.eval("type(require('testapi').get().%s)" % name), "function")
 

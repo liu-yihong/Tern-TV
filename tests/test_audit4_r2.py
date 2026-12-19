@@ -2,8 +2,9 @@
 """AUDIT-4 R2: tv.lua local-variable headroom and the module split.
 
 Guards:
-  * config.lua, util.lua and the five feature modules (power, linecheck,
-    search, autoupdate, overlays) load on their own via require() in the
+  * config.lua, util.lua, the five feature modules (power, linecheck,
+    search, autoupdate, overlays) and the two renderer view modules
+    (modernview, retroview) load on their own via require() in the
     LuaJIT runtime the app uses, with no mpv/tv.lua needed;
   * pure helpers moved to util.lua keep their behaviour, and the module
     factories construct and expose the expected interfaces;
@@ -38,8 +39,8 @@ from lupa.luajit21 import LuaRuntime  # noqa: E402
 from lua_harness import DEFAULT_PLAYLIST, HarnessTestCase, lua_to_py, test_api  # noqa: E402
 from test_audit import FAST  # noqa: E402
 
-MODULES = ["config", "util", "power", "linecheck", "search", "autoupdate", "overlays"]
-FEATURE_MODULES = ["power", "linecheck", "search", "autoupdate", "overlays"]
+MODULES = ["config", "util", "power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview"]
+FEATURE_MODULES = ["power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview"]
 BASELINE_LINES = 4821
 
 
@@ -59,9 +60,11 @@ class TestAudit4R2Modules(unittest.TestCase):
             path = SRC_DIR / (name + ".lua")
             self.assertTrue(path.is_file(), "missing module src/%s.lua" % name)
             self.assertGreater(path.stat().st_size, 100, "src/%s.lua is unexpectedly empty" % name)
+            self.assertLessEqual(len(path.read_text(encoding="utf-8").splitlines()), 1200,
+                                 "src/%s.lua should stay at most 1200 lines" % name)
         lua = _runtime()
         rows = lua_to_py(lua.execute(
-            "local names = {'config','util','power','linecheck','search','autoupdate','overlays'}\n"
+            "local names = {'config','util','power','linecheck','search','autoupdate','overlays','retroview','modernview'}\n"
             "local out = {}\n"
             "for i, n in ipairs(names) do\n"
             "  local ok, mod = pcall(require, n)\n"
@@ -167,8 +170,8 @@ class TestAudit4R2Headroom(unittest.TestCase):
         lines = TV_LUA.read_text(encoding="utf-8").splitlines()
         self.assertLess(len(lines), BASELINE_LINES,
                         "AUDIT-4 R2: tv.lua must stay below the %d-line baseline" % BASELINE_LINES)
-        self.assertLessEqual(len(lines), 3500,
-                             "AUDIT-4 R2: tv.lua should stay clearly smaller after the split (got %d lines)" % len(lines))
+        self.assertLessEqual(len(lines), 2400,
+                             "AUDIT-4 R2/5: tv.lua should stay clearly smaller after the renderer split (got %d lines)" % len(lines))
 
     def test_tv_lua_compiles_with_thirty_extra_top_level_locals(self):
         src = TV_LUA.read_text(encoding="utf-8")
@@ -194,7 +197,7 @@ class TestAudit4R2TvWiring(HarnessTestCase):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
         loaded = lua_to_py(h.lua.execute(
             "local out = {}\n"
-            "for _, n in ipairs({'config','util','power','linecheck','search','autoupdate','overlays'}) do\n"
+            "for _, n in ipairs({'config','util','power','linecheck','search','autoupdate','overlays','retroview','modernview'}) do\n"
             "  out[n] = package.loaded[n] ~= nil\n"
             "end\n"
             "return out"))
