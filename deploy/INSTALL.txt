@@ -116,7 +116,8 @@ IN-APP UPDATES (uiux18+; docs/selfupdate.md)
     when build==current OR app/trial matched the current build (then removed),
     so a freshly trialled copy shows the update toast/resumes; a stray old
     marker without a matching trial is still ignored. Found by the real
-    uiux18→uiux19 rehearsal; awaiting uiux20 device verification.
+    uiux18→uiux19 rehearsal; verified fixed by the real uiux19→uiux20
+    device update PASS (evidence verification/uiux20-update-20261219/report.md).
   - Layout after the first update: base = ports/tern-tv (manual install);
     app/a and app/b hold complete app copies (no gate3a-mpv); gate3a-mpv is
     shared in base. State/settings/logs stay in ports/tern-tv. Trial: the stub
@@ -127,9 +128,8 @@ IN-APP UPDATES (uiux18+; docs/selfupdate.md)
     uiux20 is seq 20, both with min_seq still 18. uiux17 and older need one
     manual zip install; later releases update from the app. To test a prerelease, set TERN_UPDATE_URL to
     its tern-update.json URL.
-  - Release asset set (uiux18; same for published uiux19 and release-prepared uiux20 —
-    uiux20's final hashes are in its release notes/SHA256SUMS; uiux19's are in its
-    release notes/SHA256SUMS): full zip, full .sha256, lean zip, lean .sha256,
+  - Release asset set (uiux18; same for published uiux19 and uiux20 — both have
+    final hashes in their release notes/SHA256SUMS): full zip, full .sha256, lean zip, lean .sha256,
     SHA256SUMS, the reused old-name source archive
     (tern-tv-beta-20261218-uiux16-source.tar), and tern-update.json = 7
     uploaded + 2 auto source archives = 9 assets. Upload tern-update.json last
@@ -225,10 +225,10 @@ BUILD ON A PC
   and TERN_CONTACT override the honest "not provided yet" default text.
   Any placeholder left unfilled fails the build. Final uiux19 asset hashes are
   in the release notes and release/SHA256SUMS (uiux19 is PUBLISHED
-  2026-12-19T06:47:46Z, tag uiux19 = 8391504); uiux20 is release prepared —
-  awaiting publication, with its final hashes now in its release notes and
-  SHA256SUMS (not yet published; no uiux20 CI/device claim). Historical uiux18
-  hashes stay in the old release notes/SHA256SUMS entries.
+  2026-12-19T06:47:46Z, tag uiux19 = 8391504); uiux20 is PUBLISHED
+  2026-12-19T07:09:38Z (tag uiux20 = a52f332), with final hashes in its release
+  notes and SHA256SUMS. Historical uiux18 hashes stay in the old
+  release notes/SHA256SUMS entries.
 
 OPTIONAL HARDWARE DECODE (default OFF)
  设置 → 播放 → 硬件解码（实验） → 开, then restart Tern TV. The help line below
