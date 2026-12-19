@@ -199,12 +199,12 @@ class TestSplashFeedback(AuditTestCase):
         self.assertNotIn("准备就绪", texts, "splash kept drawing after dismiss")
 
     def test_appearance_rows_cycle_and_persist(self):
-        h = self.boot(DEFAULT_PLAYLIST, settings={"theme": "amber", "splash": "0", "timeout": 10},
+        h = self.boot(DEFAULT_PLAYLIST, settings={"theme": "amber", "splash": "1", "splash_detail": "0", "timeout": 10},
                       preload_script=BITMAP_RECORDER)
         open_settings(h, "appearance")
         self.assertIn("启动画面时长", bitmap_texts(h))
         self.assertIn("启动画面详情", bitmap_texts(h))
-        h.press("DOWN", 3)  # 主题 -> 扫描线 -> 启动画面 -> 启动画面时长
+        h.press("DOWN", 3)  # 主题 -> 扫描线 -> 启动画面 -> 启动画面时长 (simple mode)
         self.assertIn("← 1 秒 →", bitmap_texts(h))
         reset_bitmap_texts(h)
         h.press("RIGHT")
@@ -212,15 +212,15 @@ class TestSplashFeedback(AuditTestCase):
         self.assertIn("splash_seconds=2", h.read_home("settings.txt") or "")
         reset_bitmap_texts(h)
         h.press("DOWN")  # 启动画面详情
-        self.assertIn("← 开 →", bitmap_texts(h))
+        self.assertIn("← 关 →", bitmap_texts(h))
         self.assertIn("A 切换", "\n".join(bitmap_texts(h)), "toggle rows advertise A 切换")
         reset_bitmap_texts(h)
         h.press("A")
-        self.assertIn("← 关 →", bitmap_texts(h))
-        self.assertIn("splash_detail=0", h.read_home("settings.txt") or "")
+        self.assertIn("← 开 →", bitmap_texts(h))
+        self.assertIn("splash_detail=1", h.read_home("settings.txt") or "")
         reset_bitmap_texts(h)
         h.press("A")
-        self.assertIn("splash_detail=1", h.read_home("settings.txt") or "")
+        self.assertIn("splash_detail=0", h.read_home("settings.txt") or "")
         # The duration row is a value row: no A hint (A 确定 is for action rows only).
         reset_bitmap_texts(h)
         h.press("UP")
@@ -228,12 +228,14 @@ class TestSplashFeedback(AuditTestCase):
         for hint in ("A\n切换", "A\n确定", "A\n执行"):
             self.assertNotIn(hint.replace("\n", " "), text)
 
-    def test_modern_theme_still_omits_splash_rows(self):
+    def test_modern_theme_has_boot_rows_but_no_scanlines_or_simple_only_rows(self):
         h = self.boot(DEFAULT_PLAYLIST, settings={"theme": "modern", "splash": "0", "timeout": 10})
         open_settings(h, "appearance")
         text = plain(h.screen)
-        for missing in ("启动画面", "启动画面时长", "启动画面详情"):
-            self.assertNotIn(missing, text, "modern appearance has no bitmap splash")
+        for present in ("启动画面", "退出动画", "开关机音效"):
+            self.assertIn(present, text, "modern appearance shares the boot rows")
+        for missing in ("扫描线", "启动画面时长", "启动画面详情"):
+            self.assertNotIn(missing, text, "modern off mode hides retro/simple-only rows")
 
 if __name__ == "__main__":
     unittest.main()

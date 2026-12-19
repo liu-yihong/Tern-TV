@@ -5,19 +5,28 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261222-uiux20-full.zip and ...-lean.zip. The build id is
+  e.g. tern-tv-beta-20261223-uiux21-full.zip and ...-lean.zip. The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
+  UIUX21 PRE-BUILD: this tree implements LAUNCH-ABOUT-MUTE — L2+R2 mute
+  chord/OSD/badge/hints, five-theme boot animations (speed/frequency,
+  TERN_SPLASH_MS=0/simple fallback), on-device boot/quit sounds default off,
+  four-tab About (概览/系统/许可/致谢: QR, LICENSE/SOURCE viewer, diagnostics,
+  credits, replay), quit dialog/goodbye and settings migration (启动画面/
+  开机动画速度/开机动画频率/退出动画/开关机音效). No uiux21 zip, hashes,
+  tern-update.json or SHA256SUMS lines exist yet; uiux20 (seq 20) remains the
+  latest published release. Design guide: LAUNCH-ABOUT-MUTE.md.
+
 ZIP LAYOUT
   ports/tern-tv/            app code, fonts, licences, fonts.conf, tern.gptk,
                             fallback.conf, update_sources.sh, THIRD_PARTY.md,
                             VERSION, run.sh, selfupdate.sh (in-app update, uiux18+)
-  ports/tern-tv/VERSION     generated per build: build=<requested id>, seq=20,
-                            version=2026.12.22, label=uiux20, commit=<git/TERN_COMMIT>
-                            (uiux19 was seq=19 / 2026.12.21 / uiux19;
+  ports/tern-tv/VERSION     generated per build: build=<requested id>, seq=21,
+                            version=2026.12.23, label=uiux21, commit=<git/TERN_COMMIT>
+                            (uiux20 was seq=20 / 2026.12.22 / uiux20; uiux19 was seq=19 / 2026.12.21 / uiux19;
                             uiux18 was seq=18 / 2026.12.20 / uiux18)
   ports/tern-tv/run.sh      slot-aware real launcher (from deploy/tern-tv.sh)
   ports/tern-tv/selfupdate.sh  update download/verify/stage CLI (check|fetch|

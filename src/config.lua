@@ -32,10 +32,10 @@ Config.SHOW = 15
 Config.BUFFER_SWITCH_SECONDS = tonumber(os.getenv("TERN_BUFFER_TIMEOUT")) or 12
 Config.BUFFER_LONG_SECONDS = tonumber(os.getenv("TERN_BUFFER_LONG_TIMEOUT")) or 60
 Config.STABLE_RESET_SECONDS = tonumber(os.getenv("TERN_STABLE_RESET_SECONDS")) or 30
-Config.APP_VERSION = "2026.12.22"
-Config.APP_BUILD = "uiux20"
+Config.APP_VERSION = "2026.12.23"
+Config.APP_BUILD = "uiux21"
 -- Numeric sequence used only for update comparisons (never compare build strings).
-Config.APP_SEQ = 20
+Config.APP_SEQ = 21
 Config.UPDATE_URL = os.getenv("TERN_UPDATE_URL") or "https://github.com/liu-yihong/Tern-TV/releases/latest/download/tern-update.json"
 Config.CACHE_VERSION = 2
 Config.BITMAP_ID = 55
@@ -103,9 +103,21 @@ Config.BITRATE_NAMES = { [1000000] = "1 Mbps", [2500000] = "2.5 Mbps", [5000000]
 -- Internal ids stay quality/smooth for saved settings; the UI asks 关/开 now.
 Config.DECODE_ORDER = { "quality", "smooth" }
 Config.DECODE_NAMES = { quality = "关", smooth = "开" }
-Config.SETTINGS_TOGGLE_IDS = { auto_failover = true, show_numbers = true, goodlines = true, scanlines = true, splash = true, splash_detail = true, channel_banner = true, play_info = true, hwdec = true, play_hints = true, auto_update = true, volume_level = true, listen_only = true, app_update_check = true }
+Config.SETTINGS_TOGGLE_IDS = { auto_failover = true, show_numbers = true, goodlines = true, scanlines = true, splash = true, splash_detail = true, channel_banner = true, play_info = true, hwdec = true, play_hints = true, auto_update = true, volume_level = true, listen_only = true, app_update_check = true, quit_anim = true }
 Config.SPLASH_SECONDS_ORDER = { 1, 2, 3, 5 }
 Config.SPLASH_SECONDS_NAMES = { [1] = "1 秒", [2] = "2 秒", [3] = "3 秒", [5] = "5 秒" }
+
+-- LAUNCH-ABOUT-MUTE boot/quit animations and sounds.  boot_anim replaces the
+-- old splash on/off choice; legacy splash/splash_seconds/splash_detail remain
+-- readable for migration and for the 简洁 (today's card) mode.
+Config.BOOT_ANIM_ORDER = { "anim", "simple", "off" }
+Config.BOOT_ANIM_NAMES = { anim = "开机动画", simple = "简洁", off = "关" }
+Config.BOOT_SPEED_ORDER = { "fast", "standard", "retro" }
+Config.BOOT_SPEED_NAMES = { fast = "快", standard = "标准", retro = "怀旧" }
+Config.BOOT_FREQ_ORDER = { "always", "daily" }
+Config.BOOT_FREQ_NAMES = { always = "每次", daily = "每天第一次" }
+Config.BOOT_SOUND_ORDER = { "off", "boot", "quit", "both" }
+Config.BOOT_SOUND_NAMES = { off = "关", boot = "仅开机", quit = "仅退出", both = "开机和退出" }
 
 -- On-screen keyboard rows (search / add-source), shared by modern and retro.
 Config.SOURCE_KB_ROWS = {

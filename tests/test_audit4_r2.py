@@ -39,8 +39,8 @@ from lupa.luajit21 import LuaRuntime  # noqa: E402
 from lua_harness import DEFAULT_PLAYLIST, HarnessTestCase, lua_to_py, test_api  # noqa: E402
 from test_audit import FAST  # noqa: E402
 
-MODULES = ["config", "util", "power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview", "selfupdate"]
-FEATURE_MODULES = ["power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview", "selfupdate"]
+MODULES = ["config", "util", "power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview", "selfupdate", "about", "bootinfo", "credits", "qr_repo", "bootconfig", "bootseq", "bootsound", "bootmodern", "bootanim", "quit", "volume"]
+FEATURE_MODULES = ["power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview", "selfupdate", "bootseq", "bootsound", "bootmodern", "bootanim", "quit", "volume"]
 BASELINE_LINES = 4821
 
 
@@ -64,7 +64,7 @@ class TestAudit4R2Modules(unittest.TestCase):
                                  "src/%s.lua should stay at most 1200 lines" % name)
         lua = _runtime()
         rows = lua_to_py(lua.execute(
-            "local names = {'config','util','power','linecheck','search','autoupdate','overlays','retroview','modernview','selfupdate'}\n"
+            "local names = {'config','util','power','linecheck','search','autoupdate','overlays','retroview','modernview','selfupdate','about','bootinfo','credits','qr_repo','bootconfig','bootseq','bootsound','bootmodern','bootanim','quit','volume'}\n"
             "local out = {}\n"
             "for i, n in ipairs(names) do\n"
             "  local ok, mod = pcall(require, n)\n"
@@ -221,7 +221,9 @@ class TestAudit4R2TvWiring(HarnessTestCase):
             "  out[n] = package.loaded[n] ~= nil\n"
             "end\n"
             "return out"))
-        for name in MODULES:
+        # about/bootinfo/credits/qr_repo are lazy-loaded by the About screens;
+        # the core modules below are the ones tv.lua boot must load.
+        for name in MODULES[:10]:
             self.assertTrue(loaded.get(name), "tv.lua boot did not load src/%s.lua" % name)
         # AUDIT-5 S3: tv.lua keeps its renderers/scaffolding local; the harness
         # reaches them through src/testapi.lua, never through globals.

@@ -386,7 +386,10 @@ class TestUX1HintBars(AuditTestCase):
                       "UX1: playback hint bar must list L2/R2 音量; items=[%s]" % joined)
         row = [it["text"] for it in ass_items(h.screen) if not it["shape"] and it["pos"] and it["pos"][1] >= 700]
         self.assertIn("L2/R2", row, "UX1: L2/R2 key not visible in the playback hint row %r" % row)
-        self.assertIn("音量", row, "UX1: 音量 label not visible in the playback hint row %r" % row)
+        self.assertTrue(any("音量" in t for t in row),
+                        "UX1: 音量 label not visible in the playback hint row %r" % row)
+        self.assertTrue(any("同按 静音" in t for t in row),
+                        "LAUNCH-ABOUT-MUTE: 同按 静音 not visible in the playback hint row %r" % row)
 
     def test_retro_playback_hint_strip_also_lists_volume_without_truncation(self):
         # UX1 applies to both playback renderers: the retro themes share

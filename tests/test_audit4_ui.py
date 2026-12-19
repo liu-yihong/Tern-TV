@@ -340,15 +340,19 @@ class TestUXPSplashNoFakeProgress(AuditTestCase):
                 self.assertEqual(top_gap, bottom_gap, "UX-V: splash card should be vertically centred")
                 h.cleanup()
 
-    def test_modern_has_no_splash_progress_decoration(self):
-        # Modern theme intentionally skips the splash; the list appears directly.
+    def test_modern_legacy_fixture_shows_simple_splash_without_fake_progress(self):
+        # LAUNCH-ABOUT-MUTE: modern themes now also get the simple (legacy)
+        # card; no fake progress decoration, and the list follows after 1 s.
         h = self.boot(DEFAULT_PLAYLIST,
                       settings={"theme": "modern", "timeout": 10, "splash_seconds": "1", "splash_detail": "1"},
                       env={"TERN_SPLASH_MS": None}, preload_script=SPLASH_RECORDER)
         text = plain(h.screen)
-        self.assertIn("全部分组", text)
+        self.assertIn("读取设置", text)
+        self.assertIn("按任意键立即进入", text)
         self.assertNotIn("启动进度", text)
         self.assertNotIn("100%", text)
+        h.advance(1.1)
+        self.assertIn("全部分组", plain(h.screen))
         h.cleanup()
 
 

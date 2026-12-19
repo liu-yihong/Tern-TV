@@ -128,7 +128,8 @@ local ov = mp.create_osd_overlay("ass-events")
 ov.res_x = Config.W; ov.res_y = Config.H; ov.z = 10
 local vol_ov = mp.create_osd_overlay("ass-events")
 vol_ov.res_x = Config.W; vol_ov.res_y = Config.H; vol_ov.z = 12
-local settings = { theme = "modern", timeout = 20, goodlines = true, show_numbers = true, row_mode = "channel", scanlines = false, splash = true, splash_seconds = 1, splash_detail = true, hide_groups = "", start_mode = "resume", channel_banner = true, play_hints = "on", volume_scope = "play", auto_failover = true, aspect = "keep", bitrate = 0, decode = "quality", play_info = "off", hwdec = false, sleep_timer = 0, auto_update = false, volume_level = false, listen_only = false, sleep_end = "stop", app_update_check = true, volume = 80, source = "" }
+local settings = { theme = "modern", timeout = 20, goodlines = true, show_numbers = true, row_mode = "channel", scanlines = false, splash = true, splash_seconds = 1, splash_detail = true, hide_groups = "", start_mode = "resume", channel_banner = true, play_hints = "on", volume_scope = "play", auto_failover = true, aspect = "keep", bitrate = 0, decode = "quality", play_info = "off", hwdec = false, sleep_timer = 0, auto_update = false, volume_level = false, listen_only = false, sleep_end = "stop", app_update_check = true, boot_anim = "anim", boot_speed = "standard", boot_freq = "always", quit_anim = true, boot_sound = "off", volume = 80, source = "" }
+local saw_splash, saw_splash_detail, saw_splash_seconds, saw_boot_anim = false, false, false, false
 do
   local f = io.open(Config.SETTINGS_PATH, "r")
   if f then
@@ -142,9 +143,14 @@ do
       elseif k == "show_numbers" then settings.show_numbers = (v == "1" or v == "true")
       elseif k == "row_mode" then settings.row_mode = v
       elseif k == "scanlines" then settings.scanlines = (v == "1" or v == "true")
-      elseif k == "splash" then settings.splash = (v == "1" or v == "true")
-      elseif k == "splash_seconds" then settings.splash_seconds = tonumber(v) or settings.splash_seconds
-      elseif k == "splash_detail" then settings.splash_detail = (v == "1" or v == "true")
+      elseif k == "splash" then settings.splash = (v == "1" or v == "true"); saw_splash = true
+      elseif k == "splash_seconds" then settings.splash_seconds = tonumber(v) or settings.splash_seconds; saw_splash_seconds = true
+      elseif k == "splash_detail" then settings.splash_detail = (v == "1" or v == "true"); saw_splash_detail = true
+      elseif k == "boot_anim" then settings.boot_anim = v; saw_boot_anim = true
+      elseif k == "boot_speed" then settings.boot_speed = v
+      elseif k == "boot_freq" then settings.boot_freq = v
+      elseif k == "quit_anim" then settings.quit_anim = (v == "1" or v == "true")
+      elseif k == "boot_sound" then settings.boot_sound = v
       elseif k == "hide_groups" then settings.hide_groups = v
       elseif k == "start_mode" then settings.start_mode = v
       elseif k == "channel_banner" then settings.channel_banner = (v == "1" or v == "true")
@@ -181,9 +187,8 @@ if settings.hwdec ~= true then settings.hwdec = false end
 -- explicit "0" (lean zip / gate3a-mpv missing) disables hardware decode in the UI.
 local HWDEC_BUNDLE_ABSENT = (os.getenv("TERN_HWDEC_BUNDLE") == "0")
 local EDITION_LABEL = HWDEC_BUNDLE_ABSENT and "精简版" or "完整版"
-if settings.splash_seconds ~= 1 and settings.splash_seconds ~= 2 and settings.splash_seconds ~= 3 and settings.splash_seconds ~= 5 then settings.splash_seconds = 1 end
-if settings.splash_detail ~= true then settings.splash_detail = false end
-local render, SettingsKit, ModernUI, SelfUpdate
+require("bootconfig").apply(settings, { boot_anim = saw_boot_anim, splash = saw_splash, splash_detail = saw_splash_detail, splash_seconds = saw_splash_seconds })
+local render, SettingsKit, ModernUI, SelfUpdate, BootAnim, Quit, BootSeq, BootSound, BootModern, Volume
 
 -- AUDIT-4 R2: shared context for the feature modules.  Tables are shared;
 -- callbacks are attached after their definitions below (late-bound via Ctx).
@@ -294,16 +299,12 @@ local function save_settings()
     "listen_only=" .. (settings.listen_only and "1" or "0"),
     "app_update_check=" .. (settings.app_update_check and "1" or "0"),
     "sleep_end=" .. tostring(settings.sleep_end or "stop"),
+    "boot_anim=" .. tostring(settings.boot_anim or "anim"), "boot_speed=" .. tostring(settings.boot_speed or "standard"),
+    "boot_freq=" .. tostring(settings.boot_freq or "always"), "quit_anim=" .. (settings.quit_anim and "1" or "0"),
+    "boot_sound=" .. tostring(settings.boot_sound or "off"),
     "volume=" .. tostring(settings.volume), "source=" .. tostring(settings.source or ""),
   }
-  Util.write_atomic(Config.SETTINGS_PATH, table.concat(lines, "\n") .. "\n")
-end
-local function schedule_settings_save(delay)
-  state.volumeSaveSeq = state.volumeSaveSeq + 1
-  local seq = state.volumeSaveSeq
-  mp.add_timeout(delay or 2.0, function()
-    if state.volumeSaveSeq == seq then save_settings() end
-  end)
+  return Util.write_atomic(Config.SETTINGS_PATH, table.concat(lines, "\n") .. "\n")
 end
 -- Modern-theme ASS chrome: flat ASS vector shapes behind the existing text.
 -- Retro themes have their bitmap frames; this is only for settings.theme == modern.
@@ -562,10 +563,19 @@ local function settings_rows(tab)
     if Config.THEMES[settings.theme] then
       add("scanlines", "扫描线", settings.scanlines and "开" or "关", "在复古画面上叠加扫描线效果。")
     end
-    if Config.THEMES[settings.theme] and settings.theme ~= "mono" then
-      add("splash", "启动画面", settings.splash and "开" or "关", "启动时先显示 Tern TV 画面，按任意键可立即进入。")
+    add("boot_anim", "启动画面", Config.BOOT_ANIM_NAMES[settings.boot_anim] or "开机动画", "启动时播放主题开机动画；简洁为原启动画面。")
+    if settings.boot_anim == "anim" then
+      add("boot_speed", "开机动画速度", Config.BOOT_SPEED_NAMES[settings.boot_speed] or "标准", "开机动画速度：快 / 标准 / 怀旧。")
+      add("boot_freq", "开机动画频率", Config.BOOT_FREQ_NAMES[settings.boot_freq] or "每次", "开机动画频率：每次或每天第一次。")
+    elseif settings.boot_anim == "simple" then
       add("splash_seconds", "启动画面时长", Config.SPLASH_SECONDS_NAMES[tonumber(settings.splash_seconds) or 1] or "1 秒", "启动画面停留的时间；按任意键可以立即进入，无需等待。")
       add("splash_detail", "启动画面详情", settings.splash_detail and "开" or "关", "在启动画面显示读取设置、节目源、频道和恢复步骤。")
+    end
+    add("quit_anim", "退出动画", settings.quit_anim and "开" or "关", "退出时播放主题告别动画。")
+    add("boot_sound", "开关机音效", Config.BOOT_SOUND_NAMES[settings.boot_sound] or "关", "开关机音效：仅在本主题动画播放时发声。")
+    if settings.boot_anim == "off" and not settings.quit_anim then
+      rows[#rows].dim = true
+      rows[#rows].note = "（需先开启动画）"
     end
     add("channel_banner", "频道名牌", settings.channel_banner and "开" or "关", "切换频道时在左上角短暂显示频道名和线路。")
     add("play_hints", "操作提示", Config.HINT_MODE_NAMES[settings.play_hints] or "开", "播放时在底部显示按钮提示；SELECT 也会控制它。")
@@ -609,7 +619,12 @@ local function settings_change(id, dir)
   elseif id == "goodlines" then settings.goodlines = not settings.goodlines; state.settingsMsg = "记忆可用线路: " .. (settings.goodlines and "开" or "关")
   elseif id == "theme" then settings.theme = Util.settings_cycle(Config.THEME_ORDER, settings.theme, dir); state.settingsMsg = "主题: " .. tostring(Config.THEME_NAMES[settings.theme])
   elseif id == "scanlines" then settings.scanlines = not settings.scanlines; state.settingsMsg = "扫描线: " .. (settings.scanlines and "开" or "关")
-  elseif id == "splash" then settings.splash = not settings.splash; state.settingsMsg = "启动画面: " .. (settings.splash and "开" or "关")
+  elseif id == "boot_anim" then settings.boot_anim = Util.settings_cycle(Config.BOOT_ANIM_ORDER, settings.boot_anim, dir); settings.splash = settings.boot_anim ~= "off"; state.settingsMsg = "启动画面: " .. tostring(Config.BOOT_ANIM_NAMES[settings.boot_anim] or settings.boot_anim)
+  elseif id == "boot_speed" then settings.boot_speed = Util.settings_cycle(Config.BOOT_SPEED_ORDER, settings.boot_speed, dir); state.settingsMsg = "开机动画速度: " .. tostring(Config.BOOT_SPEED_NAMES[settings.boot_speed])
+  elseif id == "boot_freq" then settings.boot_freq = Util.settings_cycle(Config.BOOT_FREQ_ORDER, settings.boot_freq, dir); state.settingsMsg = "开机动画频率: " .. tostring(Config.BOOT_FREQ_NAMES[settings.boot_freq])
+  elseif id == "quit_anim" then settings.quit_anim = not settings.quit_anim; state.settingsMsg = "退出动画: " .. (settings.quit_anim and "开" or "关")
+  elseif id == "boot_sound" then settings.boot_sound = Util.settings_cycle(Config.BOOT_SOUND_ORDER, settings.boot_sound, dir); state.settingsMsg = "开关机音效: " .. tostring(Config.BOOT_SOUND_NAMES[settings.boot_sound])
+  elseif id == "splash" then settings.splash = not settings.splash; settings.boot_anim = settings.splash and ((settings.splash_detail == false) and "simple" or "anim") or "off"; state.settingsMsg = "启动画面: " .. (settings.splash and "开" or "关")
   elseif id == "splash_seconds" then settings.splash_seconds = Util.settings_cycle(Config.SPLASH_SECONDS_ORDER, settings.splash_seconds, dir); state.settingsMsg = "启动画面时长: " .. (Config.SPLASH_SECONDS_NAMES[tonumber(settings.splash_seconds) or 1] or tostring(settings.splash_seconds) .. " 秒")
   elseif id == "splash_detail" then settings.splash_detail = not settings.splash_detail; state.settingsMsg = "启动画面详情: " .. (settings.splash_detail and "开" or "关")
   elseif id == "channel_banner" then settings.channel_banner = not settings.channel_banner; state.settingsMsg = "频道名牌: " .. (settings.channel_banner and "开" or "关")
@@ -666,6 +681,8 @@ do
 end
 
 render = function()
+  if state.goodbye and Quit and Quit.draw_goodbye() then return end
+  if state.bootanim and BootAnim and BootAnim.draw() then return end
   if state.playing then
     bitmap_remove()
     pcall(function() ov:remove() end)
@@ -817,6 +834,7 @@ end
 local function fail_list(msg, reason)
   local row = state.playRow
   state.playing = false; state.stopping = false; state.loaded = false
+  if Quit then Quit.watch_stop() end
   state.sleepSeq = state.sleepSeq + 1
   state.sleepDeadline = nil
   state.sleepWarn = false
@@ -883,6 +901,7 @@ play_line = function(row, li, isSameLineRetry)
   local ci = row.lines[li]; local ch = ci and channels[ci]
   if not ch then fail_list("没有可用线路", "error"); return end
   local was_playing = state.playing
+  if Quit and not was_playing then Quit.watch_start() end
   state.lineIdx = li; state.playRow = row
   state.playing = true; state.stopping = false; state.loaded = false
   state.retrySameLine = isSameLineRetry and true or false
@@ -1043,9 +1062,9 @@ local function play_by_key(key, line, group)
   return true
 end
 
-local function maybe_auto_start()
+local function maybe_auto_start(force)
   if not state.auto_start then return end
-  if state.playing or state.splash or (state.selfUpdate and state.selfUpdate.dialog) or state.confirm or state.fail or state.settings or state.sourcePicker or state.about or state.menu or state.picker or state.groups or state.tabPicker or state.sourceAdd or state.search then return end
+  if not force and (state.playing or state.splash or (state.selfUpdate and state.selfUpdate.dialog) or state.confirm or state.fail or state.settings or state.sourcePicker or state.about or state.menu or state.picker or state.groups or state.tabPicker or state.sourceAdd or state.search) then return end
   state.auto_start = false
   local rows = currentRows()
   if #rows > 0 then
@@ -1095,6 +1114,7 @@ end
 local function finish_stop()
   if not state.playing and not state.stopping then return end
   state.playing = false; state.stopping = false; state.loaded = false
+  if Quit then Quit.watch_stop() end
   state.sleepSeq = state.sleepSeq + 1
   state.sleepDeadline = nil
   state.sleepWarn = false
@@ -1219,22 +1239,6 @@ local function zap(dir)
       state.zapPending = nil
     end
   end)
-end
-
-local function change_volume(delta)
-  mp.commandv("add", "volume", tostring(delta))
-  local v = mp.get_property_number("volume") or 0
-  v = math.max(0, math.min(100, math.floor(v + 0.5)))
-  mp.set_property_number("volume", v)
-  settings.volume = v; schedule_settings_save(2.0)
-  local msg = "音量 " .. string.format("%d%%", v)
-  local show = state.playing or settings.volume_scope == "both"
-  if show then
-    show_volume_osd(v)
-    log("play message: " .. msg .. " update=true")
-  else
-    Overlays.toast(msg)
-  end
 end
 
 local function toggle_pause()
@@ -1384,8 +1388,8 @@ local function on_play_key(k)
     state.bench_zap = Util.uptime_ms()
     zap(k == "l" and -1 or 1); return true end
   if k == "f" then toggle_fav(); return true end
-  if k == "v" then change_volume(-5); return true end
-  if k == "b" then change_volume(5); return true end
+  if k == "v" then Volume.volume_key("v"); return true end
+  if k == "b" then Volume.volume_key("b"); return true end
   return false
 end
 
@@ -1507,6 +1511,7 @@ local function settings_key(k)
         settings.theme = "modern"; settings.timeout = 20; settings.goodlines = true; settings.show_numbers = true; settings.row_mode = "channel"; settings.scanlines = false; settings.splash = true; settings.splash_seconds = 1; settings.splash_detail = true
         settings.hide_groups = ""; settings.start_mode = "resume"; settings.channel_banner = true; settings.play_hints = "on"; settings.volume_scope = "play"
         settings.auto_failover = true; settings.aspect = "keep"; settings.bitrate = 0; settings.decode = "quality"; settings.play_info = "off"; settings.hwdec = false; settings.sleep_timer = 0; settings.auto_update = false; settings.volume_level = false; settings.listen_only = false; settings.sleep_end = "stop"; settings.app_update_check = true
+        settings.boot_anim = "anim"; settings.boot_speed = "standard"; settings.boot_freq = "always"; settings.quit_anim = true; settings.boot_sound = "off"
         state.help = false; state.help_pending = false; state.stats = false; state.statsData = nil
         rebuild_row_mode(); save_settings(); apply_playback_options(); state.settingsMsg = "已恢复默认设置"; log("settings reset")
         if state.settings then state.settings.tab = "play"; state.settings.index = 1; state.settings.top = 1 end
@@ -1599,9 +1604,9 @@ local function menu_key(k)
     elseif item == "设置" then
       new_settings_state("play"); render()
     elseif item == "关于" then
-      state.about = true; render()
+      require("about").open(Ctx); render()
     elseif item == "退出" then
-      state.confirm = { title = "退出 Tern TV？", text = "", cancel_label = "继续看", ok_label = "退出", index = 1, on_ok = function() log("quit from menu"); save_settings(); Power.set_backlight_off(false); mp.command("quit") end }
+      Quit.open_dialog("menu")
       render()
     end
     return
@@ -2015,6 +2020,8 @@ local function selfupdate_key(k)
 end
 
 local function key_handler(k)
+  if state.goodbye then if Quit then Quit.goodbye_key(k) end; return end
+  if state.bootanim and BootAnim and BootAnim.key(k) then return end
   -- AUDIT-4 UX-K: B remains the one immediate action while the listen-only
   -- screen is dark (and while the sleep warning is showing): stopping is safe
   -- and its stop path restores the screen.  Every other key is consumed below.
@@ -2046,9 +2053,7 @@ local function key_handler(k)
   if state.settings then settings_key(k); return end
   if state.sourcePicker then source_key(k); return end
   if state.about then
-    if k == "c" or k == "ENTER" then
-      SelfUpdate.manual_check(true)
-    elseif k == "x" or k == "q" then state.about = nil; render() end
+    require("about").key(Ctx, k)
     return
   end
   if state.menu then menu_key(k); return end
@@ -2066,7 +2071,7 @@ local function key_handler(k)
     elseif k == "c" or k == "ENTER" then
       if fr.index == 1 then AutoUpdate.start_recommended_download()
       elseif fr.index == 2 then open_add_source()
-      else state.confirm = { title = "退出 Tern TV？", text = "", cancel_label = "继续看", ok_label = "退出", index = 1, on_ok = function() log("quit from menu"); save_settings(); mp.command("quit") end }; render() end
+      else Quit.open_dialog("firstrun"); render() end
     elseif k == "p" then open_add_source()
     end
     return
@@ -2092,8 +2097,8 @@ local function key_handler(k)
   elseif k == "l" then page_move(-1)
   elseif k == "r" then page_move(1)
   elseif k == "p" then open_picker()
-  elseif k == "v" then change_volume(-5)
-  elseif k == "b" then change_volume(5)
+  elseif k == "v" then Volume.volume_key("v")
+  elseif k == "b" then Volume.volume_key("b")
   elseif k == "q" then state.menu = { index = 1 }; log("menu open"); render()
   elseif k == "z" then open_tab_picker()
   elseif k == "x" then -- B on the root list: no-op
@@ -2191,6 +2196,7 @@ mp.register_event("playback-restart", function(e)
     state.help_pending = false
     Overlays.show_play_help()
   end
+  if BootAnim then BootAnim.on_playback_restart() end
 end)
 
 mp.observe_property("paused-for-cache", "bool", function(_, val)
@@ -2296,6 +2302,19 @@ Ctx.save_playback_state = save_playback_state
 -- the first render.  The module owns state.selfUpdate and the staged update files.
 SelfUpdate = require("selfupdate").new(Ctx)
 Ctx.SelfUpdate = SelfUpdate
+-- LAUNCH-ABOUT-MUTE: boot animation, quit/goodbye and mute wiring.  These are
+-- constructed after every late-bound callback above and before the first render.
+BootSeq = require("bootseq").new(Ctx)
+BootModern = require("bootmodern").new(Ctx)
+BootSound = require("bootsound").new(Ctx)
+BootAnim = require("bootanim").new(Ctx)
+Quit = require("quit").new(Ctx)
+Volume = require("volume").new(Ctx)
+Ctx.BootSeq, Ctx.BootModern, Ctx.BootSound, Ctx.BootAnim, Ctx.Quit, Ctx.volume = BootSeq, BootModern, BootSound, BootAnim, Quit, Volume
+Ctx.quit_app = function(reason) return Quit.quit_app(reason) end
+Ctx.boot_setup = function() new_settings_state("play"); render() end
+Ctx.start_auto_play = function() maybe_auto_start(true) end
+Ctx.after_reveal = function() if state.playing then draw_play_overlay() end end
 -- AUDIT-5 S2: clear the list when the last source is deleted (linksources).
 Ctx.clear_channels = function()
   allChannels = {}; channels = {}; allRows = {}; tabs = lib.tabs({})
@@ -2308,7 +2327,8 @@ require("testapi").register({ state = state, settings = settings, SettingsKit = 
   draw_bitmap_list = draw_bitmap_list, draw_bitmap_modal = draw_bitmap_modal, draw_bitmap_splash = draw_bitmap_splash, draw_bitmap_volume = draw_bitmap_volume, draw_play_overlay = draw_play_overlay, draw_modern_overlay = draw_modern_overlay,
   draw_play_stats = draw_play_stats, draw_modern_volume_osd = draw_modern_volume_osd, draw_volume_osd = draw_volume_osd, show_volume_osd = show_volume_osd, overlay_style = overlay_style, add_overlay_box = add_overlay_box, play_help_text = play_help_text, toggle_play_info = toggle_play_info, toggle_play_help = toggle_play_help,
   show_channel_banner = show_channel_banner, toggle_fav = toggle_fav, play_line = play_line, try_next_line = try_next_line, build_log_view = build_log_view, source_add_submit = source_add_submit, update_all_sources = update_all_sources, open_add_source = open_add_source,
-  Overlays = Overlays, AutoUpdate = AutoUpdate, SelfUpdate = SelfUpdate, get_channels = function() return channels end, get_rows = function() return allRows end, currentRows = currentRows })
+  Overlays = Overlays, AutoUpdate = AutoUpdate, SelfUpdate = SelfUpdate, BootAnim = BootAnim, Quit = Quit, Volume = Volume,
+  BootSeq = BootSeq, BootModern = BootModern, BootSound = BootSound, get_channels = function() return channels end, get_rows = function() return allRows end, currentRows = currentRows })
 
 mp.set_property_number("volume", settings.volume)
 apply_playback_options()
@@ -2330,12 +2350,11 @@ end
 log("Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ") start — source=" .. Config.PLAYLIST .. " channels=" .. #channels .. " rows=" .. #allRows .. " tabs=" .. #tabs .. " timeout=" .. tostring(settings.timeout) .. " theme=" .. tostring(settings.theme))
 -- An update restart skips the splash and resumes the channel after the first render.
 local update_restart = SelfUpdate.pending_restart()
--- Splash duration is a user setting (1/2/3/5 s; default 1 s).  TERN_SPLASH_MS
--- still overrides it for tests and device automation (0 = no visible wait).
-do
-local env_splash_ms = os.getenv("TERN_SPLASH_MS")
-local splash_ms = tonumber(env_splash_ms) or ((tonumber(settings.splash_seconds) or 1) * 1000)
-if settings.splash and not update_restart and settings.theme ~= "modern" and settings.theme ~= "mono" then
+local boot_mode = (not update_restart) and BootAnim.want_boot() or "off"
+if boot_mode == "simple" and settings.theme ~= "modern" then
+  -- Legacy 简洁 card (retro themes; TERN_SPLASH_MS=0 is handled by want_boot).
+  local env_splash_ms = os.getenv("TERN_SPLASH_MS")
+  local splash_ms = tonumber(env_splash_ms) or ((tonumber(settings.splash_seconds) or 1) * 1000)
   state.splash = true
   state.splashStarted = Util.uptime_ms()
   state.splashMs = math.max(0, splash_ms)
@@ -2351,7 +2370,8 @@ if settings.splash and not update_restart and settings.theme ~= "modern" and set
     mp.add_timeout(0.08, splash_tick)
   end
   mp.add_timeout(0.08, splash_tick)
-end
+elseif boot_mode == "anim" or boot_mode == "simple" then
+  BootAnim.start(boot_mode, { auto = settings.start_mode == "auto" and not update_restart })
 end
 state.auto_start = (settings.start_mode == "auto")
 if status.jit_off then
@@ -2370,9 +2390,11 @@ end
 do
   local boot_render_t0 = Util.uptime_ms()
   render()
-  log(string.format("[bench] startup: %d ms since script load; render %d ms", Util.uptime_ms() - Util.BOOT_UPTIME_MS, Util.uptime_ms() - boot_render_t0))
+  state.boot_ms = math.floor(Util.uptime_ms() - Util.BOOT_UPTIME_MS)
+  log(string.format("[bench] startup: %d ms since script load; render %d ms", state.boot_ms, Util.uptime_ms() - boot_render_t0))
 end
 SelfUpdate.on_started()
-if settings.start_mode == "auto" then mp.add_timeout(0.35, maybe_auto_start) end
+if BootAnim.active() then BootAnim.after_first_frame() end
+if settings.start_mode == "auto" and not BootAnim.active() then mp.add_timeout(0.35, maybe_auto_start) end
 if settings.auto_update then mp.add_timeout(1.5, AutoUpdate.run) end
 if os.getenv("TERN_SELFUPDATE_AUTOCHECK") ~= "0" then mp.add_timeout(15, SelfUpdate.maybe_auto_check) end

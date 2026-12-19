@@ -8,6 +8,8 @@ if [ -z "${TERN_GAMEDIR:-}" ] && [ -d "/roms/ports/tern-tv" ]; then GAMEDIR="/ro
 APP_DIR="${TERN_APP_DIR:-$GAMEDIR}"
 LOGFILE="$GAMEDIR/launcher.log"
 set -o pipefail
+PREV_START="$(head -n 1 "$LOGFILE" 2>/dev/null | cut -c1-14)"
+export TERN_LAST_RUN="$PREV_START"
 echo "$(date '+%m-%d %H:%M:%S') === Tern TV Start: $(date) ===" > "$LOGFILE" 2>/dev/null || LOGFILE="/dev/null"
 
 source /etc/profile 2>>"$LOGFILE"
@@ -74,6 +76,7 @@ if [ -z "$GPK_BIN" ] && [ -x /usr/bin/gptokeyb ]; then
     echo "$(date '+%m-%d %H:%M:%S') WARN: using firmware gptokeyb (BACK may crash it)" >> "$LOGFILE"
 fi
 echo "$(date '+%m-%d %H:%M:%S') gptokeyb_bin=$GPK_BIN" >> "$LOGFILE"
+export TERN_GPTOKEYB="$GPK_BIN"
 GPK_SUP_PID=""
 # AUDIT-3 P1: if mpv crashed while listen-only had the screen off, the app left
 # $GAMEDIR/.backlight_saved behind.  Restore that brightness in every exit path
@@ -168,6 +171,7 @@ while true; do
     else
         MPV_BIN="$MPV_STOCK"; HW_OPT="--hwdec=no"; export LD_LIBRARY_PATH="$STOCK_LD_LIBRARY_PATH"
     fi
+    export TERN_MPV_BIN="$MPV_BIN"
     echo "$(date '+%m-%d %H:%M:%S') --- mpv start: $(date) mode=$([ "$USE_HW" = 1 ] && echo hw || echo stock) bin=$MPV_BIN ---" >> "$LOGFILE"
     "$MPV_BIN" --no-config --idle=yes --force-window=immediate --fs --vo=sdl "$HW_OPT" \
         --osc=no --osd-bar=no --input-terminal=no --input-default-bindings=no \

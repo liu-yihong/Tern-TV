@@ -1,0 +1,500 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- About: four tabs (概览 / 系统 / 许可 / 致谢), license + source viewer,
+-- diagnostics export, update/replay hooks and small watch-time helpers.
+-- State lives in state.about = { tab, scroll, viewer, msg }; the views draw it.
+local M = {}
+
+M.TABS = {
+  { id = "overview", label = "概览" },
+  { id = "system", label = "系统" },
+  { id = "license", label = "许可" },
+  { id = "credits", label = "致谢" },
+}
+
+local function trim(s) return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+
+local function utf8chars(s)
+  local out, i = {}, 1
+  s = tostring(s or "")
+  while i <= #s do
+    local b = s:byte(i)
+    local n = b >= 0xF0 and 4 or b >= 0xE0 and 3 or b >= 0xC0 and 2 or 1
+    out[#out + 1] = s:sub(i, i + n - 1); i = i + n
+  end
+  return out
+end
+
+local function wrap_chars(text, maxu)
+  local out = {}
+  for line in (tostring(text or "") .. "\n"):gmatch("([^\n]*)\n") do
+    local chars = utf8chars(line)
+    if #chars == 0 then out[#out + 1] = ""
+    else
+      local start = 1
+      while start <= #chars do
+        local last = math.min(#chars, start + maxu - 1)
+        out[#out + 1] = table.concat(chars, "", start, last)
+        start = last + 1
+      end
+    end
+  end
+  return out
+end
+
+local function cfg_of(ctx) return (ctx and ctx.Config) or {} end
+local function state_of(ctx) return ctx and ctx.state end
+
+function M.info(ctx, opts)
+  local ok, B = pcall(require, "bootinfo")
+  if ok and B and B.read then
+    local o = {}
+    if type(opts) == "table" then for k, v in pairs(opts) do o[k] = v end end
+    local a = state_of(ctx)
+    if o.boot_ms == nil and a and a.boot_ms ~= nil then o.boot_ms = a.boot_ms end
+    local ok2, info = pcall(B.read, ctx, o)
+    if ok2 and type(info) == "table" then return info end
+  end
+  local c = cfg_of(ctx)
+  return { version = c.APP_VERSION, build = c.APP_BUILD, home = c.HOME, app_dir = c.APP_DIR }
+end
+
+function M.open(ctx, tab)
+  ctx.state.about = { tab = tab or "overview", scroll = 1, viewer = nil, msg = nil }
+  return ctx.state.about
+end
+
+function M.ensure(ctx)
+  local a = ctx.state.about
+  if not a then return nil end
+  if type(a) ~= "table" then a = M.open(ctx); return a end
+  local valid = false
+  for _, t in ipairs(M.TABS) do if t.id == a.tab then valid = true end end
+  if not valid then a.tab = "overview" end
+  a.scroll = math.max(1, tonumber(a.scroll) or 1)
+  return a
+end
+
+function M.close(ctx)
+  ctx.state.about = nil
+  return true
+end
+
+local function tab_index(tab)
+  for i, t in ipairs(M.TABS) do if t.id == tab then return i end end
+  return 1
+end
+M.tab_index = tab_index
+
+local function is_full(ctx, info)
+  info = info or M.info(ctx)
+  return (info.edition == "完整版") or (ctx and ctx.EDITION_LABEL == "完整版")
+end
+M.is_full = is_full
+
+local function fmt_ms(ms)
+  ms = tonumber(ms)
+  if not ms then return nil end
+  if ms >= 1000 then return string.format("%.2f s", ms / 1000) end
+  return string.format("%d ms", math.floor(ms + 0.5))
+end
+
+local function fmt_bytes(b)
+  b = tonumber(b)
+  if not b then return nil end
+  if b >= 1073741824 then return string.format("%.1f GB", b / 1073741824) end
+  if b >= 1048576 then return string.format("%.1f MB", b / 1048576) end
+  if b >= 1024 then return string.format("%.0f KB", b / 1024) end
+  return string.format("%d B", b)
+end
+
+local function fmt_dur(s)
+  s = math.max(0, math.floor(tonumber(s) or 0))
+  if s >= 3600 then return string.format("%d 小时 %d 分", math.floor(s / 3600), math.floor((s % 3600) / 60)) end
+  if s >= 60 then return string.format("%d 分", math.floor(s / 60)) end
+  return string.format("%d 秒", s)
+end
+
+function M.watch_seconds(ctx)
+  if ctx and ctx.Quit and type(ctx.Quit.watch_seconds) == "function" then
+    local ok, v = pcall(ctx.Quit.watch_seconds)
+    if ok and tonumber(v) then return tonumber(v) end
+  end
+  local st = state_of(ctx) or {}
+  local s = tonumber(st.watchSeconds)
+  if s and s > 0 then return s end
+  local c = cfg_of(ctx)
+  local f = io.open(tostring(c.HOME or "") .. "/watch_time.txt", "r")
+  if f then
+    local raw = f:read("*a") or ""; f:close()
+    local d = raw:match("date=([^\r\n]+)")
+    local v = tonumber(raw:match("seconds=(%d+)"))
+    local today = os.date("%Y-%m-%d")
+    if v and (not d or d == today) then return v end
+  end
+  return s or 0
+end
+
+function M.watch_text(ctx)
+  return "今日观看 " .. fmt_dur(M.watch_seconds(ctx))
+end
+
+local function set_msg(ctx, a, msg)
+  a.msg = msg
+end
+
+function M.overview_rows(ctx, info)
+  info = info or M.info(ctx)
+  local c = cfg_of(ctx)
+  local rows = {}
+  local function add(label, tone, bold)
+    if label ~= nil and label ~= "" then rows[#rows + 1] = { label = tostring(label), tone = tone, bold = bold or false } end
+  end
+  local edition = info.edition or (ctx and ctx.EDITION_LABEL) or "完整版"
+  add("Tern TV " .. tostring(info.version or c.APP_VERSION or "?") .. " (" .. tostring(info.build or c.APP_BUILD or "?") .. ") · " .. tostring(edition), "accent", true)
+  add("程序: " .. tostring(info.slot or "base") .. " · " .. tostring(info.build or c.APP_BUILD or "?"))
+  local mpv = tostring(info.mpv_version or "")
+  local short = mpv:match("(%d+%.%d+)")
+  add("播放器 mpv" .. (short and (" " .. short) or "") .. " · Lua UI · " .. tostring(c.W or 1024) .. "×" .. tostring(c.H or 768))
+  local dec = "未知"
+  if ctx.Overlays and type(ctx.Overlays.decoder_label) == "function" then
+    local ok, d = pcall(ctx.Overlays.decoder_label); if ok and d then dec = d end
+  end
+  add("当前解码: " .. tostring(dec))
+  add("数据目录: " .. tostring(info.home or c.HOME or "?"))
+  local sc = tonumber(info.sources) or 0
+  local cc = tonumber(info.channels) or 0
+  local counts = "节目源 " .. tostring(sc) .. " 个 · 频道 " .. tostring(cc) .. " 个"
+  if info.groups then counts = counts .. " · 分组 " .. tostring(info.groups) .. " 组" end
+  add(counts)
+  if info.boot_ms then add("本次启动 " .. fmt_ms(info.boot_ms)) end
+  local hint = "检查新版本：A"
+  if ctx.SelfUpdate and type(ctx.SelfUpdate.about_hint) == "function" then
+    local ok, h = pcall(ctx.SelfUpdate.about_hint); if ok and h and h ~= "" then hint = tostring(h) end
+  end
+  add(hint, "accent")
+  add("开源许可见 THIRD_PARTY.md", "dim")
+  return rows
+end
+
+function M.system_rows(ctx, info)
+  info = info or M.info(ctx)
+  local rows = {}
+  local function add(label, value, tone)
+    if value ~= nil and value ~= "" then rows[#rows + 1] = { label = label, value = tostring(value), tone = tone } end
+  end
+  add("设备", info.model)
+  add("SoC", info.soc)
+  add("核心", info.cores and (tostring(info.cores) .. " 核") or nil)
+  if info.mem_total_kb then
+    local total = tonumber(info.mem_total_kb) or 0
+    local avail = tonumber(info.mem_avail_kb)
+    local v = avail and string.format("%d MB 可用 / %d MB", math.floor(avail / 1024), math.floor(total / 1024))
+      or string.format("%d MB", math.floor(total / 1024))
+    add("内存", v)
+  elseif info.mem_avail_kb then add("内存", string.format("%d MB 可用", math.floor(tonumber(info.mem_avail_kb) / 1024))) end
+  if info.storage_mount then
+    local parts = { tostring(info.storage_mount) }
+    if info.storage_fs then parts[#parts + 1] = tostring(info.storage_fs) end
+    local fb, tb = fmt_bytes(info.storage_free_b), fmt_bytes(info.storage_total_b)
+    if fb and tb then parts[#parts + 1] = fb .. " 可用 / " .. tb
+    elseif fb then parts[#parts + 1] = fb .. " 可用" end
+    add("存储", table.concat(parts, " · "))
+  end
+  add("显示", info.display)
+  add("网络", info.network)
+  add("电量", info.battery)
+  if info.mpv_version then add("播放器", "mpv " .. tostring(info.mpv_version)) end
+  local comps = {}
+  if info.ffmpeg_version and info.ffmpeg_version ~= "" then comps[#comps + 1] = "FFmpeg " .. tostring(info.ffmpeg_version) end
+  if info.luajit and info.luajit ~= "" then comps[#comps + 1] = tostring(info.luajit) end
+  if #comps > 0 then add("组件", table.concat(comps, " · ")) end
+  add("手柄", info.gptokeyb)
+  if info.slot or info.build then
+    local s = tostring(info.slot or "base") .. " · " .. tostring(info.build or "?")
+    if info.edition then s = s .. " · " .. tostring(info.edition) end
+    if info.bundle_id then s = s .. " · 硬件解码包 " .. tostring(info.bundle_id) end
+    add("程序", s)
+  end
+  add("数据", info.home)
+  local run = {}
+  if info.uptime_s then run[#run + 1] = "本次 " .. fmt_dur(info.uptime_s) end
+  run[#run + 1] = M.watch_text(ctx)
+  add("运行", table.concat(run, " · "))
+  add("上次运行", info.last_run)
+  if info.boot_ms then add("开机", fmt_ms(info.boot_ms)) end
+  return rows
+end
+
+function M.credit_rows(ctx, info)
+  info = info or M.info(ctx)
+  local rows = {}
+  local ok, C = pcall(require, "credits")
+  if not ok or type(C) ~= "table" then
+    return { { label = "致谢数据不可用", tone = "dim" } }
+  end
+  local function add_entry(e)
+    rows[#rows + 1] = {
+      label = tostring(e.name or "?") .. " · " .. tostring(e.version or "") .. " · " .. tostring(e.license or ""),
+      note = e.note, tone = "text",
+    }
+  end
+  rows[#rows + 1] = { label = "组件与字体", section = true, tone = "accent" }
+  for _, e in ipairs(C.base or {}) do add_entry(e) end
+  if is_full(ctx, info) then
+    rows[#rows + 1] = { label = "硬件解码组件（完整版）", section = true, tone = "accent" }
+    for _, e in ipairs(C.full or {}) do add_entry(e) end
+  else
+    rows[#rows + 1] = { label = "精简版不含硬件解码包；硬件组件与运行时库见完整版。", tone = "dim" }
+  end
+  return rows
+end
+
+function M.license_rows(ctx, info)
+  info = info or M.info(ctx)
+  local rows = {}
+  local function add(label, tone) rows[#rows + 1] = { label = label, tone = tone or "text" } end
+  add("Tern TV " .. tostring(info.version or cfg_of(ctx).APP_VERSION or "?") .. " (" .. tostring(info.build or cfg_of(ctx).APP_BUILD or "?") .. ") · " .. tostring(info.edition or (ctx and ctx.EDITION_LABEL) or "完整版"), "accent")
+  add("Copyright (C) 2026 liu-yihong 及贡献者")
+  add("本程序是自由软件：你可以依据 GNU 通用公共许可证第 3 版或（按你的选择）更高版本重新发布和修改它。")
+  add("本程序不提供任何担保。")
+  add("源代码  github.com/liu-yihong/Tern-TV")
+  add("字形 SIL OFL 1.1 · 拼音数据 MIT", "dim")
+  add("节目源来自第三方公开列表。", "dim")
+  add("Tern TV 不提供、不托管任何直播内容。", "dim")
+  if is_full(ctx, info) then add("源码与书面提供：见 SOURCE.txt", "dim") end
+  return rows
+end
+
+function M.rows(ctx, info)
+  info = info or M.info(ctx)
+  local a = M.ensure(ctx)
+  local tab = a and a.tab or "overview"
+  if tab == "system" then return M.system_rows(ctx, info) end
+  if tab == "license" then return M.license_rows(ctx, info) end
+  if tab == "credits" then return M.credit_rows(ctx, info) end
+  return M.overview_rows(ctx, info)
+end
+
+function M.qr_runs(ctx)
+  local ok, qr = pcall(require, "qr_repo")
+  if not ok or type(qr) ~= "table" or type(qr.rows) ~= "table" then return nil, nil end
+  local runs = {}
+  local n = qr.modules or #qr.rows
+  for r = 1, n do
+    local row = tostring(qr.rows[r] or "")
+    local k = 1
+    while k <= #row do
+      if row:sub(k, k) == "X" then
+        local e = k
+        while e + 1 <= #row and row:sub(e + 1, e + 1) == "X" do e = e + 1 end
+        runs[#runs + 1] = { row = r - 1, col = k - 1, len = e - k + 1 }
+        k = e + 1
+      else k = k + 1 end
+    end
+  end
+  return qr, runs
+end
+
+local function read_file(path)
+  local f = io.open(path, "r")
+  if not f then return nil end
+  local d = f:read("*a"); f:close(); return d
+end
+
+function M.license_text(ctx, name, opts)
+  name = name or "LICENSE"
+  local c = cfg_of(ctx)
+  local dirs = {}
+  if opts and opts.dir then dirs[#dirs + 1] = tostring(opts.dir) end
+  if c.APP_DIR then dirs[#dirs + 1] = tostring(c.APP_DIR); dirs[#dirs + 1] = tostring(c.APP_DIR) .. "/ports/tern-tv" end
+  if c.HOME then dirs[#dirs + 1] = tostring(c.HOME); dirs[#dirs + 1] = tostring(c.HOME) .. "/ports/tern-tv" end
+  if opts and opts.extra_dirs then for _, d in ipairs(opts.extra_dirs) do dirs[#dirs + 1] = tostring(d) end end
+  for _, d in ipairs(dirs) do
+    local text = read_file(d .. "/" .. name)
+    if text then return text end
+  end
+  if name == "SOURCE.txt" then
+    for _, d in ipairs(dirs) do
+      local text = read_file(d .. "/assets/SOURCE.txt")
+      if text then return text end
+    end
+  end
+  return nil
+end
+
+function M.build_viewer(ctx, name, opts)
+  local text = M.license_text(ctx, name, opts)
+  if not text then return nil, "未找到 " .. tostring(name) .. " 文件" end
+  local theme = (ctx.settings and ctx.settings.theme) or "modern"
+  local maxu = (theme == "modern") and 44 or 26
+  local raw = wrap_chars(text, maxu)
+  -- Drop a trailing empty line introduced by the final newline.
+  while #raw > 0 and raw[#raw] == "" do table.remove(raw) end
+  local lines = {}
+  for i, s in ipairs(raw) do lines[i] = { msg = s } end
+  local title = (name == "LICENSE") and "许可证全文" or "源代码提供说明"
+  return { title = title, source = name, lines = lines, top = 1 }
+end
+
+local function redact(ctx, s)
+  if ctx.Util and type(ctx.Util.redact_text) == "function" then
+    local ok, out = pcall(ctx.Util.redact_text, s); if ok then return out end
+  end
+  return (tostring(s or ""):gsub("([%a][%w+.-]*://[^%s\"'<>]+)", function(u)
+    local base = u:match("^([^?#]+)") or u
+    if u:find("[?#]", 1) then return base .. "?[redacted]" end
+    return base
+  end))
+end
+
+local function serialize(v, indent)
+  indent = indent or ""
+  if type(v) == "table" then
+    local keys = {}; for k in pairs(v) do keys[#keys + 1] = tostring(k) end; table.sort(keys)
+    local out = { "{" }
+    for _, k in ipairs(keys) do out[#out + 1] = indent .. "  " .. tostring(k) .. "=" .. serialize(v[k], indent .. "  ") .. "," end
+    out[#out + 1] = indent .. "}"
+    return table.concat(out, "\n")
+  end
+  if type(v) == "string" then return string.format("%q", v) end
+  return tostring(v)
+end
+
+function M.diagnostics_path(ctx, opts)
+  opts = opts or {}
+  local dir = opts.dir or ctx.DIAG_DIR or (cfg_of(ctx).DIAG_DIR) or os.getenv("TERN_DIAG_DIR") or "/storage/roms/TV"
+  local date = opts.date or os.getenv("TERN_DIAG_DATE") or os.date("%Y%m%d-%H%M%S")
+  return tostring(dir):gsub("/+$", "") .. "/tern-diagnostics-" .. tostring(date) .. ".txt"
+end
+
+function M.diagnostics_text(ctx, info)
+  info = info or M.info(ctx)
+  local c = cfg_of(ctx)
+  local out = {}
+  local function add(s) out[#out + 1] = tostring(s) end
+  add("Tern TV 诊断信息")
+  add("生成时间: " .. os.date("%Y-%m-%d %H:%M:%S"))
+  add("只读诊断；URL 查询参数与 userinfo 已隐藏。")
+  add("")
+  add("[关于 / 系统]")
+  for _, r in ipairs(M.overview_rows(ctx, info)) do add(r.label) end
+  for _, r in ipairs(M.system_rows(ctx, info)) do add(tostring(r.label) .. ": " .. tostring(r.value)) end
+  add("")
+  add("[设置]")
+  local stext = read_file(tostring(c.SETTINGS_PATH or (tostring(c.HOME or "") .. "/settings.txt")))
+  if not stext and ctx.settings then stext = serialize(ctx.settings, "") end
+  if stext and stext ~= "" then add(redact(ctx, stext)) else add("(无设置)") end
+  local logs = { "tern.log", "launcher.log" }
+  for _, name in ipairs(logs) do
+    add("")
+    add("[最后 200 行 · " .. name .. "，URL 查询已隐藏]")
+    local raw = read_file(tostring(c.HOME or "") .. "/" .. name) or ""
+    raw = raw:gsub("\r", "")
+    local lines = {}
+    for line in (raw .. "\n"):gmatch("([^\n]*)\n") do lines[#lines + 1] = line end
+    local first = math.max(1, #lines - 199)
+    if #lines == 0 then add("(无日志)") end
+    for i = first, #lines do add(redact(ctx, lines[i])) end
+  end
+  return table.concat(out, "\n") .. "\n"
+end
+
+function M.export_diagnostics(ctx, opts)
+  opts = opts or {}
+  local path = M.diagnostics_path(ctx, opts)
+  local text = M.diagnostics_text(ctx, opts.info)
+  local dir = path:match("^(.*)/[^/]+$")
+  if dir and dir ~= "" then pcall(function() os.execute("mkdir -p '" .. dir:gsub("'", "'\\''") .. "'") end) end
+  local ok, err
+  if ctx.Util and type(ctx.Util.write_atomic) == "function" then
+    local okw, e = pcall(ctx.Util.write_atomic, path, text); ok, err = okw, e
+  else
+    ok, err = pcall(function() local f = assert(io.open(path, "w")); f:write(text); f:close() end)
+  end
+  if not ok then return nil, tostring(err) end
+  return path
+end
+
+function M.cycle_tab(ctx, dir)
+  local a = M.ensure(ctx); if not a then return end
+  local i = tab_index(a.tab)
+  i = ((i - 1 + (dir or 1)) % #M.TABS) + 1
+  a.tab = M.TABS[i].id; a.scroll = 1; a.msg = nil; a.viewer = nil
+  return a.tab
+end
+
+local function replay(ctx, a)
+  local ba = ctx.BootAnim or ctx.bootanim
+  if ba and type(ba.replay) == "function" then
+    local ok, err = pcall(ba.replay)
+    if ok then return true end
+    set_msg(ctx, a, "重播开机动画失败：" .. tostring(err))
+    return false
+  end
+  set_msg(ctx, a, "未找到开机动画" )
+  return false
+end
+
+local function toast(ctx, msg)
+  if ctx.Overlays and type(ctx.Overlays.toast) == "function" then pcall(ctx.Overlays.toast, msg) end
+end
+
+function M.key(ctx, k)
+  local a = M.ensure(ctx); if not a then return false end
+  local render = ctx.render or function() end
+  k = tostring(k or "")
+  local function done() pcall(render); return true end
+  if a.viewer then
+    local v = a.viewer
+    local n = #(v.lines or {})
+    if k == "UP" then v.top = math.max(1, (v.top or 1) - 1)
+    elseif k == "DOWN" then v.top = math.min(math.max(1, n - 13), (v.top or 1) + 1)
+    elseif k == "l" or k == "LEFT" then v.top = math.max(1, (v.top or 1) - 14)
+    elseif k == "r" or k == "RIGHT" then v.top = math.min(math.max(1, n - 13), (v.top or 1) + 14)
+    elseif k == "B" or k == "b" or k == "x" or k == "q" or k == "z" or k == "p" then a.viewer = nil; a.msg = nil
+    else return done() end
+    v.top = math.max(1, math.min(v.top or 1, math.max(1, n - 13)))
+    return done()
+  end
+  if k == "l" or k == "LEFT" then M.cycle_tab(ctx, -1); return done() end
+  if k == "r" or k == "RIGHT" then M.cycle_tab(ctx, 1); return done() end
+  -- Key names: harness/controller B -> "x" (also START q, SELECT z); physical X -> "p", Y -> "f".
+  if k == "x" or k == "q" or k == "z" or k == "b" or k == "B" then M.close(ctx); return done() end
+  if k == "UP" then a.scroll = math.max(1, (a.scroll or 1) - 1); return done() end
+  if k == "DOWN" then a.scroll = (a.scroll or 1) + 1; return done() end
+  local tab = a.tab or "overview"
+  if k == "c" or k == "ENTER" then
+    if tab == "overview" then
+      if ctx.SelfUpdate and type(ctx.SelfUpdate.manual_check) == "function" then
+        local ok, err = pcall(ctx.SelfUpdate.manual_check, true)
+        if not ok then set_msg(ctx, a, "检查失败：" .. tostring(err)) end
+      else set_msg(ctx, a, "更新检查不可用") end
+      return done()
+    end
+    return done()
+  end
+  if k == "p" then
+    if tab == "overview" then replay(ctx, a)
+    elseif tab == "license" then
+      local v, err = M.build_viewer(ctx, "LICENSE")
+      if v then a.viewer = v; a.msg = nil else a.msg = err end
+    end
+    return done()
+  end
+  if k == "f" or k == "y" then
+    if tab == "system" then
+      local path, err = M.export_diagnostics(ctx, { info = M.info(ctx) })
+      if path then a.msg = "已导出诊断信息：" .. path; toast(ctx, a.msg)
+      else a.msg = "诊断导出失败：" .. tostring(err) end
+    elseif tab == "license" then
+      if is_full(ctx) then
+        local v, err = M.build_viewer(ctx, "SOURCE.txt")
+        if v then a.viewer = v; a.msg = nil else a.msg = err end
+      else a.msg = "精简版不含 SOURCE.txt" end
+    end
+    return done()
+  end
+  return true
+end
+
+return M

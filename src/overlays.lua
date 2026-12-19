@@ -80,13 +80,62 @@ function M.new(env)
     for _, l in ipairs(sh) do lines[#lines + 1] = l end
   end
 
+  -- LAUNCH-ABOUT-MUTE section 3: mute lives in mpv's mute property.  A small
+  -- crossed-speaker badge is drawn on the volume overlay while muted, so the
+  -- state stays visible in every theme and on the list as well as in playback.
+  local function muted_now()
+    local ok, m = pcall(mp.get_property_bool, "mute")
+    return ok and m == true
+  end
+
+  -- Crossed-speaker glyph as ASS vector shapes (works with every font atlas).
+  local function mute_icon(out, x, y, colour, scale)
+    local s = scale or 1
+    local function q(a, b)
+      return math.floor(x + a * s + 0.5) .. " " .. math.floor(y + b * s + 0.5)
+    end
+    local shape = "m " .. q(1, 7) .. " l " .. q(6, 7) .. " " .. q(6, 14) .. " " .. q(1, 14)
+      .. " m " .. q(6, 10) .. " l " .. q(12, 3) .. " " .. q(12, 18) .. " " .. q(6, 14)
+      .. " m " .. q(2, 1) .. " l " .. q(4, 0) .. " " .. q(20, 18) .. " " .. q(18, 19)
+    out[#out + 1] = string.format([[{\an7\pos(0,0)\p1\bord0\shad0\1c&H%s&}%s]], colour, shape)
+  end
+
+  local function set_vol_overlay(lines)
+    vol_ov.data = table.concat(lines, "\n")
+    pcall(function() vol_ov:update() end)
+  end
+
+  local function draw_mute_badge()
+    local st = overlay_style()
+    local lines = {}
+    local w, h = 74, 24
+    local x, y = W - w - 8, 4
+    add_overlay_box(lines, x, y, w, h, st)
+    mute_icon(lines, x + 7, y + 5, st.fg, 0.7)
+    lines[#lines + 1] = string.format([[{\an5\pos(%d,%d)\fs17\b1\bord0\shad0\fn%s\c&H%s&}静音]],
+      x + w - 8, y + h / 2, st.font, st.fg)
+    set_vol_overlay(lines)
+  end
+
+  local function draw_mute_osd()
+    local st = overlay_style()
+    local lines = {}
+    local w, h = 420, 60
+    local x, y = math.floor((W - w) / 2), 628
+    add_overlay_box(lines, x, y, w, h, st)
+    mute_icon(lines, x + 24, y + 17, st.fg, 1.2)
+    lines[#lines + 1] = string.format([[{\an4\pos(%d,%d)\fs26\b1\bord0\shad0\fn%s\c&H%s&}静音]],
+      x + 64, y + 30, st.font, st.fg)
+    set_vol_overlay(lines)
+  end
+
   -- UX1: one entry per action, shared by both playback renderers.  The old list
   -- duplicated 换台/换线, which pushed L2/R2 音量 off every screen.
   local function play_hint_items()
     return {
       { "↑↓ L1/R1", "换台" }, { "←→ X", "换线" }, { "A", state.paused and "继续" or "暂停" },
       { "Y", "收藏" }, { "B", "返回" }, { "SELECT", state.stats and "隐藏" or "信息" },
-      { "L2/R2", "音量" },
+      { "L2/R2", "音量 · 同按 静音" },
     }
   end
   local function play_help_fits(items)
@@ -105,7 +154,7 @@ function M.new(env)
       for _, kv in ipairs(gs) do p[#p + 1] = kv[1] .. kv[2] end
       return table.concat(p, "  ")
     end
-    while #groups > 4 and ass_text_units(plain(groups), 24) > 930 do table.remove(groups) end
+    while #groups > 4 and ass_text_units(plain(groups), 20) > 930 do table.remove(groups) end
     local parts = {}
     for _, kv in ipairs(groups) do
       parts[#parts + 1] = string.format("{\\c&H%s&}%s{\\c&H%s&}%s", st.key or st.accent, kv[1], st.fg, kv[2])
@@ -204,6 +253,10 @@ function M.new(env)
     end
   end
   local function draw_modern_overlay()
+    -- LAUNCH-ABOUT-MUTE boot/quit compatibility: playback starts behind the boot
+    -- animation and the goodbye covers the screen; do not let play overlays
+    -- overwrite that ASS overlay while it is active.
+    if state.goodbye or (state.bootanim and state.bootanim.active) then return end
     local T = U.T
     local out = {}
     local connecting_shown = state.connecting and state.connecting.visible
@@ -247,7 +300,9 @@ function M.new(env)
       local bname = env.ModernUI.display_name(pv.name or "")
       if zap_wait then bname = "→ " .. bname end
       U.text(out, bx + 18, by + 29, U.fit(bname, 28, 236), 28, T.text, 4, true)
-      U.text(out, bx + bw - 18, by + 29, string.format("线路 %d/%d", tonumber(pv.line) or 1, tonumber(pv.count) or 1), 24, T.accent, 6, false)
+      local line_txt = string.format("线路 %d/%d", tonumber(pv.line) or 1, tonumber(pv.count) or 1)
+      if muted_now() then line_txt = line_txt .. " · 静音" end
+      U.text(out, bx + bw - 18, by + 29, line_txt, 24, T.accent, 6, false)
       if sleep_txt then U.text(out, bx + 18, by + 60, sleep_txt, 24, T.accent, 4, false) end
     end
     -- START is the previous-channel button.  It has its own top-centre chip (the
@@ -323,8 +378,11 @@ function M.new(env)
     if state.help and not connecting_shown and not zap_wait then
       -- N3: the hint bar needs a panel behind it; bare text disappeared on bright
       -- video (yellow key names on yellow picture).  The info/volume boxes are above.
-      U.box(out, 24, 704, 976, 52, T.panel, T.line)
-      U.hints(out, 24, 732, 976, play_hint_items(), false)
+      -- LAUNCH-ABOUT-MUTE: the added "同按 静音" makes the 7-item row 999.2 px at
+      -- 26 px, so the panel/row spans x=12..1012 instead of 24..1000 (all items
+      -- still shown; no silent drop of L2/R2).
+      U.box(out, 12, 704, 1000, 52, T.panel, T.line)
+      U.hints(out, 12, 732, 1000, play_hint_items(), false)
     end
     if #out == 0 then pcall(function() ov:remove() end)
     else
@@ -334,6 +392,7 @@ function M.new(env)
   end
 
   local function draw_play_overlay()
+    if state.goodbye or (state.bootanim and state.bootanim.active) then return end
     if not state.playing then return end
     if not THEMES[settings.theme] then return draw_modern_overlay() end
     -- UI-UX.md §5.3-§5.5/§7: retro keeps the ASS/Unifont pixel overlay but uses
@@ -355,6 +414,7 @@ function M.new(env)
     end
     if pv and settings.channel_banner then
       local suffix = string.format("   线路 %d/%d", tonumber(pv.line) or 1, tonumber(pv.count) or 1)
+      if muted_now() then suffix = suffix .. " · 静音" end
       local full = env.ModernUI.display_name(pv.name or "")
       if zap_wait then full = "→ " .. full end
       local n = 18
@@ -436,7 +496,7 @@ function M.new(env)
     -- the modern overlay.
     if state.help and not cshow and not zap_wait then
       add_overlay_box(lines, 26, 710, 972, 46, st)
-      lines[#lines + 1] = string.format([[{\an5\pos(512,733)\fs24\b1\bord0\shad0\fn%s}%s]], st.font, play_help_text(st))
+      lines[#lines + 1] = string.format([[{\an5\pos(512,733)\fs20\b1\bord0\shad0\fn%s}%s]], st.font, play_help_text(st))
     end
     if state.playMsg then
       local msg = state.playMsg
@@ -508,8 +568,8 @@ function M.new(env)
   show_play_message = function(msg)
     if not state.playing then toast(msg); return end
     -- Lower-centre zone is shared by volume and short messages: newest wins.
-    state.volumeOsd = nil; state.volumeSeq = state.volumeSeq + 1
-    pcall(function() vol_ov:remove() end)
+    state.volumeOsd = nil; state.muteOsd = nil; state.volumeSeq = state.volumeSeq + 1
+    if muted_now() then draw_mute_badge() else pcall(function() vol_ov:remove() end) end
     state.playMsg = msg
     state.playMsgSeq = state.playMsgSeq + 1
     local seq = state.playMsgSeq
@@ -578,7 +638,11 @@ function M.new(env)
   end
 
   local function draw_modern_volume_osd()
-    if not state.volumeOsd then pcall(function() vol_ov:remove() end); return end
+    if state.muteOsd then draw_mute_osd(); return end
+    if not state.volumeOsd then
+      if muted_now() then draw_mute_badge() else pcall(function() vol_ov:remove() end) end
+      return
+    end
     local T = U.T
     local out = {}
     local v = math.max(0, math.min(100, math.floor(state.volumeOsd + 0.5)))
@@ -598,8 +662,9 @@ function M.new(env)
 
   local function draw_volume_osd()
     if not THEMES[settings.theme] then return draw_modern_volume_osd() end
+    if state.muteOsd then draw_mute_osd(); return end
     if not state.volumeOsd then
-      pcall(function() vol_ov:remove() end)
+      if muted_now() then draw_mute_badge() else pcall(function() vol_ov:remove() end) end
       return
     end
     -- UI-UX.md §5.3/§7: lower-centre 420×60 zone, same content as modern volume.
@@ -624,6 +689,7 @@ function M.new(env)
   local function show_volume_osd(v)
     state.playMsg = nil; state.playMsgSeq = state.playMsgSeq + 1
     state.toast = nil
+    state.muteOsd = nil
     state.volumeOsd = v
     log(string.format("play message: 音量 %d%%", math.max(0, math.min(100, math.floor(v + 0.5)))))
     state.volumeSeq = state.volumeSeq + 1
@@ -634,6 +700,25 @@ function M.new(env)
       if state.volumeSeq == seq then
         state.volumeOsd = nil
         draw_volume_osd()
+        if not state.playing and settings.theme ~= "modern" then env.render() end
+      end
+    end)
+  end
+
+  local function show_mute_osd()
+    state.playMsg = nil; state.playMsgSeq = state.playMsgSeq + 1
+    state.toast = nil
+    state.volumeOsd = nil
+    state.muteOsd = true
+    state.volumeSeq = state.volumeSeq + 1
+    local seq = state.volumeSeq
+    log("play message: 静音 update=true")
+    draw_volume_osd()
+    if not state.playing and settings.theme ~= "modern" then env.render() end
+    mp.add_timeout(2.5, function()
+      if state.volumeSeq == seq then
+        state.muteOsd = nil
+        draw_volume_osd()   -- leaves the persistent badge when still muted
         if not state.playing and settings.theme ~= "modern" then env.render() end
       end
     end)
@@ -660,6 +745,8 @@ function M.new(env)
   api.draw_modern_volume_osd = draw_modern_volume_osd
   api.draw_volume_osd = draw_volume_osd
   api.show_volume_osd = show_volume_osd
+  api.show_mute_osd = show_mute_osd
+  api.is_muted = muted_now
 
   return api
 end

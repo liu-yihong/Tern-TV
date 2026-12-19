@@ -273,6 +273,11 @@ local function render_modern()
     local y = 124
     for _, line in ipairs(clines) do U.text(out, 48, y, line, 30, T.text, 4, false); y = y + 44 end
     U.buttons(out, 48, btnY, { cf.cancel_label or "取消", cf.ok_label or "确定" }, cf.index or 1)
+    if cf.kind == "quit" and Mascot then
+      local f = Mascot.frame("perch_sleek", Util.uptime_ms())
+      local mw = Mascot.size(settings.theme, f, 2)
+      Mascot.ass(out, settings.theme, f, 950 - mw, 46, 2)
+    end
     m_footer(out, { { "←→", "选择" }, { "A", "确定" }, { "B", "取消" } })
   elseif state.fail then
     local f = state.fail
@@ -412,32 +417,92 @@ local function render_modern()
     if sp.msg and sp.msg ~= "" then m_message_box(out, sp.msg) end
     m_footer(out, { { "A", "使用" }, { "X", "添加" }, { "Y", "全部更新" }, { "SELECT", "删除" }, { "L1/R1", "翻页" }, { "B", "返回" } })
   elseif state.about then
-    -- UX7: app build first, player version clearly labelled, real decoder + data.
-    m_title(out, "关于 Tern TV")
-    m_panel(out, 24, 80, 976, 360)
-    local mpvver = nil; pcall(function() mpvver = mp.get_property("mpv-version") end)
-    local mpvshort = tostring(mpvver or ""):match("(%d+%.%d+)")
-    local player = "播放器 mpv" .. (mpvshort and (" " .. mpvshort) or "") .. " · Lua UI · 1024×768"
-    local slot = (state.selfUpdate and state.selfUpdate.slot) or "base"
-    local update_hint = (env.SelfUpdate and env.SelfUpdate.about_hint and env.SelfUpdate.about_hint()) or "检查新版本：A"
-    local rows = {
-      { "Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ") · " .. EDITION_LABEL, 30, T.accent, true },
-      { "程序: " .. slot .. " · " .. Config.APP_BUILD, 28, T.text, false },
-      { player, 28, T.text, false },
-      { "当前解码: " .. Overlays.decoder_label(), 28, T.text, false },
-      { "数据目录: " .. Config.HOME, 28, T.text, false },
-      { "节目源 " .. tostring(#list_sources()) .. " 个 · 频道 " .. tostring(#channels) .. " 个", 28, T.text, false },
-      { "开源许可见 THIRD_PARTY.md", 28, T.dim, false },
-      { update_hint, 28, T.dim, false },
-    }
-    local ay = 112
-    for _, row in ipairs(rows) do U.text(out, 48, ay, U.fit(row[1], row[2], 920), row[2], row[3], 4, row[4]); ay = ay + 40 end
-    if Mascot then
-      local f = Mascot.frame("idle_sleek", Util.uptime_ms())
-      local mw, mh = Mascot.size(settings.theme, f, 4)
-      Mascot.ass(out, settings.theme, f, 976 - mw, 356 - mh, 4)
+    -- LAUNCH §2: four tabs (概览/系统/许可/致谢) + license viewer + QR.
+    local About = env.About or require("about")
+    local a = About.ensure(env)
+    local info = About.info(env)
+    if a.viewer then
+      local v = a.viewer
+      local n = #(v.lines or {})
+      m_title(out, v.title or "查看", tostring(n) .. " 行")
+      m_panel(out, 24, 80, 976, 618)
+      local show = 14
+      local top = math.max(1, math.min(v.top or 1, math.max(1, n - show + 1)))
+      v.top = top
+      for i = top, math.min(n, top + show - 1) do
+        U.text(out, 48, 96 + (i - top) * 40, U.fit((v.lines[i] or {}).msg or "", 28, 920), 28, T.text, 4, false)
+      end
+      if n == 0 then U.text(out, 48, 130, "文件为空", 30, T.dim, 4, false) end
+      m_footer(out, { { "↑↓", "滚动" }, { "L1/R1", "翻页" }, { "B", "返回" } })
+    else
+      local tab = a.tab or "overview"
+      local tabIndex = About.tab_index(tab)
+      local labels = {}
+      for i, t in ipairs(About.TABS) do labels[i] = t.label end
+      m_title(out, "关于 Tern TV", string.format("%d / %d", tabIndex, #About.TABS))
+      m_tabs(out, labels, tabIndex)
+      m_panel(out, 24, 114, 976, 584)
+      local rows = About.rows(env, info)
+      if tab == "overview" then
+        local y = 132
+        for _, row in ipairs(rows) do
+          U.text(out, 48, y, U.fit(row.label or "", 28, 900), 28, T[row.tone] or T.text, 4, row.bold == true)
+          y = y + 40
+        end
+        if Mascot then
+          local f = Mascot.frame("idle_sleek", Util.uptime_ms())
+          local mw, mh = Mascot.size(settings.theme, f, 4)
+          Mascot.ass(out, settings.theme, f, 976 - mw, 356 - mh, 4)
+        end
+        if a.msg and a.msg ~= "" then U.text(out, 48, 654, U.fit(a.msg, 26, 920), 26, T.accent, 4, false) end
+        m_footer(out, { { "A", "检查新版本" }, { "X", "重播开机动画" }, { "L1/R1", "切换" }, { "B", "返回" } })
+      elseif tab == "system" then
+        local show, n = 12, #rows
+        a.scroll = math.max(1, math.min(a.scroll or 1, math.max(1, n - show + 1)))
+        for i = a.scroll, math.min(n, a.scroll + show - 1) do
+          local r = rows[i]
+          local y = 134 + (i - a.scroll) * 42
+          U.text(out, 48, y, r.label or "", 28, T.dim, 4, false)
+          U.text(out, 190, y, U.fit(r.value or "", 28, 760), 28, T.text, 4, false)
+        end
+        if a.msg and a.msg ~= "" then U.text(out, 48, 654, U.fit(a.msg, 26, 920), 26, T.accent, 4, false) end
+        m_footer(out, { { "↑↓", "滚动" }, { "Y", "导出诊断信息" }, { "L1/R1", "切换" }, { "B", "返回" } })
+      elseif tab == "license" then
+        local y = 132
+        for _, row in ipairs(rows) do
+          for _, part in ipairs(U.wrap(row.label or "", 28, 690, 3)) do
+            U.text(out, 48, y, part, 28, T[row.tone] or T.text, 4, row.tone == "accent")
+            y = y + 36
+          end
+        end
+        local qr, runs = About.qr_runs()
+        if qr and runs then
+          local q = qr.quiet or 4
+          local nmod = qr.modules or #qr.rows
+          local s = qr.module_px or 4
+          local total = (nmod + q * 2) * s
+          local qx, qy = 1000 - 30 - total, 176
+          U.rect(out, qx, qy, total, total, "FFFFFF")
+          for _, run in ipairs(runs) do U.rect(out, qx + (q + run.col) * s, qy + (q + run.row) * s, run.len * s, s, "000000") end
+          U.text(out, qx + total / 2, qy + total + 10, "扫码打开仓库", 26, T.dim, 5, false)
+        end
+        if a.msg and a.msg ~= "" then U.text(out, 48, 654, U.fit(a.msg, 26, 920), 26, T.accent, 4, false) end
+        local hints = { { "X", "许可证全文" } }
+        if About.is_full(env, info) then hints[#hints + 1] = { "Y", "SOURCE.txt" } end
+        hints[#hints + 1] = { "L1/R1", "切换" }
+        hints[#hints + 1] = { "B", "返回" }
+        m_footer(out, hints)
+      else
+        local show, n = 12, #rows
+        a.scroll = math.max(1, math.min(a.scroll or 1, math.max(1, n - show + 1)))
+        for i = a.scroll, math.min(n, a.scroll + show - 1) do
+          local r = rows[i]
+          local y = 128 + (i - a.scroll) * 42
+          U.text(out, 48, y, U.fit(r.label or "", 26, 910), 26, T[r.tone] or T.text, 4, r.section == true)
+        end
+        m_footer(out, { { "↑↓", "滚动" }, { "L1/R1", "切换" }, { "B", "返回" } })
+      end
     end
-    m_footer(out, { { "A", "检查新版本" }, { "B", "返回" } })
   elseif state.menu then
     m_title(out, "Tern TV 菜单")
     m_panel(out, 24, 80, 976, 430)

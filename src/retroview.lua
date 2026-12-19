@@ -408,6 +408,11 @@ local function draw_bitmap_modal()
       local by = (#clines > 1) and math.max(90, 44 + #clines * 22 + 8) or 90
       button(30, by, 110, cf.cancel_label or "取消", cf.index == 1)
       button(160, by, 110, cf.ok_label or "确定", cf.index == 2)
+      if cf.kind == "quit" and Mascot then
+        local f = Mascot.frame("perch_sleek", Util.uptime_ms())
+        local mw = Mascot.size(settings.theme, f, 2)
+        Mascot.bitmap(c, settings.theme, f, 500 - mw, 24, 2)
+      end
     elseif state.fail then
       local f = state.fail
       shell(f.title or "播放失败", "←→ 选择   A 确定   B 返回列表")
@@ -543,23 +548,101 @@ local function draw_bitmap_modal()
       end
       if sp.msg and sp.msg ~= "" then c:text(16, 340, fit(sp.msg, 478), "warn") end
     elseif state.about then
-      shell("关于 Tern TV", "A 检查新版本   B 返回")
-      local mpvver = nil; pcall(function() mpvver = mp.get_property("mpv-version") end)
-      local mpvshort = tostring(mpvver or ""):match("(%d+%.%d+)")
-      local slot = (state.selfUpdate and state.selfUpdate.slot) or "base"
-      local update_hint = (env.SelfUpdate and env.SelfUpdate.about_hint and env.SelfUpdate.about_hint()) or "检查新版本：A"
-      c:text(16, 44, fit("Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ") · " .. EDITION_LABEL, 480), "accent")
-      c:text(16, 68, fit("播放器 mpv" .. (mpvshort and (" " .. mpvshort) or "") .. " · Lua UI · 1024×768", 480), "text")
-      c:text(16, 92, fit("当前解码: " .. Overlays.decoder_label(), 480), "text")
-      c:text(16, 116, "数据目录: " .. fit(Config.HOME, 360), "text")
-      c:text(16, 140, fit("节目源 " .. tostring(#list_sources()) .. " 个 · 频道 " .. tostring(#channels) .. " 个", 480), "text")
-      c:text(16, 164, "开源许可见 THIRD_PARTY.md", "dim")
-      c:text(16, 188, fit("程序: " .. slot .. " · " .. Config.APP_BUILD, 480), "text")
-      c:text(16, 212, fit(update_hint, 480), "dim")
-      if Mascot then
-        local f = Mascot.frame("idle_sleek", Util.uptime_ms())
-        local mw, mh = Mascot.size(settings.theme, f, 4)
-        Mascot.bitmap(c, settings.theme, f, 500 - mw, 340 - mh, 4)
+      -- LAUNCH §2: four tabs (概览/系统/许可/致谢) + license viewer + QR.
+      local About = env.About or require("about")
+      local a = About.ensure(env)
+      local info = About.info(env)
+      local function wrapw(text, maxw)
+        local out, cur = {}, {}
+        for _, ch in ipairs(Util.utf8chars(tostring(text or ""))) do
+          local test = table.concat(cur) .. ch
+          if #cur > 0 and c:width(test) > maxw then out[#out + 1] = table.concat(cur); cur = { ch } else cur[#cur + 1] = ch end
+        end
+        if #cur > 0 then out[#out + 1] = table.concat(cur) end
+        return out
+      end
+      if a.viewer then
+        local v = a.viewer
+        local n = #(v.lines or {})
+        local show = 14
+        local top = math.max(1, math.min(v.top or 1, math.max(1, n - show + 1)))
+        v.top = top
+        shell(v.title or "查看", "↑↓ 滚动   L1/R1 翻页   B 返回", false, tostring(n) .. " 行")
+        for i = top, math.min(n, top + show - 1) do
+          c:text(12, 36 + (i - top) * 20, fit((v.lines[i] or {}).msg or "", 488), "text")
+        end
+        if n == 0 then c:text(12, 40, "文件为空", "dim") end
+        c:text(12, 332, string.format("第 %d-%d 行 / 共 %d 行", top, math.min(n, top + show - 1), n), "accent")
+      else
+        local tab = a.tab or "overview"
+        local tabIndex = About.tab_index(tab)
+        local labels = {}
+        for i, t in ipairs(About.TABS) do labels[i] = t.label end
+        local hint
+        if tab == "overview" then hint = "A 检查新版本   B 返回   L1/R1 切换标签   X 重播开机动画"
+        elseif tab == "system" then hint = "Y 导出诊断信息   ↑↓ 滚动   L1/R1 切换标签   B 返回"
+        elseif tab == "license" then hint = "X 许可证全文   " .. (About.is_full(env, info) and "Y SOURCE.txt   " or "") .. "L1/R1 切换标签   B 返回"
+        else hint = "↑↓ 滚动   L1/R1 切换标签   B 返回" end
+        shell("关于 Tern TV", hint, false, string.format("%d / %d", tabIndex, #About.TABS))
+        local tx = 12
+        for i, label in ipairs(labels) do
+          local w = c:width(label)
+          if i == tabIndex then c:fill(tx - 4, 32, w + 8, 22, "focusBg"); c:text(tx, 35, label, "focusFg") else c:text(tx, 35, label, "dim") end
+          tx = tx + w + 18
+        end
+        local rows = About.rows(env, info)
+        if tab == "overview" then
+          local y = 64
+          for _, row in ipairs(rows) do
+            c:text(12, y, fit(row.label or "", 480), row.tone or "text")
+            y = y + 24
+          end
+          if Mascot then
+            local f = Mascot.frame("idle_sleek", Util.uptime_ms())
+            local mw, mh = Mascot.size(settings.theme, f, 4)
+            Mascot.bitmap(c, settings.theme, f, 500 - mw, 340 - mh, 4)
+          end
+          if a.msg and a.msg ~= "" then c:text(12, 334, fit(a.msg, 480), "accent") end
+        elseif tab == "system" then
+          local show, n = 11, #rows
+          a.scroll = math.max(1, math.min(a.scroll or 1, math.max(1, n - show + 1)))
+          for i = a.scroll, math.min(n, a.scroll + show - 1) do
+            local r = rows[i]
+            local y = 64 + (i - a.scroll) * 24
+            c:text(12, y, fit(r.label or "", 66), "dim")
+            c:text(88, y, fit(r.value or "", 404), "text")
+          end
+          if a.msg and a.msg ~= "" then c:text(12, 334, fit(a.msg, 480), "accent") end
+        elseif tab == "license" then
+          local y = 64
+          for _, row in ipairs(rows) do
+            for _, part in ipairs(wrapw(row.label or "", 326)) do
+              c:text(12, y, part, row.tone or "text")
+              y = y + 20
+            end
+          end
+          local qr, runs = About.qr_runs()
+          if qr and runs then
+            local q = qr.quiet or 4
+            local nmod = qr.modules or #qr.rows
+            local s = qr.module_px or 4
+            local total = (nmod + q * 2) * s
+            local qx, qy = 500 - total, 150
+            c:fill_hex(qx, qy, total, total, "FFFFFF")
+            for _, run in ipairs(runs) do c:fill_hex(qx + (q + run.col) * s, qy + (q + run.row) * s, run.len * s, s, "000000") end
+            local cap = "扫码打开仓库"
+            c:text(qx + math.floor((total - c:width(cap)) / 2), qy + total + 4, cap, "dim")
+          end
+          if a.msg and a.msg ~= "" then c:text(12, 334, fit(a.msg, 480), "accent") end
+        else
+          local show, n = 11, #rows
+          a.scroll = math.max(1, math.min(a.scroll or 1, math.max(1, n - show + 1)))
+          for i = a.scroll, math.min(n, a.scroll + show - 1) do
+            local r = rows[i]
+            local y = 64 + (i - a.scroll) * 24
+            c:text(12, y, fit(r.label or "", 486), r.tone or "text")
+          end
+        end
       end
     elseif state.menu then
       shell("Tern TV 菜单", "↑↓ 选择   A 确定   B 返回")

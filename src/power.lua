@@ -340,9 +340,11 @@ function M.new(env)
         log("sleep timer fired: exiting Tern TV")
         state.listenSeq = state.listenSeq + 1
         state.listenPending = false; state.listenDark = false; state.listenPeek = false
-        env.save_settings()
-        api.set_backlight_off(false)
-        mp.command("quit")
+        if env.quit_app then env.quit_app("sleep") else
+          env.save_settings()
+          api.set_backlight_off(false)
+          mp.command("quit")
+        end
         return
       end
       log("sleep timer fired: stopping playback")

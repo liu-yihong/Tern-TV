@@ -286,9 +286,11 @@ end
 -- ---------------------------------------------------------------- subprocess
 -- Shared mp.command_native_async subprocess wrapper: normalises mpv's result
 -- shape and turns a launch failure into a callback, never a thrown error.
-function M.run_subprocess_async(args, callback, log)
+function M.run_subprocess_async(args, callback, log, opts)
+  opts = opts or {}
   local req = { name = "subprocess", args = args, playback_only = false,
-    capture_stdout = true, capture_stderr = true, capture_size = 1048576 }
+    capture_stdout = opts.capture ~= false, capture_stderr = opts.capture ~= false,
+    capture_size = 1048576, detach = opts.detach and true or false }
   local ok, err = pcall(mp.command_native_async, req, function(success, result, error)
     if type(result) ~= "table" then result = {} end
     local status = tonumber(result.status)
@@ -298,7 +300,9 @@ function M.run_subprocess_async(args, callback, log)
   if not ok then
     if log then log("async subprocess launch failed: " .. tostring(err)) end
     callback(false, { status = -1 }, tostring(err), false, -1)
+    return nil
   end
+  return err
 end
 
 return M

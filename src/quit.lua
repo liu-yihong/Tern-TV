@@ -1,0 +1,205 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Tern TV quit flow: calm quit dialog text, today's real watch time, themed
+-- goodbye (<=1s, any key quits), sleep/dark silent paths and sign-off copy.
+local M = {}
+
+local WATCH_FILE = 'watch_time.txt'
+local GOODBYE_MS = 1000
+
+function M.new(env)
+  env = env or {}
+  local state, settings = env.state, env.settings
+  local Config, Util, log = env.Config, env.Util, env.log
+  local api = {}
+  local watch_day = ''
+  local watch_sec = 0
+  local watch_started = nil
+
+  local function today() return os.getenv('TERN_TODAY') or os.date('%Y-%m-%d') end
+  local function hour()
+    local h = tonumber(os.getenv('TERN_HOUR'))
+    if h then return h end
+    local ok, t = pcall(os.date, '*t')
+    return (ok and t and tonumber(t.hour)) or 12
+  end
+  local function watch_path() return tostring(Config.HOME) .. '/' .. WATCH_FILE end
+  local function read_watch()
+    local f = io.open(watch_path(), 'r')
+    if not f then return '', 0 end
+    local raw = f:read('*a') or ''; f:close()
+    local d = raw:match('date=([^\r\n]+)') or ''
+    local s = tonumber(raw:match('seconds=(%d+)')) or 0
+    return d, s
+  end
+  local function save_watch()
+    if not Util or not Util.write_atomic then return false end
+    return Util.write_atomic(watch_path(), 'date=' .. tostring(watch_day) .. '\nseconds=' .. tostring(math.floor(watch_sec)) .. '\n')
+  end
+  local function roll_day()
+    local d = today()
+    if watch_day ~= d then watch_day = d; watch_sec = 0; watch_started = nil end
+  end
+
+  watch_day, watch_sec = read_watch()
+  if watch_day ~= today() then watch_day = today(); watch_sec = 0 end
+  state.watchSeconds = math.floor(watch_sec)
+  state.watchStarted = nil
+
+  function api.watch_start()
+    roll_day()
+    if not watch_started then
+      watch_started = Util.uptime_ms()
+      state.watchStarted = watch_started
+      state.watchSeconds = math.floor(watch_sec)
+    end
+  end
+  function api.watch_stop()
+    roll_day()
+    if watch_started then
+      local el = math.max(0, (Util.uptime_ms() - watch_started) / 1000)
+      watch_sec = watch_sec + el
+      watch_started = nil
+      state.watchStarted = nil
+      state.watchSeconds = math.floor(watch_sec)
+      save_watch()
+    end
+  end
+  function api.watch_add(seconds)
+    roll_day()
+    watch_sec = watch_sec + (tonumber(seconds) or 0)
+    state.watchSeconds = math.floor(watch_sec)
+    save_watch()
+  end
+  function api.watch_seconds()
+    roll_day()
+    local s = watch_sec
+    if watch_started then s = s + math.max(0, (Util.uptime_ms() - watch_started) / 1000) end
+    return s
+  end
+
+  function api.signoff(h)
+    h = tonumber(h) or hour()
+    if h >= 5 and h <= 17 then return '回头见' end
+    if h >= 18 and h <= 23 then return '晚安' end
+    return '早点休息'
+  end
+
+  local function last_channel_name()
+    local r = state.lastRow or state.playRow
+    if r and (r.name or r.key) then return tostring(r.name or r.key) end
+    if state.lastKey and state.lastKey ~= '' then return tostring(state.lastKey) end
+    return nil
+  end
+  function api.dialog_line()
+    local parts = {}
+    local sec = api.watch_seconds()
+    if sec >= 60 then parts[#parts + 1] = '今天看了 ' .. tostring(math.floor(sec / 60)) .. ' 分钟'
+    elseif sec > 0 then parts[#parts + 1] = '今天看了不到 1 分钟' end
+    local nm = last_channel_name()
+    if nm and nm ~= '' then parts[#parts + 1] = '最后：' .. nm end
+    return table.concat(parts, ' · ')
+  end
+
+  function api.open_dialog(reason)
+    local line = api.dialog_line()
+    state.confirm = { kind = 'quit', title = '退出 Tern TV？', text = line, cancel_label = '继续看', ok_label = '退出', index = 1,
+      reason = reason or 'menu', on_ok = function() api.quit_app(reason or 'menu') end }
+    return state.confirm
+  end
+
+  local function sound_allowed_quit()
+    local m = settings.boot_sound or 'off'
+    return m == 'both' or m == 'quit'
+  end
+  local function maybe_quit_sound(g, muted)
+    if muted or not sound_allowed_quit() or (tonumber(settings.volume) or 0) <= 0 then return nil end
+    if not env.BootSound then return nil end
+    local ok, handle = pcall(env.BootSound.play, 'quit', g.theme, 'standard', {
+      volume = tonumber(settings.volume) or 0, log = log, detach = true,
+      on_done = function() end,
+    })
+    if ok and handle then return handle end
+    return nil
+  end
+
+  local goodbye_tick
+  function api.finish_goodbye()
+    local g = state.goodbye
+    if not g or not g.active then return end
+    g.active = false
+    if g.sound_handle and env.BootSound and env.BootSound.abort then pcall(env.BootSound.abort, g.sound_handle) end
+    state.goodbye = nil
+    mp.command('quit')
+  end
+
+  function api.goodbye_key(k)
+    if state.goodbye then api.finish_goodbye(); return true end
+    return false
+  end
+
+  function api.draw_goodbye()
+    local g = state.goodbye
+    if not g or not g.active then return false end
+    local elapsed = math.max(0, Util.uptime_ms() - g.started)
+    if g.theme == 'modern' then
+      local lines = env.BootModern.quit_lines(g.ctx, elapsed)
+      if env.bitmap_remove then env.bitmap_remove() end
+      local ov = env.ov
+      if not ov then return false end
+      ov.data = table.concat(lines, '\n')
+      local ok, err = pcall(function() ov:update() end)
+      if not ok then log('goodbye overlay error: ' .. tostring(err)); api.finish_goodbye(); return false end
+      return true
+    end
+    local ok, c = pcall(env.BootSeq.draw_quit, g.theme, g.ctx, elapsed)
+    if not ok or not c then log('goodbye frame error: ' .. tostring(c)); api.finish_goodbye(); return false end
+    local pok, perr = c:present(Config.BITMAP_RAW, Config.BITMAP_ID)
+    if not pok then log('goodbye present failed: ' .. tostring(perr)); api.finish_goodbye(); return false end
+    if env.on_bitmap_presented then env.on_bitmap_presented() end
+    return true
+  end
+
+  goodbye_tick = function()
+    local g = state.goodbye
+    if not g or not g.active then return end
+    local elapsed = Util.uptime_ms() - g.started
+    if elapsed >= (g.duration or GOODBYE_MS) then api.finish_goodbye(); return end
+    mp.add_timeout(0.08, goodbye_tick)
+  end
+
+  function api.quit_app(reason)
+    reason = reason or 'menu'
+    local saved = false
+    if env.save_settings then
+      local ok, r = pcall(env.save_settings)
+      if ok then saved = (r == nil) or (r and true or false) end
+    end
+    api.watch_stop()
+    if reason ~= 'sleep' then log('quit requested: ' .. tostring(reason)) end
+    if env.power and env.power.set_backlight_off then env.power.set_backlight_off(false) end
+    local silent = (reason == 'sleep') or state.listenDark or state.sleepDark or not settings.quit_anim
+    state.confirm = nil
+    state.bootanim = nil
+    state.splash = false
+    if silent then
+      state.goodbye = nil
+      if env.render then env.render() end
+      mp.command('quit')
+      return
+    end
+    local muted = false
+    local ok, mv = pcall(function() return mp.get_property_bool('mute') end)
+    if ok and mv ~= nil then muted = mv and true or false end
+    local ctx = { bye = api.signoff(), saved = saved and true or false }
+    local g = { active = true, theme = settings.theme, started = Util.uptime_ms(), duration = GOODBYE_MS, ctx = ctx, saved = saved and true or false }
+    state.goodbye = g
+    g.sound_handle = maybe_quit_sound(g, muted)
+    if env.render then env.render() end
+    mp.add_timeout(0.08, goodbye_tick)
+  end
+
+  api.GOODBYE_MS = GOODBYE_MS
+  return api
+end
+
+return M

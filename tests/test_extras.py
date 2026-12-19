@@ -349,14 +349,16 @@ class TestU9AnalogDriftSafety(AuditTestCase):
 
 
 class TestU11ThemeOnlySettings(AuditTestCase):
-    def test_modern_appearance_omits_scanlines_and_splash(self):
+    def test_modern_appearance_omits_scanlines_but_has_boot_rows(self):
         h = self.boot(DEFAULT_PLAYLIST)
         open_settings(h, "appearance")
         text = plain(h.screen)
         lines_ = lines(h)
         for label in ("主题", "频道名牌", "操作提示", "播放信息", "音量显示"):
             self.assertIn(label, lines_)
-        for missing in ("扫描线", "启动画面", "仅复古主题"):
+        for present in ("启动画面", "退出动画", "开关机音效"):
+            self.assertIn(present, lines_, "modern appearance now shares the boot rows")
+        for missing in ("扫描线", "仅复古主题"):
             self.assertNotIn(missing, text, "modern appearance should simply omit retro-only rows")
         self.assertIn("← 现代 →", lines_, "the focused theme row shows its value between arrows")
 
