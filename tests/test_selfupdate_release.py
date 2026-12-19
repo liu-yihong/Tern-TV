@@ -108,9 +108,11 @@ class TestUiux18PayloadAndVerify(unittest.TestCase):
                     self.assertTrue((zf.getinfo(arc).external_attr >> 16) & 0o111, arc)
 
     def test_source_full_ships_in_both_zips_and_is_the_full_variant_text(self):
-        for variant in ("lean", "full"):
+        variants = ("lean", "full") if BR.BUNDLE_SRC.is_dir() else ("lean",)
+        for variant in variants:
             arcs = [arc for _, arc in BR.payload(variant)]
             self.assertIn(BR.SOURCE_FULL_ARC, arcs)
+        for variant in ("lean", "full"):
             self.assertIn(BR.SOURCE_FULL_ARC, BR.REQUIRED_ARCS[variant])
         paths = [(self.lean, "lean")] + ([(self.full, "full")] if self.full else [])
         for path, variant in paths:

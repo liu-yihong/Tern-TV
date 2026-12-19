@@ -194,11 +194,13 @@ class TestAudit6UXZToast(AuditTestCase):
 
 class TestAudit6T5BuildSource(unittest.TestCase):
     def test_payload_ships_source_full_in_both_variants(self):
-        for variant in ("lean", "full"):
+        variants = ("lean", "full") if BR.BUNDLE_SRC.is_dir() else ("lean",)
+        for variant in variants:
             arcs = [arc for _, arc in BR.payload(variant)]
             self.assertIn(BR.SOURCE_FULL_ARC, arcs)
-            self.assertIn(BR.SOURCE_FULL_ARC, BR.REQUIRED_ARCS[variant])
             self.assertIn(BR.SOURCE_ARC, arcs)
+        for variant in ("lean", "full"):
+            self.assertIn(BR.SOURCE_FULL_ARC, BR.REQUIRED_ARCS[variant])
 
     def test_source_full_is_rendered_as_full_for_lean_and_full(self):
         template = (PROJECT / "assets" / "SOURCE.txt").read_text(encoding="utf-8")

@@ -117,8 +117,8 @@ stage-app)
     if [ "${TERN_HWDEC_BUNDLE:-0}" = 1 ] && [ -f "$GAMEDIR/SOURCE.txt" ] && grep -q 'Variant: full' "$GAMEDIR/SOURCE.txt" 2>/dev/null; then
         if [ -f "$SU_DIR/SOURCE-full.staged" ] && grep -q "Build: $build " "$SU_DIR/SOURCE-full.staged" 2>/dev/null; then
             cp "$SU_DIR/SOURCE-full.staged" "$APPS/$slot/SOURCE.txt" 2>/dev/null || true
-        elif [ -f "$tmp/ports/tern-tv/SOURCE-full.txt" ]; then
-            cp "$tmp/ports/tern-tv/SOURCE-full.txt" "$APPS/$slot/SOURCE.txt" 2>/dev/null || true
+        elif [ -f "$APPS/$slot/SOURCE-full.txt" ]; then
+            cp "$APPS/$slot/SOURCE-full.txt" "$APPS/$slot/SOURCE.txt" 2>/dev/null || true
         else
             cp "$GAMEDIR/SOURCE.txt" "$APPS/$slot/SOURCE.txt" 2>/dev/null || true
         fi
