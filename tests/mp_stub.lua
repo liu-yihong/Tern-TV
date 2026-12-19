@@ -53,6 +53,19 @@ local function map_path(p)
 end
 H.map_path = map_path
 
+-- T4 cleanup uses rm -rf.  Emulate it so harness tests can assert the old
+-- bundle/staged tree is really gone, not just that a command was recorded.
+local function host_rm_rf(path)
+  local p = map_path(path)
+  if package.config:sub(1, 1) == "\\" then
+    local h = real_popen('cmd /c rmdir /s /q "' .. p .. '" 2>nul', "r")
+    if h then h:close() end
+  else
+    local h = real_popen("rm -rf '" .. p:gsub("'", "'\\''") .. "' 2>/dev/null", "r")
+    if h then h:close() end
+  end
+end
+
 -- ------------------------- Windows ffi.C compatibility ---------------------
 -- The device (and Linux CI) expose POSIX open/write/close through ffi.C; on
 -- Windows LuaJIT binds ffi.C to the UCRT, which only exports the underscore
@@ -206,6 +219,11 @@ os.execute = function(cmd)
   if H.execute_handler then
     local ok, res = pcall(H.execute_handler, cmd)
     if ok then return res end
+  end
+  local rmrfrest = cmd:match("^%s*rm%s+%-rf%s+(.+)$")
+  if rmrfrest then
+    for _, p in ipairs(H.shell_words(rmrfrest)) do host_rm_rf(p) end
+    return 0
   end
   -- Emulate the simple rm/cp shell lines used by the app so baseline source flows
   -- do not silently fail on a host without those POSIX tools.

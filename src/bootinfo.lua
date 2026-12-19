@@ -33,6 +33,30 @@ local function read_file(path, opts)
   return nil
 end
 
+-- AUDIT-6 hygiene: read storage with statvfs via LuaJIT FFI on the Linux
+-- device instead of forking `df -kP` on the Lua thread at every launch/About.
+-- Returns free_bytes, total_bytes or nil (caller keeps its safe fallbacks).
+local function statvfs_bytes(mount)
+  local ok, ffi = pcall(require, "ffi")
+  if not ok or type(ffi) ~= "table" or ffi.os ~= "Linux" then return nil end
+  pcall(ffi.cdef, [[
+    struct tern_statvfs {
+      unsigned long f_bsize, f_frsize;
+      unsigned long f_blocks, f_bfree, f_bavail;
+      unsigned long f_files, f_ffree, f_favail;
+      unsigned long f_fsid, f_flag, f_namemax;
+      int __tern_spare[6];
+    };
+    int statvfs(const char *path, struct tern_statvfs *buf);
+  ]])
+  local buf = ffi.new("struct tern_statvfs[1]")
+  local rc = ffi.C.statvfs(tostring(mount), buf)
+  if rc ~= 0 then return nil end
+  local b = buf[0]
+  local fr = tonumber(b.f_frsize) or 0
+  return tonumber(b.f_bavail) * fr, tonumber(b.f_blocks) * fr
+end
+
 local function read_shell(cmd, opts)
   if opts and type(opts.shell) == "table" and opts.shell[cmd] ~= nil then
     return opts.shell[cmd] == false and nil or tostring(opts.shell[cmd])
@@ -130,6 +154,10 @@ function M.read(env, opts)
     local ok, f, t = pcall(opts.statvfs, mount)
     if ok then free_b = free_b or f; total_b = total_b or t end
   end
+  if free_b == nil or total_b == nil then
+    local ok, f, t = pcall(statvfs_bytes, mount)
+    if ok and f then free_b = free_b or f; total_b = total_b or t end
+  end
   if (free_b == nil or total_b == nil) and type(opts.shell) == "table" and opts.shell.df then
     local f, t = tostring(opts.shell.df):match("%s*(%d+)%s+%d+%s+(%d+)%s+%d+%%%s+")
     -- opts.shell.df convention: "<free_bytes> <total_bytes>" is accepted below
@@ -142,10 +170,13 @@ function M.read(env, opts)
     if out then
       local last
       for line in out:gmatch("[^\n]+") do last = line end
-      local f, t = (last or ""):match("^%S+%s+%d+%s+%d+%s+(%d+)%s+%d+%%%s+")
-      if f and t then
-        if free_b == nil then free_b = tonumber(f) * 1024 end
-        if total_b == nil then total_b = tonumber(t) * 1024 end
+      -- df -kP columns: Filesystem 1024-blocks Used Available Capacity ...
+      -- Capture total (2nd) and available (4th); the old pattern only had one
+      -- capture so the documented df fallback never set free/total.
+      local total_kb, avail_kb = (last or ""):match("^%S+%s+(%d+)%s+%d+%s+(%d+)%s+%d+%%%s+")
+      if total_kb and avail_kb then
+        if free_b == nil then free_b = tonumber(avail_kb) * 1024 end
+        if total_b == nil then total_b = tonumber(total_kb) * 1024 end
       end
     end
   end

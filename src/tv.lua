@@ -1111,6 +1111,8 @@ state.restore_list_focus = function(f)
   return idx ~= nil
 end
 
+-- AUDIT-6 T6: auto-check when the list returns after playback (auto-play users); 24 h stamp gates repeats.
+local function auto_check_on_list() if os.getenv("TERN_SELFUPDATE_AUTOCHECK") ~= "0" and SelfUpdate and SelfUpdate.maybe_auto_check then SelfUpdate.maybe_auto_check() end end
 local function finish_stop()
   if not state.playing and not state.stopping then return end
   state.playing = false; state.stopping = false; state.loaded = false
@@ -1145,7 +1147,7 @@ local function finish_stop()
     for i, r in ipairs(rows) do if r.key == state.lastKey then state.row = i; break end end
   end
   clamp_view(rows)
-  render()
+  render(); auto_check_on_list()
   if state.bench_stop then
     log(string.format("[bench] stop-to-list: %d ms", Util.uptime_ms() - state.bench_stop))
     state.bench_stop = nil
@@ -1935,14 +1937,13 @@ local function fail_key(k)
         Overlays.arm_play_help()
         play_row(rows[ni], ni, state.playList ~= nil)
       else
-        render()
+        render(); auto_check_on_list()
       end
     else
-      render()
+      render(); auto_check_on_list()
     end
-  elseif k == "x" or k == "q" then state.fail = nil; render() end
+  elseif k == "x" or k == "q" then state.fail = nil; render(); auto_check_on_list() end
 end
-
 local function open_tab_picker()
   local gtabs = ModernUI.group_tabs()
   if #gtabs == 0 then return end
@@ -1988,7 +1989,6 @@ open_add_source = function()
   state.sourceAdd = { text = draft, row = 1, col = 1, shift = false, error = "", shortcut = state.sourceShortcut or 1 }
   render()
 end
-
 
 -- In-app update dialogs: available (稍后 / 下载并安装), downloading (B cancel),
 -- ready (下次启动时 / 立即重启) and error (关闭).  Kept separate from state.confirm

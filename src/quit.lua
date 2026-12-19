@@ -14,8 +14,28 @@ function M.new(env)
   local watch_day = ''
   local watch_sec = 0
   local watch_started = nil
+  local watch_boundary = nil  -- uptime ms of the next local midnight for the active segment
 
-  local function today() return os.getenv('TERN_TODAY') or os.date('%Y-%m-%d') end
+  local function today()
+    if type(env.today) == 'function' then return env.today() end
+    return os.getenv('TERN_TODAY') or os.date('%Y-%m-%d')
+  end
+  -- Seconds since local midnight (for the midnight split).  env.seconds_today
+  -- / env.today are optional injected clocks used by unit tests; the app uses
+  -- the real local clock and the TERN_TODAY day override stays compatible.
+  local function day_seconds()
+    if type(env.seconds_today) == 'function' then
+      return tonumber(env.seconds_today()) or 0
+    end
+    local ok, t = pcall(os.date, '*t')
+    if ok and t then
+      return (tonumber(t.hour) or 0) * 3600 + (tonumber(t.min) or 0) * 60 + (tonumber(t.sec) or 0)
+    end
+    return 0
+  end
+  local function arm_boundary(now)
+    watch_boundary = now + math.max(0, 86400 - day_seconds()) * 1000
+  end
   local function hour()
     local h = tonumber(os.getenv('TERN_HOUR'))
     if h then return h end
@@ -37,7 +57,34 @@ function M.new(env)
   end
   local function roll_day()
     local d = today()
-    if watch_day ~= d then watch_day = d; watch_sec = 0; watch_started = nil end
+    if watch_day == d then return end
+    local now = Util.uptime_ms()
+    local carried = 0
+    if watch_started then
+      local elapsed = math.max(0, (now - watch_started) / 1000)
+      if watch_boundary and watch_boundary > watch_started and now >= watch_boundary then
+        -- AUDIT-6 hygiene: split the session at the midnight that ended the old
+        -- TV day.  The part before the boundary belongs to the old day; the
+        -- rest is today's and is retained (the old roll_day dropped it all).
+        local pre = math.min(elapsed, (watch_boundary - watch_started) / 1000)
+        carried = math.max(0, elapsed - pre)
+      else
+        -- No usable boundary (e.g. a test TERN_TODAY date flip without a
+        -- matching clock): keep the running session instead of losing it.
+        carried = elapsed
+      end
+      if carried >= 86400 then carried = carried % 86400 end
+    end
+    watch_day = d
+    watch_sec = carried
+    if watch_started then
+      watch_started = now
+      arm_boundary(now)
+      state.watchStarted = watch_started
+    else
+      watch_boundary = nil
+    end
+    state.watchSeconds = math.floor(watch_sec)
   end
 
   watch_day, watch_sec = read_watch()
@@ -49,6 +96,7 @@ function M.new(env)
     roll_day()
     if not watch_started then
       watch_started = Util.uptime_ms()
+      arm_boundary(watch_started)
       state.watchStarted = watch_started
       state.watchSeconds = math.floor(watch_sec)
     end
@@ -59,6 +107,7 @@ function M.new(env)
       local el = math.max(0, (Util.uptime_ms() - watch_started) / 1000)
       watch_sec = watch_sec + el
       watch_started = nil
+      watch_boundary = nil
       state.watchStarted = nil
       state.watchSeconds = math.floor(watch_sec)
       save_watch()
@@ -88,6 +137,17 @@ function M.new(env)
     local r = state.lastRow or state.playRow
     if r and (r.name or r.key) then return tostring(r.name or r.key) end
     if state.lastKey and state.lastKey ~= '' then return tostring(state.lastKey) end
+    -- AUDIT-6 UX-Z: on a launch where the list is shown without resume_apply
+    -- populating state.lastKey (e.g. 从第一个频道), still name the channel from
+    -- resume.txt so 最后：… is shown right after launch.
+    local f = io.open(tostring(Config.HOME) .. '/resume.txt', 'r')
+    if f then
+      local raw = f:read('*a') or ''; f:close()
+      for line in raw:gmatch('[^\r\n]+') do
+        local k, v = line:match('^([%w_]+)=(.*)$')
+        if k == 'key' and v and v ~= '' then return v end
+      end
+    end
     return nil
   end
   function api.dialog_line()
@@ -182,6 +242,11 @@ function M.new(env)
       end
       api.finish_goodbye(true); return
     end
+    -- AUDIT-6 T1: actually paint each frame.  Without this the goodbye timer
+    -- only rescheduled and the screen stayed on the t=0 frame for the full second.
+    -- draw_goodbye ends the goodbye itself on a paint error, so stop ticking then.
+    api.draw_goodbye()
+    if not state.goodbye then return end
     mp.add_timeout(0.08, goodbye_tick)
   end
 

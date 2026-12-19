@@ -47,6 +47,23 @@ function M.new(env)
     ensure_dir(SU)
     return Util.write_atomic(path, content)
   end
+  local function write_app(name, content)
+    local path = APPS .. "/" .. name
+    if Util.write_atomic(path, content) then return true end
+    ensure_dir(APPS)
+    return Util.write_atomic(path, content)
+  end
+  local function remove_tree(path)
+    os.execute("rm -rf '" .. tostring(path):gsub("'", "'\\''") .. "' 2>/dev/null")
+  end
+
+  -- T2: if stage-app fails after stage-bundle already staged gate3a-mpv.new,
+  -- remove both the staged bundle and its stashed full SOURCE so nothing can
+  -- be swapped in on the next launch and the failure message stays true.
+  local function cleanup_staged_bundle()
+    remove_tree(Config.HOME .. "/gate3a-mpv.new")
+    os.remove(SU .. "/SOURCE-full.staged")
+  end
 
   local function script(args, cb)
     local cmd = { "sh", Config.APP_DIR .. "/selfupdate.sh" }
@@ -315,21 +332,30 @@ function M.new(env)
       mp.add_timeout(0.5, poll)
     end
     mp.add_timeout(0.5, poll)
+    local function stage_app()
+      script({ "stage-app", SU .. "/app.zip", tostring(info.build), tostring(info.seq) }, function(ok2, last2)
+        if seq ~= dl_seq or su.phase ~= "downloading" then return end
+        if not ok2 then
+          if p.bundle then cleanup_staged_bundle() end
+          finish_err(last2); return
+        end
+        finish_ok()
+      end)
+    end
     script({ "fetch", p.app.url, tostring(p.app.size), p.app.sha256, SU .. "/app.zip" }, function(ok, last)
       if seq ~= dl_seq or su.phase ~= "downloading" then return end
       if not ok then finish_err(last); return end
-      script({ "stage-app", SU .. "/app.zip", tostring(info.build), tostring(info.seq) }, function(ok2, last2)
+      if not p.bundle then stage_app(); return end
+      -- T2 commit-last: fetch both archives and stage the bundle BEFORE the
+      -- slot is committed/trial written. A bundle or stage failure then leaves
+      -- the old build in charge (and cleanup_staged_bundle removes .new).
+      script({ "fetch", p.bundle.url, tostring(p.bundle.size), p.bundle.sha256, SU .. "/full.zip" }, function(ok3, last3)
         if seq ~= dl_seq or su.phase ~= "downloading" then return end
-        if not ok2 then finish_err(last2); return end
-        if not p.bundle then finish_ok(); return end
-        script({ "fetch", p.bundle.url, tostring(p.bundle.size), p.bundle.sha256, SU .. "/full.zip" }, function(ok3, last3)
+        if not ok3 then finish_err(last3); return end
+        script({ "stage-bundle", SU .. "/full.zip", tostring(info.bundle_id) }, function(ok4, last4)
           if seq ~= dl_seq or su.phase ~= "downloading" then return end
-          if not ok3 then finish_err(last3); return end
-          script({ "stage-bundle", SU .. "/full.zip", tostring(info.bundle_id) }, function(ok4, last4)
-            if seq ~= dl_seq or su.phase ~= "downloading" then return end
-            if not ok4 then finish_err(last4); return end
-            finish_ok()
-          end)
+          if not ok4 then cleanup_staged_bundle(); finish_err(last4); return end
+          stage_app()
         end)
       end)
     end)
@@ -356,14 +382,19 @@ function M.new(env)
   function api.rollback()
     local path = APPS .. "/bad"
     local cb = current_build_id()
+    local prev = api.older_copy()
     local old = read_file(path) or ""
     local already = false
     for l in old:gmatch("[^\r\n]+") do if l == cb then already = true end end
     if not already then
       if old ~= "" and old:sub(-1) ~= "\n" then old = old .. "\n" end
       old = old .. cb .. "\n"
-      if not Util.write_atomic(path, old) then ensure_dir(APPS); Util.write_atomic(path, old) end
+      write_app("bad", old)
     end
+    -- UX-Z: a manual rollback restarts to an older copy. Leave a separate
+    -- marker with that copy's label so its first start can show 已回退到 <label>
+    -- once; the automatic rolled_back path/message is untouched.
+    if prev then write_app("rolled_back_manual", tostring(prev) .. "\n") end
     if env.save_settings then env.save_settings() end
     su_log("manual rollback from " .. tostring(Config.APP_BUILD))
     mp.command("quit 75")
@@ -378,13 +409,32 @@ function M.new(env)
       if first == cb then trial_match = true; os.remove(APPS .. "/trial") end
     end
     local rb = read_file(APPS .. "/rolled_back")
+    local auto_from = nil
     local rolled = false
     if rb then
-      local b = rb:match("^([^\r\n]+)") or ""
+      auto_from = rb:match("^([^\r\n]+)") or ""
       os.remove(APPS .. "/rolled_back")
       rolled = true
-      su_log("rolled back from " .. tostring(b))
+    end
+    local manual = read_file(APPS .. "/rolled_back_manual")
+    local manual_label = nil
+    if manual then
+      os.remove(APPS .. "/rolled_back_manual")
+      manual_label = (manual:match("^([^\r\n]+)") or ""):match("^%s*(.-)%s*$")
+      if manual_label == "" then manual_label = nil end
+      if manual_label then rolled = true end
+    end
+    if auto_from then su_log("rolled back from " .. tostring(auto_from)) end
+    if manual_label then
+      su_log("rolled back to " .. tostring(manual_label) .. " (manual rollback)")
+      toast("已回退到 " .. tostring(manual_label))
+    elseif auto_from then
       toast("新版本启动失败，已恢复到 " .. Config.APP_BUILD .. "。")
+    end
+    -- T4: gate3a-mpv.old is only disposable after a freshly trialled build has
+    -- reached its first render. A rolled-back or untrialled start keeps it.
+    if trial_match and not rolled then
+      remove_tree(Config.HOME .. "/gate3a-mpv.old")
     end
     local ro = read_file(SU .. "/resume_once")
     if ro then

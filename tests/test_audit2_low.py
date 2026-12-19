@@ -442,7 +442,8 @@ class TestUX7About(AuditTestCase):
         self.assertIn("当前解码:", text, "%s: About should show the actual decoder" % where)
         self.assertIn("数据目录: ", text, "%s: About should show the data folder" % where)
         self.assertIn("节目源 1 个 · 频道 6 个", text, "%s: About should show source and channel counts" % where)
-        self.assertIn("开源许可见 THIRD_PARTY.md", text, "%s: About should point at the licence notes" % where)
+        self.assertIn("许可：GPL-3.0-or-later · 见“许可”", text,
+                      "%s: About should point at the 许可 tab (AUDIT-6 UX-Z)" % where)
         self.assertNotIn("Phase 16", text, "%s: old developer phase label should be gone" % where)
         self.assertNotIn("单进程 mpv 电视界面", text, "%s: old developer subtitle should be gone" % where)
 

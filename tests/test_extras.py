@@ -103,7 +103,7 @@ class TestF18HardwareLabels(AuditTestCase):
         self.assertIn("播放器 mpv", text, "About should label the player separately")
         self.assertIn("当前解码: 硬件解码 (rkmpp-copy)", text)
         self.assertNotIn("软件解码", text)
-        self.assertIn("开源许可见 THIRD_PARTY.md", text)
+        self.assertIn("许可：GPL-3.0-or-later · 见“许可”", text)
         h.press("B"); h.press("UP"); h.press("A")  # menu -> settings (play tab)
         h.press("DOWN", 5)  # 硬件解码（实验）
         text = plain(h.screen)

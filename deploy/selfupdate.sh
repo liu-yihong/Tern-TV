@@ -14,54 +14,80 @@ UPDATE_URL="${TERN_UPDATE_URL:-https://github.com/liu-yihong/Tern-TV/releases/la
 UA="TernTV/$(sed -n 's/^build=//p' "$APP_DIR/VERSION" 2>/dev/null)"
 PROTO="=https"; [ "${TERN_SELFUPDATE_ALLOW_HTTP:-0}" = 1 ] && PROTO="=http,https"   # tests only
 mkdir -p "$SU_DIR" "$APPS"
-fail() { echo "FAIL $*"; exit 1; }
+
+# T4: a .part name is tied to one SHA-256, so an interrupted older download can
+# never poison the first retry for a newer release (curl -C - would append).
+part_name() { # out sha256 -> per-SHA .part next to the final file
+    _pdir=${1%/*}; [ "$_pdir" = "$1" ] && _pdir=.
+    _pbase=${1##*/}; _pstem=${_pbase%.zip}
+    _psha=$(printf '%s' "$2" | cut -c1-12)
+    printf '%s/%s-%s.zip.part\n' "$_pdir" "$_pstem" "$_psha"
+}
+# Clean stale per-SHA parts and legacy fixed-name parts once an update succeeds.
+clean_parts() {
+    rm -f "$SU_DIR"/app.zip.part "$SU_DIR"/full.zip.part "$SU_DIR"/update.json.part \
+          "$SU_DIR"/app-*.zip.part "$SU_DIR"/full-*.zip.part 2>/dev/null
+}
+fail() {
+    echo "FAIL $*"
+    # T2: a stage-app failure after stage-bundle must leave no ready .new tree.
+    if [ "${FAIL_CLEAN_BUNDLE:-0}" = 1 ]; then
+        rm -rf "$GAMEDIR/gate3a-mpv.new"
+        rm -f "$SU_DIR/SOURCE-full.staged"
+    fi
+    exit 1
+}
 step() { echo "STEP $1" > "$SU_DIR/progress"; }
 cancelled() { [ -f "$SU_DIR/cancel" ]; }
 free_kb() { df -kP "$1" 2>/dev/null | awk 'NR==2 {print $4}'; }
 
-download() { # url out  (curl first, wget only if curl fails; resumable .part)
+download() { # url out total part
+    _durl="$1"; _dout="$2"; _dtotal="${3:-0}"; _dpart="$4"
     curl -fL --proto "$PROTO" --proto-redir "$PROTO" -A "$UA" --connect-timeout 10 \
-         --max-time 900 -C - -o "$2.part" "$1" >/dev/null 2>&1 &
+         --max-time 900 -C - -o "$_dpart" "$_durl" >/dev/null 2>&1 &
     pid=$!
     while kill -0 "$pid" 2>/dev/null; do
         if cancelled; then kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; return 130; fi
-        echo "BYTES $( { wc -c < "$2.part"; } 2>/dev/null || echo 0) ${3:-0}" > "$SU_DIR/progress"
+        echo "BYTES $( { wc -c < "$_dpart"; } 2>/dev/null || echo 0) $_dtotal" > "$SU_DIR/progress"
         sleep 0.3
     done
     wait "$pid"; rc=$?
     if [ "$rc" != 0 ] && [ "$rc" != 33 ]; then
         cancelled && return 130
-        wget -q -c -T 20 -O "$2.part" "$1" >/dev/null 2>&1 || return "$rc"
+        wget -q -c -T 20 -O "$_dpart" "$_durl" >/dev/null 2>&1 || return "$rc"
     fi
     return 0
 }
 
 case "$1" in
 check)
-    out="$2"; rm -f "$out.part"
-    download "$UPDATE_URL" "$out" 0; rc=$?
+    out="$2"; part="$out.part"; rm -f "$part"
+    download "$UPDATE_URL" "$out" 0 "$part"; rc=$?
     [ "$rc" = 130 ] && fail cancelled
     [ "$rc" = 0 ] || fail "network rc=$rc"
-    size=$(wc -c < "$out.part")
+    size=$(wc -c < "$part")
     [ "$size" -gt 20 ] && [ "$size" -lt 65536 ] || fail "bad json size $size"
-    head -c 1 "$out.part" | grep -q '{' || fail "not json"
-    mv -f "$out.part" "$out" && echo "OK check $size" ;;
+    head -c 1 "$part" | grep -q '{' || fail "not json"
+    mv -f "$part" "$out" && echo "OK check $size" ;;
 fetch)
     url="$2"; size="$3"; sha="$4"; out="$5"
     case "$url" in https://github.com/liu-yihong/Tern-TV/releases/download/*) ;;
                    *) [ "${TERN_SELFUPDATE_ALLOW_HTTP:-0}" = 1 ] || fail "url not allowed" ;; esac
     need=$(( size / 1024 * 3 + 4096 )); have=$(free_kb "$GAMEDIR")
     [ -n "$have" ] && [ "$have" -lt "$need" ] && fail "space need=${need}KB have=${have}KB"
-    if [ -f "$out" ] && [ "$(sha256sum "$out" | cut -d' ' -f1)" = "$sha" ]; then echo "OK fetch cached"; exit 0; fi
-    download "$url" "$out" "$size"; rc=$?
+    if [ -f "$out" ] && [ "$(sha256sum "$out" | cut -d' ' -f1)" = "$sha" ]; then clean_parts; echo "OK fetch cached"; exit 0; fi
+    part=$(part_name "$out" "$sha")
+    download "$url" "$out" "$size" "$part"; rc=$?
     [ "$rc" = 130 ] && fail cancelled
     [ "$rc" = 0 ] || fail "network rc=$rc"
     step verify
-    [ "$(wc -c < "$out.part")" = "$size" ] || { rm -f "$out.part"; fail "size mismatch"; }
-    [ "$(sha256sum "$out.part" | cut -d' ' -f1)" = "$sha" ] || { rm -f "$out.part"; fail "sha256 mismatch"; }
-    mv -f "$out.part" "$out" && echo "OK fetch $size" ;;
+    [ "$(wc -c < "$part")" = "$size" ] || { rm -f "$part"; fail "size mismatch"; }
+    [ "$(sha256sum "$part" | cut -d' ' -f1)" = "$sha" ] || { rm -f "$part"; fail "sha256 mismatch"; }
+    mv -f "$part" "$out" && clean_parts && echo "OK fetch $size" ;;
 stage-app)
     zip="$2"; build="$3"; seq="$4"
+    FAIL_CLEAN_BUNDLE=0
+    [ -f "$GAMEDIR/gate3a-mpv.new/.ready" ] && FAIL_CLEAN_BUNDLE=1
     # Never write into the copy that is running; use the other slot.
     case "$APP_DIR" in "$APPS/a") slot=b ;; "$APPS/b") slot=a ;;
       *) sa=$(sed -n 's/^seq=//p' "$APPS/a/VERSION" 2>/dev/null); sb=$(sed -n 's/^seq=//p' "$APPS/b/VERSION" 2>/dev/null)
@@ -84,24 +110,45 @@ stage-app)
     rm -rf "$APPS/$slot"                                   # the old, not-running slot
     mv "$APPS/$slot.new" "$APPS/$slot" || fail "commit"    # commit point
     printf '%s\n0\n' "$build" > "$APPS/trial.tmp" && mv -f "$APPS/trial.tmp" "$APPS/trial"
-    # A full-edition device downloads only the lean app payload when the hardware
-    # bundle is unchanged; keep the full edition's SOURCE.txt so About → 许可
-    # does not show "Variant: lean" on a 完整版 install (uiux21 device finding).
+    # T5: a full-edition install must carry the new build's full-variant SOURCE,
+    # not the base install's old Build line. stage-bundle stashes the full zip's
+    # SOURCE-full text; an app-only lean update uses its SOURCE-full.txt (rendered
+    # for the full variant at build time). Keep the old base fallback for old zips.
     if [ "${TERN_HWDEC_BUNDLE:-0}" = 1 ] && [ -f "$GAMEDIR/SOURCE.txt" ] && grep -q 'Variant: full' "$GAMEDIR/SOURCE.txt" 2>/dev/null; then
-        cp "$GAMEDIR/SOURCE.txt" "$APPS/$slot/SOURCE.txt" 2>/dev/null || true
+        if [ -f "$SU_DIR/SOURCE-full.staged" ] && grep -q "Build: $build " "$SU_DIR/SOURCE-full.staged" 2>/dev/null; then
+            cp "$SU_DIR/SOURCE-full.staged" "$APPS/$slot/SOURCE.txt" 2>/dev/null || true
+        elif [ -f "$tmp/ports/tern-tv/SOURCE-full.txt" ]; then
+            cp "$tmp/ports/tern-tv/SOURCE-full.txt" "$APPS/$slot/SOURCE.txt" 2>/dev/null || true
+        else
+            cp "$GAMEDIR/SOURCE.txt" "$APPS/$slot/SOURCE.txt" 2>/dev/null || true
+        fi
     fi
+    rm -f "$SU_DIR/SOURCE-full.staged"
     # The stub only changes when the release changes it; replace by rename.
     stub="${TERN_STUB_PATH:-$(dirname "$GAMEDIR")/../ports_scripts/tern-tv.sh}"
-    if [ -f "$stub" ] && [ -f "$tmp/ports_scripts/tern-tv.sh" ] && ! cmp -s "$tmp/ports_scripts/tern-tv.sh" "$stub"; then
+    if [ -f "$stub" ] && [ -f "$tmp/ports_scripts/tern-tv.sh" ] && ! cmp -s "$tmp/ports_scripts/tern-tv.sh" "$stub" ]; then
         cp "$tmp/ports_scripts/tern-tv.sh" "$stub.new" && mv -f "$stub.new" "$stub"; fi
-    rm -rf "$tmp"; echo "OK stage-app $slot $build" ;;
+    rm -rf "$tmp"
+    # T4: after the commit point the downloaded app zip is no longer needed;
+    # also drop any stale full zip from an earlier failed bundle attempt.
+    rm -f "$zip" "$SU_DIR/full.zip"
+    clean_parts
+    echo "OK stage-app $slot $build" ;;
 stage-bundle)
-    zip="$2"; id="$3"; tmp="$SU_DIR/x"; rm -rf "$tmp" "$GAMEDIR/gate3a-mpv.new"; mkdir -p "$tmp"
+    zip="$2"; id="$3"; tmp="$SU_DIR/x"; FAIL_CLEAN_BUNDLE=1
+    rm -rf "$tmp" "$GAMEDIR/gate3a-mpv.new"; mkdir -p "$tmp"
     step unpack; unzip -q -o "$zip" -d "$tmp" || fail "unzip"
     step verify-files
     ( cd "$tmp" && grep '  ports/tern-tv/gate3a-mpv/' manifest.sha256 | sha256sum -c - >/dev/null 2>&1 ) || fail "file check"
+    [ -f "$tmp/ports/tern-tv/SOURCE.txt" ] || fail "missing SOURCE.txt"
     [ "$(sha256sum "$tmp/ports/tern-tv/gate3a-mpv/SHA256SUMS" | cut -c1-12)" = "$id" ] || fail "bundle id mismatch"
+    cp "$tmp/ports/tern-tv/SOURCE.txt" "$SU_DIR/SOURCE-full.staged" || fail "SOURCE.txt"
     mv "$tmp/ports/tern-tv/gate3a-mpv" "$GAMEDIR/gate3a-mpv.new" || fail move
-    : > "$GAMEDIR/gate3a-mpv.new/.ready"; rm -rf "$tmp"; echo "OK stage-bundle $id" ;;
+    : > "$GAMEDIR/gate3a-mpv.new/.ready" || fail "ready"
+    rm -rf "$tmp"
+    # T4: the full archive is consumed now; the staged SOURCE waits for stage-app.
+    rm -f "$zip"
+    clean_parts
+    echo "OK stage-bundle $id" ;;
 *) fail "usage" ;;
 esac

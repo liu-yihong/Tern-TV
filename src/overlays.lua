@@ -112,7 +112,12 @@ function M.new(env)
     local x, y = W - w - 8, 4
     add_overlay_box(lines, x, y, w, h, st)
     mute_icon(lines, x + 7, y + 5, st.fg, 0.7)
-    lines[#lines + 1] = string.format([[{\an5\pos(%d,%d)\fs17\b1\bord0\shad0\fn%s\c&H%s&}静音]],
+    -- AUDIT-6 UX-W: \an5 centred 静音 on x+w-8, so it spilled past the box's
+    -- right edge and clipped at the screen edge in every theme.  Right-align
+    -- (\an6) at x+w-8 and use 20 px text for the 4-inch screen: the glyphs
+    -- occupy x+26..x+66 inside the 74 px box (icon ends at x+21), y 6..26 in
+    -- the 24 px box.  Works with every theme's font/colours from overlay_style.
+    lines[#lines + 1] = string.format([[{\an6\pos(%d,%d)\fs20\b1\bord0\shad0\fn%s\c&H%s&}静音]],
       x + w - 8, y + h / 2, st.font, st.fg)
     set_vol_overlay(lines)
   end

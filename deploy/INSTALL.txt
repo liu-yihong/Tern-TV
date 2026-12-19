@@ -5,11 +5,27 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261227-uiux25-full.zip and ...-lean.zip (uiux25 published example; uiux24 is the previous published build). The build id is
+  e.g. tern-tv-beta-20261228-uiux26-full.zip and ...-lean.zip (uiux26 pre-build example; uiux25 is the latest published build). The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
+
+  UIUX26 PRE-BUILD (2026-12-28; not yet built or published): target version
+  2026.12.28 / uiux26 / seq 26, min_seq 18, build id tern-tv-beta-20261228-uiux26
+  (config bump in working tree). AUDIT-6 remediation T1–T7, UX-W–Z, hygiene:
+  goodbye animation; commit-last updater (bundle before stage-app, cleanup on
+  failure); diagnostics URL scheme+host+port+ext; update zip/part/old-bundle
+  cleanup; SOURCE-full.txt + full SOURCE sync; auto-check on list return; R2
+  keeps About open; mute badge/credits/mascot/copy fixes; statvfs FFI, sound
+  cache prune, capture=false. 562 tests OK (18 skipped; task-72 follow-up may
+  adjust final count); tv.lua 2,400 lines; 21 modules; SPDX check OK — all 99
+  covered files; glyphs 974/974/6588. No uiux26 hashes/zips/notes/GITHUB
+  body/tag/CI/device claim; uiux25 remains latest published. §6 Beyond IPTV/
+  radio deferred (no radio source; radio-stations.m3u not committed/untracked);
+  §5 new functions not implemented except UX-Z rollback toast; watch-time
+  midnight split deferred. See README What changed in uiux26,
+  docs/audit6-remediation.md and CHANGELOG.md.
 
   UIUX25 PUBLISHED 2026-12-19T18:46:04Z (release 489350496; tag uiux25 = 57f167f;
   build commit e52555f; not draft/prerelease; latest; 9 assets = 7 uploaded + 2

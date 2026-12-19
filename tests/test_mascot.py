@@ -145,7 +145,8 @@ class TestMascotPlacements(AuditTestCase):
         h.execute("_BITMAP_HEX = {}")
         h.press("START"); h.press("DOWN", 4); h.press("A")  # About (搜索频道 is first)
         about = hexes(h)
-        self.assertIn("开源许可见 THIRD_PARTY.md", bitmap_texts(h))
+        self.assertTrue(any("许可：GPL-3.0-or-later" in t for t in bitmap_texts(h)),
+                        "retro About should point at the 许可 tab (AUDIT-6 UX-Z)")
         self.assertTrue(any(e["x"] >= 390 and e["y"] >= 250 and e["hex"] == "8C5500" for e in about),
                         "retro About idle_sleek missing")
 

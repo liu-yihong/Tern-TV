@@ -190,7 +190,9 @@ function M.overview_rows(ctx, info)
     local ok, h = pcall(ctx.SelfUpdate.about_hint); if ok and h and h ~= "" then hint = tostring(h) end
   end
   add(hint, "accent")
-  add("开源许可见 THIRD_PARTY.md", "dim")
+  -- AUDIT-6 UX-Z: the 许可 tab is the licence home now; point there instead
+  -- of at THIRD_PARTY.md, which is not shown in the app.
+  add("许可：GPL-3.0-or-later · 见“许可”", "dim")
   return rows
 end
 
@@ -257,22 +259,56 @@ function M.credit_rows(ctx, info)
   if not ok or type(C) ~= "table" then
     return { { label = "致谢数据不可用", tone = "dim" } }
   end
+  -- AUDIT-6 UX-X: two-line rows.  Line 1 is the name plus a readable licence
+  -- (SIL OFL is shortened so it fits a 480 px bitmap row); line 2 is the
+  -- dimmed version/file.  Previously name · version · licence ran off the
+  -- bitmap canvas and cut the licence mid-word.
+  local LICENCE_SHORT = {
+    ["SIL Open Font License 1.1"] = "SIL OFL 1.1",
+    ["SIL Open Font License 1.1 (as shipped)"] = "SIL OFL 1.1 (as shipped)",
+    ["Apache License 2.0"] = "Apache-2.0",
+  }
   local function add_entry(e)
+    local name = tostring(e.name or "?")
+    local license = tostring(e.license or "")
+    local short = LICENCE_SHORT[license] or license
     rows[#rows + 1] = {
-      label = tostring(e.name or "?") .. " · " .. tostring(e.version or "") .. " · " .. tostring(e.license or ""),
-      note = e.note, tone = "text",
+      label = name .. (short ~= "" and (" · " .. short) or ""),
+      sub = tostring(e.version or ""), name = name, license = license, license_short = short,
+      version = tostring(e.version or ""), note = e.note, tone = "text",
     }
   end
   rows[#rows + 1] = { label = "组件与字体", section = true, tone = "accent" }
+  -- AUDIT-6 UX-X: with two-line rows the retro page holds 8 rows, so keep the
+  -- lean notice on the first page (right under the section header) instead of
+  -- burying it after the 10 base entries where it would need extra scrolling.
+  if not is_full(ctx, info) then
+    rows[#rows + 1] = { label = "精简版不含硬件解码包；硬件组件与运行时库见完整版。", tone = "dim" }
+  end
   for _, e in ipairs(C.base or {}) do add_entry(e) end
   if is_full(ctx, info) then
     rows[#rows + 1] = { label = "硬件解码组件（完整版）", section = true, tone = "accent" }
     for _, e in ipairs(C.full or {}) do add_entry(e) end
-  else
-    rows[#rows + 1] = { label = "精简版不含硬件解码包；硬件组件与运行时库见完整版。", tone = "dim" }
   end
   return rows
 end
+
+-- AUDIT-6 UX-X: fit line 1 without ever sacrificing the licence.  The name
+-- is shortened with the view's fit helper first, and the licence stays whole.
+function M.credit_line(row, maxw, measure, fit)
+  local label = tostring(row.label or "")
+  if not measure or not fit or measure(label) <= maxw then return label end
+  local name, lic = row.name, row.license_short
+  if name and lic and lic ~= "" then
+    local suffix = " · " .. lic
+    local room = maxw - measure(suffix)
+    if room > 0 then return fit(name, room) .. suffix end
+  end
+  return fit(label, maxw)
+end
+-- Visible credit rows: modern has room for two 46 px rows; the bitmap canvas
+-- uses a 34 px two-line pitch, so 8 rows fit between the tabs and the hint rule.
+function M.credit_show(theme) return (theme == "modern") and 12 or 8 end
 
 function M.license_rows(ctx, info)
   info = info or M.info(ctx)
@@ -372,13 +408,28 @@ function M.build_viewer(ctx, name, opts)
 end
 
 local function redact(ctx, s)
-  if ctx.Util and type(ctx.Util.redact_text) == "function" then
-    local ok, out = pcall(ctx.Util.redact_text, s); if ok then return out end
+  -- AUDIT-6 T3: diagnostics use the stronger scheme+host+port+extension
+  -- reduction (Util.redact_diagnostics_text), never the log redactor: that one
+  -- keeps Xtream /live/<user>/<pass>/<id>.ts path credentials.
+  local fn = ctx.Util and ctx.Util.redact_diagnostics_text
+  if type(fn) ~= "function" then
+    local ok, mod = pcall(require, "util")
+    if ok and type(mod) == "table" and type(mod.redact_diagnostics_text) == "function" then
+      fn = mod.redact_diagnostics_text
+    end
   end
+  if type(fn) == "function" then
+    local ok, out = pcall(fn, s); if ok then return out end
+  end
+  -- Last-resort fallback if util is unavailable: the same reduction inline.
   return (tostring(s or ""):gsub("([%a][%w+.-]*://[^%s\"'<>]+)", function(u)
-    local base = u:match("^([^?#]+)") or u
-    if u:find("[?#]", 1) then return base .. "?[redacted]" end
-    return base
+    local scheme, rest = u:match("^(%a[%w+.-]*://)(.*)$")
+    if not scheme then return u end
+    local auth = (rest:match("^([^/?#]*)") or ""):gsub("^.*@", "")
+    local path = ((rest:match("^[^/?#]*(.*)") or ""):match("^([^?#]*)") or "")
+    local ext = (path:match("([^/]+)/*$") or ""):match("%.([%w]+)[^%w]*$")
+    if ext then return scheme .. auth .. "/…/*." .. ext:lower() end
+    return scheme .. auth .. "/…"
   end))
 end
 
@@ -409,7 +460,7 @@ function M.diagnostics_text(ctx, info)
   local function add(s) out[#out + 1] = tostring(s) end
   add("Tern TV 诊断信息")
   add("生成时间: " .. os.date("%Y-%m-%d %H:%M:%S"))
-  add("只读诊断；URL 查询参数与 userinfo 已隐藏。")
+  add("只读诊断；URL 已缩短为协议+主机+端口+扩展名，查询参数与 userinfo 已隐藏。")
   add("")
   add("[关于 / 系统]")
   for _, r in ipairs(M.overview_rows(ctx, info)) do add(r.label) end
@@ -422,7 +473,7 @@ function M.diagnostics_text(ctx, info)
   local logs = { "tern.log", "launcher.log" }
   for _, name in ipairs(logs) do
     add("")
-    add("[最后 200 行 · " .. name .. "，URL 查询已隐藏]")
+    add("[最后 200 行 · " .. name .. "，URL 已缩短为协议+主机+端口+扩展名]")
     local raw = read_file(tostring(c.HOME or "") .. "/" .. name) or ""
     raw = raw:gsub("\r", "")
     local lines = {}
@@ -479,6 +530,14 @@ function M.key(ctx, k)
   local render = ctx.render or function() end
   k = tostring(k or "")
   local function done() pcall(render); return true end
+  -- AUDIT-6 T7: 'b' is R2 (volume up), not "close".  L2/R2 reach the same
+  -- Volume.volume_key path as the list/playback in every About view (including
+  -- the licence/source viewer); only the B button ('x') and START/SELECT close.
+  if k == "v" or k == "b" then
+    local vol = ctx.Volume or ctx.volume
+    if vol and type(vol.volume_key) == "function" then pcall(vol.volume_key, k) end
+    return true
+  end
   if a.viewer then
     local v = a.viewer
     local n = #(v.lines or {})
@@ -486,7 +545,7 @@ function M.key(ctx, k)
     elseif k == "DOWN" then v.top = math.min(math.max(1, n - 13), (v.top or 1) + 1)
     elseif k == "l" or k == "LEFT" then v.top = math.max(1, (v.top or 1) - 14)
     elseif k == "r" or k == "RIGHT" then v.top = math.min(math.max(1, n - 13), (v.top or 1) + 14)
-    elseif k == "B" or k == "b" or k == "x" or k == "q" or k == "z" or k == "p" then a.viewer = nil; a.msg = nil
+    elseif k == "x" or k == "q" or k == "z" or k == "p" then a.viewer = nil; a.msg = nil
     else return done() end
     v.top = math.max(1, math.min(v.top or 1, math.max(1, n - 13)))
     return done()
@@ -494,7 +553,7 @@ function M.key(ctx, k)
   if k == "l" or k == "LEFT" then M.cycle_tab(ctx, -1); return done() end
   if k == "r" or k == "RIGHT" then M.cycle_tab(ctx, 1); return done() end
   -- Key names: harness/controller B -> "x" (also START q, SELECT z); physical X -> "p", Y -> "f".
-  if k == "x" or k == "q" or k == "z" or k == "b" or k == "B" then M.close(ctx); return done() end
+  if k == "x" or k == "q" or k == "z" then M.close(ctx); return done() end
   local tab = a.tab or "overview"
   if k == "UP" or k == "DOWN" then
     -- Only the scrollable tabs move, and never past the last page.  At the
@@ -503,7 +562,8 @@ function M.key(ctx, k)
     local old = a.scroll or 1
     local new = old
     if k == "UP" then new = math.max(1, old - 1) else
-      local show = (ctx.settings and ctx.settings.theme == "modern") and 12 or 11
+      local theme = (ctx.settings and ctx.settings.theme) or "modern"
+      local show = (tab == "credits") and M.credit_show(theme) or ((theme == "modern") and 12 or 11)
       new = math.min(math.max(1, #M.rows(ctx) - show + 1), old + 1)
     end
     a.scroll = new

@@ -64,6 +64,40 @@ function M.redact_text(s)
   return (tostring(s or ""):gsub("([%a][%w+.-]*://[^%s\"'<>]+)", function(u) return M.redact_url(u) end))
 end
 
+-- AUDIT-6 T3: the diagnostics export must not leak Xtream-style path
+-- credentials (/live/<user>/<pass>/<id>.ts, /movie/..., /series/...).  For
+-- diagnostics only, reduce every absolute URL to scheme + host + port and the
+-- file extension: http://line.example.tv:8080/…/*.ts.  redact_url / redact_text
+-- stay unchanged for the live log and other non-diagnostic uses.
+local function diagnostics_ext(path)
+  -- The URL pattern below can swallow trailing punctuation from a log line;
+  -- ignore that while looking for the final extension.
+  local seg = tostring(path or ""):match("([^/]+)/*$") or ""
+  local ext = seg:match("%.([%w]+)[^%w]*$")
+  if ext then return ext:lower() end
+  return nil
+end
+
+function M.redact_url_path(u)
+  u = tostring(u or "")
+  local scheme, rest = u:match("^(%a[%w+.-]*://)(.*)$")
+  if not scheme then return u end
+  local authority = rest:match("^([^/?#]*)") or ""
+  local path = rest:match("^[^/?#]*(.*)") or ""
+  authority = authority:gsub("^.*@", "")  -- drop userinfo (everything before the last @)
+  path = path:match("^([^?#]*)") or ""
+  local ext = diagnostics_ext(path)
+  if ext then return scheme .. authority .. "/…/*." .. ext end
+  return scheme .. authority .. "/…"
+end
+
+function M.redact_diagnostics_text(s)
+  return (tostring(s or ""):gsub("([%a][%w+.-]*://[^%s\"'<>]+)", function(u)
+    return M.redact_url_path(u)
+  end))
+end
+M.redact_diagnostics_url = M.redact_url_path
+
 -- Keep tern.log bounded.  At startup keep the newest ~32 KiB when it grew past
 -- 64 KiB, dropping a partial first line (audit F10).
 local LOG_MAX_BYTES, LOG_KEEP_BYTES = 65536, 32768

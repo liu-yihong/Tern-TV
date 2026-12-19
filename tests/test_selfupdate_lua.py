@@ -307,7 +307,7 @@ class TestSelfUpdateDownload(AuditTestCase):
         self.assertEqual(verbs, ["check", "fetch", "stage-app"])
         self.assertFalse(any("full.zip" in " ".join(map(str, async_argv(h, i))) for i in range(3)))
 
-    def test_full_with_new_bundle_fetches_full_zip_and_stages_bundle(self):
+    def test_full_with_new_bundle_fetches_full_then_stages_bundle_before_app(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST,
                       env={"TERN_HWDEC_BUNDLE": "1", "TERN_BUNDLE_ID": "bundle-old-0000"})
         info = make_info(h, bundle_id="bundle-new-0001")
@@ -319,8 +319,7 @@ class TestSelfUpdateDownload(AuditTestCase):
         self.assertIn("包含硬件解码组件更新", plain(h.screen))
         h.press("RIGHT"); h.press("A")
         self.assertTrue(h.complete_subprocess(status=0, stdout="OK fetch lean"))
-        self.assertTrue(h.complete_subprocess(status=0, stdout="OK stage-app a"))
-        self.assertEqual(len(h.async_calls), 4)
+        self.assertEqual(len(h.async_calls), 3)
         fetch_full = async_argv(h)
         self.assertEqual(fetch_full[2], "fetch")
         self.assertEqual(fetch_full[3], FULL_URL)
@@ -328,15 +327,22 @@ class TestSelfUpdateDownload(AuditTestCase):
         self.assertEqual(fetch_full[5], SHA_B)
         self.assertTrue(fetch_full[6].endswith("/.selfupdate/full.zip"), fetch_full[6])
         self.assertTrue(h.complete_subprocess(status=0, stdout="OK fetch full"))
-        self.assertEqual(len(h.async_calls), 5)
+        self.assertEqual(len(h.async_calls), 4)
         bundle = async_argv(h)
         self.assertEqual(bundle[2], "stage-bundle")
         self.assertTrue(bundle[3].endswith("/.selfupdate/full.zip"))
         self.assertEqual(bundle[4], "bundle-new-0001")
         self.assertTrue(h.complete_subprocess(status=0, stdout="OK stage-bundle new"))
+        self.assertEqual(len(h.async_calls), 5)
+        stage = async_argv(h)
+        self.assertEqual(stage[2], "stage-app")
+        self.assertTrue(stage[3].endswith("/.selfupdate/app.zip"), stage[3])
+        self.assertEqual(stage[4], NEW_BUILD)
+        self.assertEqual(stage[5], str(app_seq(h) + 1))
+        self.assertTrue(h.complete_subprocess(status=0, stdout="OK stage-app a"))
         self.assertEqual(su(h)["phase"], "ready")
         verbs = [async_argv(h, i)[2] for i in range(5)]
-        self.assertEqual(verbs, ["check", "fetch", "stage-app", "fetch", "stage-bundle"])
+        self.assertEqual(verbs, ["check", "fetch", "fetch", "stage-bundle", "stage-app"])
 
     def test_download_progress_bytes_and_step_texts(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
@@ -473,8 +479,8 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
 
     def test_on_started_rollback_toast_consumes_files_and_skips_resume(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
-            "app/rolled_back": "uiux26\n",
-            ".selfupdate/resume_once": "build=uiux25\nkey=CCTV-2\ngroup=央视\nline=1\n",
+            "app/rolled_back": "uiux27\n",
+            ".selfupdate/resume_once": "build=uiux26\nkey=CCTV-2\ngroup=央视\nline=1\n",
         })
         self.assertEqual(h.eval("require('testapi').get().state.toast"),
                          "新版本启动失败，已恢复到 " + app_build(h) + "。")
@@ -482,12 +488,12 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         self.assertFalse(h.home_exists(".selfupdate/resume_once"))
         self.assertIsNone(h.last_load, "a rolled-back start must not resume/play")
         self.assertFalse(h.eval("require('testapi').get().state.playing"))
-        self.assertIn("selfupdate: rolled back from uiux26", h.logs)
+        self.assertIn("selfupdate: rolled back from uiux27", h.logs)
 
     def test_on_started_resume_once_plays_saved_channel_and_toasts(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST,
                       home_files={".selfupdate/resume_once":
-                                  "build=uiux25\nkey=CCTV-2\ngroup=央视\nline=1\n"})
+                                  "build=uiux26\nkey=CCTV-2\ngroup=央视\nline=1\n"})
         self.assertEqual(h.last_load, "http://example.test/live/cctv2.m3u8")
         self.assertTrue(h.eval("require('testapi').get().state.playing"))
         expect = "已更新到 Tern TV " + app_version(h) + " (" + app_build(h) + ")"
@@ -496,11 +502,11 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         self.assertIn("selfupdate: started updated build " + app_build(h) + " resumed", h.logs)
 
     def test_on_started_honors_previous_build_resume_when_starting_trial_copy(self):
-        cur_id = "tern-tv-beta-20261227-uiux25"
+        cur_id = "tern-tv-beta-20261228-uiux26"
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
-            "VERSION": "build=" + cur_id + "\nseq=25\nversion=2026.12.27\nlabel=uiux25\n",
+            "VERSION": "build=" + cur_id + "\nseq=26\nversion=2026.12.28\nlabel=uiux26\n",
             "app/trial": cur_id + "\n1\n",
-            ".selfupdate/resume_once": "build=tern-tv-beta-20261226-uiux24\nlist\n",
+            ".selfupdate/resume_once": "build=tern-tv-beta-20261227-uiux25\nlist\n",
         })
         # The updater running before this one wrote the OLD full build id. A
         # matching trial proves this copy is the freshly started update, so it
@@ -527,7 +533,7 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST, settings=splash, preload_script=BITMAP_RECORDER,
                       env={"TERN_SPLASH_MS": None},
                       home_files={".selfupdate/resume_once":
-                                  "build=uiux25\nkey=CCTV-2\ngroup=央视\nline=1\n"})
+                                  "build=uiux26\nkey=CCTV-2\ngroup=央视\nline=1\n"})
         self.assertFalse(h.eval("require('testapi').get().state.splash"),
                          "an update restart must skip the splash")
         self.assertEqual(h.last_load, "http://example.test/live/cctv2.m3u8")
@@ -665,6 +671,7 @@ class TestSelfUpdateSettingsAndAbout(AuditTestCase):
         h.press("A")
         self.assertEqual(h.quit_code, 75)
         self.assertEqual(h.read_home("app/bad"), app_build(h) + "\n")
+        self.assertEqual(h.read_home("app/rolled_back_manual"), "uiux17\n")
         self.assertIn("selfupdate: manual rollback from " + app_build(h), h.logs)
 
     def test_about_program_slot_and_check_hint_modern_retro_and_a_starts_check(self):
@@ -676,7 +683,7 @@ class TestSelfUpdateSettingsAndAbout(AuditTestCase):
                 self.assertIn("程序: base · " + app_build(h), text)
                 self.assertIn("检查新版本：A", text)
                 self.assertIn("检查新版本", text)
-                self.assertIn("开源许可见 THIRD_PARTY.md", text)
+                self.assertIn("许可：GPL-3.0-or-later · 见“许可”", text)
                 if theme != "modern":
                     self.assertIn("A 检查新版本   B 返回", text)
                 # A on About checks in place: stay on About, show the checking

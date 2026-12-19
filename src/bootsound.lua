@@ -177,6 +177,24 @@ local function ensure_dir(path)
   end
 end
 
+-- AUDIT-6 hygiene: prune old generator-version WAVs (boot-/quit-*-g<N>.wav)
+-- from both the .cache dir and the legacy HOME-root fallback.  Current VERSION
+-- clips are kept.  Linux only (the device); test hosts skip the directory list.
+local function prune_cache(home)
+  if package.config:sub(1, 1) ~= "/" then return end
+  local q = "'" .. tostring(home):gsub("'", "'\\''") .. "'"
+  for _, dir in ipairs({tostring(home) .. "/.cache", tostring(home)}) do
+    local p = io.popen("ls -1 " .. (dir == tostring(home) and q or (q .. "/.cache")) .. " 2>/dev/null")
+    if p then
+      for name in p:lines() do
+        local g = name:match("^boot%-.-%-g(%d+)%.wav$") or name:match("^quit%-.-%-g(%d+)%.wav$")
+        if g and tonumber(g) ~= VERSION then os.remove(dir .. "/" .. name) end
+      end
+      p:close()
+    end
+  end
+end
+
 function M.new(env)
   env = env or {}
   local Config = env.Config or require('config')
@@ -191,6 +209,7 @@ function M.new(env)
   end
   function api.ensure_clip(kind, theme, speed)
     local p1, p2 = api.cache_path(kind, theme, speed)
+    prune_cache(tostring(Config.HOME or '.'))
     if file_exists(p1) then return p1 end
     if file_exists(p2) then return p2 end
     ensure_dir((tostring(Config.HOME or '.')) .. '/.cache')
@@ -215,9 +234,9 @@ function M.new(env)
     end
     local handle = nil
     if Util and type(Util.run_subprocess_async) == 'function' then
-      handle = Util.run_subprocess_async(args, cb, opts.log, { detach = opts.detach and true or false })
+      handle = Util.run_subprocess_async(args, cb, opts.log, { detach = opts.detach and true or false, capture = false })
     else
-      local ok, h = pcall(mp.command_native_async, { name = 'subprocess', args = args, playback_only = false, detach = opts.detach and true or false }, function(success, result, error) cb(success and type(result) == 'table' and tonumber(result.status) == 0, result, error, success) end)
+      local ok, h = pcall(mp.command_native_async, { name = 'subprocess', args = args, playback_only = false, detach = opts.detach and true or false, capture_stdout = false, capture_stderr = false }, function(success, result, error) cb(success and type(result) == 'table' and tonumber(result.status) == 0, result, error, success) end)
       if ok then handle = h end
     end
     return handle, path, v

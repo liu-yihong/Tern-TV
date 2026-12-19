@@ -1,18 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""uiux25 in-app-update release-side tests: VERSION, split launcher payload,
+"""uiux26 in-app-update release-side tests: VERSION, split launcher payload,
 --update-json, parameterised --verify, legacy zip acceptance, and the stub/
 selfupdate shell contracts.  The Lua-side selfupdate tests live elsewhere."""
 from __future__ import annotations
 
 import contextlib
+import functools
 import hashlib
+import http.server
 import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import threading
 import unittest
 import uuid
 import zipfile
@@ -33,7 +37,7 @@ def _load_br():
 BR = _load_br()
 from test_audit5_release import _find_bash, _rewrite_zip, HAVE_BUNDLE  # noqa: E402
 
-BUILD_ID = "tern-tv-beta-20261227-uiux25"
+BUILD_ID = "tern-tv-beta-20261228-uiux26"
 BUNDLE_ID = "e02791f8e6bf"  # sha256(shipped gate3a-mpv/SHA256SUMS)[:12] for the unchanged bundle
 
 
@@ -103,6 +107,49 @@ class TestUiux18PayloadAndVerify(unittest.TestCase):
                 for arc in (BR.RUN_ARC, BR.SELFUPDATE_ARC, BR.STUB_ARC):
                     self.assertTrue((zf.getinfo(arc).external_attr >> 16) & 0o111, arc)
 
+    def test_source_full_ships_in_both_zips_and_is_the_full_variant_text(self):
+        for variant in ("lean", "full"):
+            arcs = [arc for _, arc in BR.payload(variant)]
+            self.assertIn(BR.SOURCE_FULL_ARC, arcs)
+            self.assertIn(BR.SOURCE_FULL_ARC, BR.REQUIRED_ARCS[variant])
+        paths = [(self.lean, "lean")] + ([(self.full, "full")] if self.full else [])
+        for path, variant in paths:
+            with self.subTest(zip=path.name), zipfile.ZipFile(path) as zf:
+                self.assertIn(BR.SOURCE_FULL_ARC, zf.namelist())
+                fulltxt = zf.read(BR.SOURCE_FULL_ARC).decode("utf-8")
+                self.assertIn("Build: %s   Variant: full" % BUILD_ID, fulltxt)
+                self.assertIn(BR.SOURCE_GPL_FULL, fulltxt)
+                self.assertNotIn(BR.SOURCE_GPL_LEAN, fulltxt)
+                self.assertNotRegex(fulltxt, r"\{[^{}]*\}")
+                stxt = zf.read(BR.SOURCE_ARC).decode("utf-8")
+                self.assertIn("Build: %s   Variant: %s" % (BUILD_ID, variant), stxt)
+                if variant == "full":
+                    self.assertEqual(stxt, fulltxt, "full zip carries the same full text twice")
+                else:
+                    self.assertNotEqual(stxt, fulltxt, "lean SOURCE must be lean, SOURCE-full must be full")
+
+    def test_verify_requires_source_full_and_checks_its_build_variant(self):
+        d = self.tmp / "sourcefull"
+        d.mkdir(exist_ok=True)
+        missing = _rewrite_zip(self.lean, d / (BUILD_ID + "-lean.zip"), remove=(BR.SOURCE_FULL_ARC,))
+        rc, out = _quiet(BR.verify_release, missing)
+        self.assertNotEqual(rc, 0)
+        self.assertIn("missing required payload file: " + BR.SOURCE_FULL_ARC, out)
+        with zipfile.ZipFile(self.lean) as zf:
+            fulltxt = zf.read(BR.SOURCE_FULL_ARC)
+        wrong_build = fulltxt.replace(("Build: %s" % BUILD_ID).encode(), b"Build: wrong-build")
+        wd = d / "wrong-build"; wd.mkdir(exist_ok=True)
+        bad = _rewrite_zip(self.lean, wd / (BUILD_ID + "-lean.zip"), extra={BR.SOURCE_FULL_ARC: wrong_build})
+        rc, out = _quiet(BR.verify_release, bad)
+        self.assertNotEqual(rc, 0)
+        self.assertIn("SOURCE-full.txt has wrong Build/Variant line", out)
+        wrong_variant = fulltxt.replace(b"Variant: full", b"Variant: lean")
+        wv = d / "wrong-variant"; wv.mkdir(exist_ok=True)
+        bad2 = _rewrite_zip(self.lean, wv / (BUILD_ID + "-lean.zip"), extra={BR.SOURCE_FULL_ARC: wrong_variant})
+        rc, out = _quiet(BR.verify_release, bad2)
+        self.assertNotEqual(rc, 0)
+        self.assertIn("SOURCE-full.txt has wrong Build/Variant line", out)
+
     def test_verify_accepts_built_zip_and_rejects_config_mismatch(self):
         rc, out = _quiet(BR.verify_release, self.lean)
         self.assertEqual(rc, 0, out)
@@ -141,9 +188,9 @@ class TestUiux18PayloadAndVerify(unittest.TestCase):
         self.assertFalse((self.tmp / "tern-update.json").exists())
 
     def test_read_config_identity_current(self):
-        self.assertEqual(self.ident["version"], "2026.12.27")
-        self.assertEqual(self.ident["label"], "uiux25")
-        self.assertEqual(self.ident["seq"], 25)
+        self.assertEqual(self.ident["version"], "2026.12.28")
+        self.assertEqual(self.ident["label"], "uiux26")
+        self.assertEqual(self.ident["seq"], 26)
         self.assertIn("commit=", BR.render_version_text("bid", env={"TERN_COMMIT": "abc123"}))
         self.assertIn("commit=abc123", BR.render_version_text("bid", env={"TERN_COMMIT": "abc123"}))
 
@@ -170,9 +217,9 @@ class TestUpdateJson(unittest.TestCase):
         info = self.info
         self.assertEqual(info["schema"], 1)
         self.assertEqual(info["build"], BUILD_ID)
-        self.assertEqual(info["seq"], 25)
-        self.assertEqual(info["version"], "2026.12.27")
-        self.assertEqual(info["label"], "uiux25")
+        self.assertEqual(info["seq"], 26)
+        self.assertEqual(info["version"], "2026.12.28")
+        self.assertEqual(info["label"], "uiux26")
         self.assertEqual(info["published"], "2026-12-20T09:00:00Z")
         self.assertEqual(info["min_seq"], 18)
         self.assertEqual(info["notes_zh"], ["修复 A", "新增 B"])
@@ -180,7 +227,7 @@ class TestUpdateJson(unittest.TestCase):
         self.assertEqual(info["bundle_id"], BR.bundle_id_for_zip(self.full))
         for variant, path in (("lean", self.lean), ("full", self.full)):
             a = info["assets"][variant]
-            self.assertEqual(a["url"], "https://github.com/liu-yihong/Tern-TV/releases/download/uiux25/%s-%s.zip" % (BUILD_ID, variant))
+            self.assertEqual(a["url"], "https://github.com/liu-yihong/Tern-TV/releases/download/uiux26/%s-%s.zip" % (BUILD_ID, variant))
             self.assertEqual(a["size"], path.stat().st_size)
             self.assertEqual(a["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
             self.assertNotIn("/latest/", a["url"])
@@ -190,9 +237,9 @@ class TestUpdateJson(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         rc, out = _quiet(BR.verify_update_json, self.json_path, config=BR.read_config_identity())
         self.assertEqual(rc, 0, out)
-        rc, out = _quiet(BR.verify_update_json, self.json_path, previous_json={"seq": 24})
-        self.assertEqual(rc, 0, out)
         rc, out = _quiet(BR.verify_update_json, self.json_path, previous_json={"seq": 25})
+        self.assertEqual(rc, 0, out)
+        rc, out = _quiet(BR.verify_update_json, self.json_path, previous_json={"seq": 26})
         self.assertNotEqual(rc, 0)
         self.assertIn("not greater", out)
         rc, out = _quiet(BR.main, ["--verify-update-json", str(self.json_path), "--out-dir", str(self.tmp)])
@@ -200,7 +247,7 @@ class TestUpdateJson(unittest.TestCase):
 
     def test_verify_update_json_rejects_url_and_size_tampering(self):
         bad = json.loads(json.dumps(self.info))
-        bad["assets"]["lean"]["url"] = bad["assets"]["lean"]["url"].replace("/download/uiux25/", "/latest/download/")
+        bad["assets"]["lean"]["url"] = bad["assets"]["lean"]["url"].replace("/download/uiux26/", "/latest/download/")
         p = self.tmp / "bad-url.json"
         p.write_text(json.dumps(bad), encoding="utf-8")
         rc, out = _quiet(BR.verify_update_json, p)
@@ -250,7 +297,7 @@ class TestLauncherScriptContracts(unittest.TestCase):
                        'sha256sum -c -', 'TERN_SELFUPDATE_ALLOW_HTTP', 'releases/download/*',
                        'VERSION does not match update info', 'bundle id mismatch', 'trial.tmp', 'selfupdate.sh'):
             self.assertIn(needle, su)
-        self.assertNotIn('latest/download/tern-tv-beta-20261227-uiux25', su)
+        self.assertNotIn('latest/download/tern-tv-beta-20261228-uiux26', su)
 
     def test_deploy_to_device_maps_new_launcher_files(self):
         t = (PROJECT / "tools" / "deploy_to_device.py").read_text(encoding="utf-8")
@@ -275,7 +322,7 @@ UNZIP = shutil.which("unzip")
 def _make_app(copy_dir, seq, build, body):
     (copy_dir / "src").mkdir(parents=True, exist_ok=True)
     (copy_dir / "src" / "tv.lua").write_text("-- test app\n", encoding="utf-8")
-    (copy_dir / "VERSION").write_text("build=%s\nseq=%d\nversion=2026.12.27\nlabel=uiux25\ncommit=test\n" % (build, seq), encoding="utf-8")
+    (copy_dir / "VERSION").write_text("build=%s\nseq=%d\nversion=2026.12.28\nlabel=uiux26\ncommit=test\n" % (build, seq), encoding="utf-8")
     (copy_dir / "run.sh").write_text(body, encoding="utf-8")
 
 
@@ -336,11 +383,13 @@ class TestStubBehaviour(unittest.TestCase):
         self.assertFalse((gamedir / "app" / "trial").exists())
 
 
-def _make_update_zip(zip_path, build, seq, *, include_ports_script=True, gate3a=False):
+def _make_update_zip(zip_path, build, seq, *, include_ports_script=True, gate3a=False, source_variant="lean"):
     files = {}
     def add(arc, data):
         files[arc] = data if isinstance(data, bytes) else data.encode("utf-8")
-    add("ports/tern-tv/VERSION", "build=%s\nseq=%d\nversion=2026.12.27\nlabel=uiux25\ncommit=test\n" % (build, seq))
+    add("ports/tern-tv/VERSION", "build=%s\nseq=%d\nversion=2026.12.28\nlabel=uiux26\ncommit=test\n" % (build, seq))
+    add("ports/tern-tv/SOURCE.txt", "Build: %s   Variant: %s\n" % (build, source_variant))
+    add("ports/tern-tv/SOURCE-full.txt", "Build: %s   Variant: full\n" % build)
     add("ports/tern-tv/run.sh", "#!/bin/bash\nexit 0\n")
     add("ports/tern-tv/selfupdate.sh", "#!/bin/sh\nexit 0\n")
     add("ports/tern-tv/src/tv.lua", "-- test\n")
@@ -415,6 +464,113 @@ class TestSelfupdateStage(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertTrue((gamedir / "gate3a-mpv.new" / ".ready").is_file())
         self.assertTrue((gamedir / "gate3a-mpv.new" / "SHA256SUMS").is_file())
+
+    def test_stage_app_deletes_its_zip_and_cleans_stale_parts_after_commit(self):
+        work = _tmpdir("selfupdate-t4"); self.addCleanup(shutil.rmtree, work, True)
+        gamedir = work / "gamedir"; (gamedir / "app").mkdir(parents=True)
+        su = gamedir / ".selfupdate"; su.mkdir()
+        for n in ("app.zip.part", "app-000000000000.zip.part", "full.zip.part",
+                  "full-000000000000.zip.part", "update.json.part", "full.zip"):
+            (su / n).write_text("stale", encoding="utf-8")
+        zip_path = work / "app.zip"
+        _make_update_zip(zip_path, BUILD_ID, 18)
+        env = {"TERN_GAMEDIR": str(gamedir), "TERN_HOME": str(gamedir), "TERN_APP_DIR": str(gamedir)}
+        proc = self._run(["stage-app", str(zip_path), BUILD_ID, "18"], env)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertFalse(zip_path.exists(), "app.zip must be deleted after the stage-app commit")
+        for n in ("app.zip.part", "app-000000000000.zip.part", "full.zip.part",
+                  "full-000000000000.zip.part", "update.json.part", "full.zip"):
+            self.assertFalse((su / n).exists(), "stale part/cache %s was not cleaned" % n)
+
+    def test_stage_app_full_edition_uses_lean_zip_source_full(self):
+        work = _tmpdir("selfupdate-t5-app"); self.addCleanup(shutil.rmtree, work, True)
+        gamedir = work / "gamedir"; (gamedir / "app").mkdir(parents=True)
+        (gamedir / "SOURCE.txt").write_text("Build: old-base   Variant: full\n", encoding="utf-8")
+        zip_path = work / "app.zip"
+        _make_update_zip(zip_path, BUILD_ID, 18, source_variant="lean")
+        env = {"TERN_GAMEDIR": str(gamedir), "TERN_HOME": str(gamedir), "TERN_APP_DIR": str(gamedir),
+               "TERN_HWDEC_BUNDLE": "1"}
+        proc = self._run(["stage-app", str(zip_path), BUILD_ID, "18"], env)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        text = (gamedir / "app" / "a" / "SOURCE.txt").read_text(encoding="utf-8")
+        self.assertIn("Build: %s   Variant: full" % BUILD_ID, text)
+        self.assertNotIn("old-base", text)
+
+    def test_stage_bundle_stashes_source_and_stage_app_consumes_it(self):
+        work = _tmpdir("selfupdate-t5-bundle"); self.addCleanup(shutil.rmtree, work, True)
+        gamedir = work / "gamedir"; (gamedir / "app").mkdir(parents=True)
+        (gamedir / "SOURCE.txt").write_text("Build: old-base   Variant: full\n", encoding="utf-8")
+        full_zip = work / "full.zip"
+        _make_update_zip(full_zip, BUILD_ID, 18, gate3a=True, source_variant="full")
+        with zipfile.ZipFile(full_zip) as zf:
+            bid = hashlib.sha256(zf.read("ports/tern-tv/gate3a-mpv/SHA256SUMS")).hexdigest()[:12]
+        env = {"TERN_GAMEDIR": str(gamedir), "TERN_HOME": str(gamedir), "TERN_APP_DIR": str(gamedir),
+               "TERN_HWDEC_BUNDLE": "1"}
+        proc = self._run(["stage-bundle", str(full_zip), bid], env)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertFalse(full_zip.exists(), "full.zip must be deleted after the stage-bundle commit")
+        self.assertTrue((gamedir / "gate3a-mpv.new" / ".ready").is_file())
+        self.assertTrue((gamedir / ".selfupdate" / "SOURCE-full.staged").is_file())
+        app_zip = work / "app.zip"
+        _make_update_zip(app_zip, BUILD_ID, 18, source_variant="lean")
+        proc = self._run(["stage-app", str(app_zip), BUILD_ID, "18"], env)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        text = (gamedir / "app" / "a" / "SOURCE.txt").read_text(encoding="utf-8")
+        self.assertIn("Build: %s   Variant: full" % BUILD_ID, text)
+        self.assertFalse((gamedir / ".selfupdate" / "SOURCE-full.staged").exists())
+        self.assertTrue((gamedir / "gate3a-mpv.new" / ".ready").is_file(),
+                        "a successful stage-app must leave the staged bundle for the stub")
+
+    def test_stage_app_failure_after_bundle_removes_new_bundle_and_stash(self):
+        work = _tmpdir("selfupdate-t2"); self.addCleanup(shutil.rmtree, work, True)
+        gamedir = work / "gamedir"; (gamedir / "app").mkdir(parents=True)
+        (gamedir / "SOURCE.txt").write_text("Build: old-base   Variant: full\n", encoding="utf-8")
+        full_zip = work / "full.zip"
+        _make_update_zip(full_zip, BUILD_ID, 18, gate3a=True, source_variant="full")
+        with zipfile.ZipFile(full_zip) as zf:
+            bid = hashlib.sha256(zf.read("ports/tern-tv/gate3a-mpv/SHA256SUMS")).hexdigest()[:12]
+        env = {"TERN_GAMEDIR": str(gamedir), "TERN_HOME": str(gamedir), "TERN_APP_DIR": str(gamedir),
+               "TERN_HWDEC_BUNDLE": "1"}
+        proc = self._run(["stage-bundle", str(full_zip), bid], env)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue((gamedir / "gate3a-mpv.new" / ".ready").is_file())
+        app_zip = work / "bad-app.zip"
+        _make_update_zip(app_zip, BUILD_ID, 18, source_variant="lean")
+        proc = self._run(["stage-app", str(app_zip), BUILD_ID, "17"], env)  # seq mismatch -> fail
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("VERSION does not match update info", proc.stdout)
+        self.assertFalse((gamedir / "gate3a-mpv.new").exists(),
+                         "stage-app failure after stage-bundle must remove gate3a-mpv.new")
+        self.assertFalse((gamedir / ".selfupdate" / "SOURCE-full.staged").exists())
+        self.assertFalse((gamedir / "app" / "trial").exists())
+        self.assertFalse((gamedir / "app" / "a").exists())
+
+    def test_fetch_uses_per_sha_part_and_cleans_legacy_parts(self):
+        work = _tmpdir("selfupdate-t4-fetch"); self.addCleanup(shutil.rmtree, work, True)
+        src = work / "src"; src.mkdir()
+        zip_path = src / "app.zip"
+        _make_update_zip(zip_path, BUILD_ID, 18)
+        sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+        gamedir = work / "gamedir"; su = gamedir / ".selfupdate"; su.mkdir(parents=True)
+        (su / "app.zip.part").write_text("legacy junk", encoding="utf-8")
+        (su / "app-000000000000.zip.part").write_text("old-sha junk", encoding="utf-8")
+        (su / "full-000000000000.zip.part").write_text("old-full junk", encoding="utf-8")
+        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(src))
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        out = su / "app.zip"
+        env = {"TERN_GAMEDIR": str(gamedir), "TERN_HOME": str(gamedir), "TERN_APP_DIR": str(gamedir),
+               "TERN_SELFUPDATE_ALLOW_HTTP": "1"}
+        url = "http://127.0.0.1:%d/app.zip" % server.server_address[1]
+        proc = self._run(["fetch", url, str(zip_path.stat().st_size), sha, str(out)], env)
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertTrue(out.is_file())
+        self.assertEqual(hashlib.sha256(out.read_bytes()).hexdigest(), sha)
+        self.assertFalse((su / ("app-%s.zip.part" % sha[:12])).exists())
+        for n in ("app.zip.part", "app-000000000000.zip.part", "full-000000000000.zip.part"):
+            self.assertFalse((su / n).exists(), "stale part %s was not cleaned after success" % n)
 
 
 if __name__ == "__main__":

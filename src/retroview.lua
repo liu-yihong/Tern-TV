@@ -411,7 +411,9 @@ local function draw_bitmap_modal()
       if cf.kind == "quit" and Mascot then
         local f = Mascot.frame("perch_sleek", Util.uptime_ms())
         local mw = Mascot.size(settings.theme, f, 2)
-        Mascot.bitmap(c, settings.theme, f, 500 - mw, 24, 2)
+        -- AUDIT-6 UX-Y: the title rule is at y=28 (1 px); y=24 put the rule
+        -- through the tern.  Start 4 px below it: the sprite stays inside the shell.
+        Mascot.bitmap(c, settings.theme, f, 500 - mw, 32, 2)
       end
     elseif state.fail then
       local f = state.fail
@@ -640,12 +642,25 @@ local function draw_bitmap_modal()
           end
           if a.msg and a.msg ~= "" then c:text(12, 334, fit(a.msg, 480), "accent") end
         else
-          local show, n = 11, #rows
+          -- AUDIT-6 UX-X: two-line credit rows (name · licence at y, dimmed
+          -- version/file at y+16).  A 34 px pitch fits 8 rows above the hint rule.
+          local show = (About.credit_show and About.credit_show(settings.theme)) or 8
+          local n = #rows
           a.scroll = math.max(1, math.min(a.scroll or 1, math.max(1, n - show + 1)))
+          local function efit(s, maxw)
+            s = tostring(s or "")
+            if c:width(s) <= maxw then return s end
+            local cs = Util.utf8chars(s)
+            while #cs > 0 and c:width(table.concat(cs) .. "…") > maxw do table.remove(cs) end
+            return table.concat(cs) .. "…"
+          end
           for i = a.scroll, math.min(n, a.scroll + show - 1) do
             local r = rows[i]
-            local y = 64 + (i - a.scroll) * 24
-            c:text(12, y, fit(r.label or "", 486), r.tone or "text")
+            local y = 64 + (i - a.scroll) * 34
+            local title = efit(r.label or "", 486)
+            if About.credit_line then title = About.credit_line(r, 486, function(s) return c:width(s) end, efit) end
+            c:text(12, y, title, r.tone or "text")
+            if r.sub and r.sub ~= "" then c:text(12, y + 16, efit(r.sub, 486), "dim") end
           end
         end
       end

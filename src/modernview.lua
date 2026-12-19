@@ -276,7 +276,9 @@ local function render_modern()
     if cf.kind == "quit" and Mascot then
       local f = Mascot.frame("perch_sleek", Util.uptime_ms())
       local mw = Mascot.size(settings.theme, f, 2)
-      Mascot.ass(out, settings.theme, f, 950 - mw, 46, 2)
+      -- AUDIT-6 UX-Y: the sprite used to straddle the card's top border (y=80).
+      -- Keep the whole sprite inside the card, below the border.
+      Mascot.ass(out, settings.theme, f, 950 - mw, 90, 2)
     end
     m_footer(out, { { "←→", "选择" }, { "A", "确定" }, { "B", "取消" } })
   elseif state.fail then
@@ -500,10 +502,18 @@ local function render_modern()
       else
         local show, n = 12, #rows
         a.scroll = math.max(1, math.min(a.scroll or 1, math.max(1, n - show + 1)))
+        -- AUDIT-6 UX-X: two-line credit rows: name · licence, then dimmed
+        -- version/file fitted with …; 46 px pitch keeps 12 rows inside the panel.
         for i = a.scroll, math.min(n, a.scroll + show - 1) do
           local r = rows[i]
-          local y = 128 + (i - a.scroll) * 42
-          U.text(out, 48, y, U.fit(r.label or "", 26, 910), 26, T[r.tone] or T.text, 4, r.section == true)
+          local y = 128 + (i - a.scroll) * 46
+          local title = U.fit(r.label or "", 26, 910)
+          if About.credit_line then title = About.credit_line(r, 910, function(s) return U.width(s, 26) end,
+            function(s, maxw) return U.fit(s, 26, maxw) end) end
+          U.text(out, 48, y, title, 26, T[r.tone] or T.text, 4, r.section == true)
+          if r.sub and r.sub ~= "" then
+            U.text(out, 48, y + 22, U.fit(r.sub, 20, 910), 20, T.dim, 4, false)
+          end
         end
         m_footer(out, { { "↑↓", "滚动" }, { "L1/R1", "切换" }, { "B", "返回" } })
       end

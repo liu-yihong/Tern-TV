@@ -63,6 +63,9 @@ BUNDLE_ONLY_LICENSE_PREFIXES = ("MPP-", "libdrm-", "libdisplay-info-")
 # AUDIT-5 L: assets/SOURCE.txt -> ports/tern-tv/SOURCE.txt, with its six
 # placeholders filled per artifact at build time (see render_source_text).
 SOURCE_ARC = "ports/tern-tv/SOURCE.txt"
+# T5: full-variant SOURCE text for a same-build app-only update.  It ships in
+# both zips so a full-edition lean update can install the new full Build line.
+SOURCE_FULL_ARC = "ports/tern-tv/SOURCE-full.txt"
 SOURCE_GPL_FULL = ("mpv, FFmpeg, libplacebo, libdrm, libdisplay-info, LuaJIT and "
                    "the Ubuntu runtime libraries in gate3a-mpv/lib (see THIRD_PARTY.md)")
 SOURCE_GPL_LEAN = "none — the lean zip ships no third-party GPL/LGPL binaries"
@@ -123,8 +126,8 @@ _UPDATE_REQUIRED_ARCS = (VERSION_ARC, RUN_ARC, SELFUPDATE_ARC)
 _UPDATE_EXEC_ARCS = (RUN_ARC, SELFUPDATE_ARC)
 # Per-variant lists (AUDIT-5 F2): full also needs the hardware-decode bundle.
 REQUIRED_ARCS = {
-    "full": _BASE_REQUIRED_ARCS + _UPDATE_REQUIRED_ARCS + _FULL_REQUIRED_ARCS,
-    "lean": _BASE_REQUIRED_ARCS + _UPDATE_REQUIRED_ARCS,
+    "full": _BASE_REQUIRED_ARCS + _UPDATE_REQUIRED_ARCS + _FULL_REQUIRED_ARCS + (SOURCE_FULL_ARC,),
+    "lean": _BASE_REQUIRED_ARCS + _UPDATE_REQUIRED_ARCS + (SOURCE_FULL_ARC,),
 }
 EXEC_ARCS = {
     "full": _BASE_EXEC_ARCS + _UPDATE_EXEC_ARCS + _FULL_EXEC_ARCS,
@@ -245,6 +248,7 @@ def payload(variant: str = "full"):
         source_src = ROOT / "SOURCE.txt"
     if source_src.is_file():
         items.append((source_src, "ports/tern-tv/SOURCE.txt"))
+        items.append((source_src, SOURCE_FULL_ARC))
     # uiux18: VERSION is synthetic (built in fill_variant_blobs); use config.lua
     # only as a real source path for ZipInfo metadata.  The data is replaced by
     # render_version_text() before anything is written.
@@ -394,17 +398,20 @@ def render_version_text(build_id: str, env=None, identity: dict | None = None, c
 
 
 def fill_variant_blobs(blobs, build_id: str, variant: str, identity: dict | None = None, commit: str | None = None):
-    """Render SOURCE.txt and the synthetic VERSION per artifact; other blobs unchanged."""
+    """Render SOURCE*.txt and the synthetic VERSION per artifact; other blobs unchanged."""
     ident = identity or read_config_identity()
     version_text = render_version_text(build_id, identity=ident, commit=commit)
     out = []
     for p, arc, data in blobs:
-        if arc == SOURCE_ARC:
+        if arc == SOURCE_ARC or arc == SOURCE_FULL_ARC:
             try:
                 text = data.decode("utf-8")
             except UnicodeDecodeError as e:
                 raise SystemExit("SOURCE.txt is not valid UTF-8: %s" % e)
-            data = render_source_text(text, build_id, variant).encode("utf-8")
+            # SOURCE-full.txt always carries the full variant's text, in both
+            # the full and the lean zip (same build / same source fields).
+            source_variant = "full" if arc == SOURCE_FULL_ARC else variant
+            data = render_source_text(text, build_id, source_variant).encode("utf-8")
         elif arc == VERSION_ARC:
             data = version_text.encode("utf-8")
         out.append((p, arc, data))
@@ -823,6 +830,30 @@ def verify_release(zip_path: Path | str, *, config=_AUTO_CONFIG, check_config: b
                 info = zf.getinfo(arc)
                 if not ((info.external_attr >> 16) & 0o111):
                     problems.append("not marked executable: " + arc)
+        # T5: SOURCE.txt must describe this artifact; SOURCE-full.txt (shipped
+        # in both variants) must describe the full variant of the same build.
+        for s_arc, s_variant in ((SOURCE_ARC, variant), (SOURCE_FULL_ARC, "full")):
+            if s_arc not in names:
+                continue
+            try:
+                stext = zf.read(s_arc).decode("utf-8")
+            except UnicodeDecodeError:
+                problems.append(s_arc + " is not valid UTF-8")
+                continue
+            if build is not None and ("Build: %s   Variant: %s" % (build, s_variant)) not in stext:
+                problems.append("%s has wrong Build/Variant line (expected %r)" % (
+                    s_arc, "Build: %s   Variant: %s" % (build, s_variant)))
+            if re.search(r"\{[^{}]*\}", stext):
+                problems.append(s_arc + " has unfilled placeholders")
+            wanted_gpl = SOURCE_GPL_FULL if s_variant == "full" else SOURCE_GPL_LEAN
+            other_gpl = SOURCE_GPL_LEAN if s_variant == "full" else SOURCE_GPL_FULL
+            if wanted_gpl not in stext:
+                problems.append("%s is missing its %s GPL components text" % (s_arc, s_variant))
+            if other_gpl in stext:
+                problems.append("%s carries the wrong variant's GPL components text" % s_arc)
+        if variant == "full" and SOURCE_ARC in names and SOURCE_FULL_ARC in names:
+            if zf.read(SOURCE_ARC) != zf.read(SOURCE_FULL_ARC):
+                problems.append("full zip SOURCE.txt and SOURCE-full.txt must be identical")
         sums_arc = BUNDLE_ARC + "/SHA256SUMS"
         if sums_arc in names:
             bundle_files = {n[len(BUNDLE_ARC) + 1:] for n in names

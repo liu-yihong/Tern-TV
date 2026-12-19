@@ -335,8 +335,11 @@ class TestAboutModule(unittest.TestCase):
         self.assertIn("volume=20", text)
         for token in ("SETTINGS_TOKEN", "LOGTOKEN", "LAUNCHTOKEN", "LICTOKEN"):
             self.assertNotIn(token, text)
-        self.assertIn("example.test/live.m3u8", text)
-        self.assertIn("[redacted]", text)
+        # AUDIT-6 T3: diagnostics reduce URLs to scheme+host+port+extension.
+        self.assertIn("https://example.test/…/*.m3u8", text)
+        self.assertIn("https://example.test/…", text)
+        self.assertNotIn("example.test/live.m3u8", text)
+        self.assertNotIn("[redacted]", text)
         self.assertIn("log line 250", text)
         self.assertNotIn("log line 001", text)
         self.assertIn("launcher line", text)
@@ -475,8 +478,10 @@ class TestAboutTabsUI(AuditTestCase):
         self.assertEqual(len(files), 1)
         text = files[0].read_text(encoding="utf-8")
         self.assertIn("Tern TV 诊断信息", text)
-        self.assertIn("example.test/live.m3u8", text)
-        self.assertIn("[redacted]", text)
+        self.assertIn("https://example.test/…/*.m3u8", text)
+        self.assertIn("https://example.test/…", text)
+        self.assertNotIn("example.test/live.m3u8", text)
+        self.assertNotIn("[redacted]", text)
         for tok in ("SETTINGS_TOKEN", "LOGTOKEN", "LAUNCHTOKEN"):
             self.assertNotIn(tok, text)
         self.assertIn("app line 250", text)
