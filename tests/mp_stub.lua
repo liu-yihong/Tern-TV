@@ -28,6 +28,7 @@ local H = {
   current_entry_id = 0,
   load_seq = 0,
   exit_requests = 0,
+  quit_code = 0,
   update_stdout = "",
   config = CFG,
   env = CFG.env or {},
@@ -296,6 +297,12 @@ end
 function utils.readdir(path)
   return nil, "unsupported in stub"
 end
+function utils.parse_json(text)
+  if __py_parse_json ~= nil then
+    return __py_parse_json(tostring(text or ""))
+  end
+  return nil, "parse_json unavailable"
+end
 
 -- ------------------------------ overlays ----------------------------------
 function H.new_overlay()
@@ -385,6 +392,7 @@ function H.handle_command(args)
     H.set_property(prop, tonumber(val) or val)
   elseif name == "quit" then
     H.exit_requests = H.exit_requests + 1
+    H.quit_code = tonumber(args[2]) or 0
   end
 end
 

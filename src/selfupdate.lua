@@ -1,0 +1,390 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Tern TV in-app app updates (check, download, stage, restart, trial, rollback).
+-- Not to be confused with autoupdate.lua, which updates channel sources.
+-- Loadable on its own: require("selfupdate"); the caller hands in the shared
+-- context via .new(env).  Code lives in a slot (Config.APP_DIR); state, logs,
+-- settings and the staged update files stay in Config.HOME.
+local M = {}
+
+function M.new(env)
+  local state, settings, Config, Util, log = env.state, env.settings, env.Config, env.Util, env.log
+  local utils = {}
+  do
+    local ok, mod = pcall(require, "mp.utils")
+    if ok and type(mod) == "table" then utils = mod
+    elseif type(mp) == "table" and type(mp.utils) == "table" then utils = mp.utils end
+  end
+  local SU = Config.HOME .. "/.selfupdate"
+  local APPS = Config.HOME .. "/app"
+  local api = {}
+  local su = { phase = "idle", msg = "", dialog = false, index = 1, buttons = {}, lines = {} }
+  state.selfUpdate = su
+  local check_seq, dl_seq = 0, 0
+
+  local function read_file(path)
+    local f = io.open(path, "r")
+    if not f then return nil end
+    local raw = f:read("*a") or ""
+    f:close()
+    return raw
+  end
+  -- VERSION carries the release build id (e.g. tern-tv-beta-20261220-uiux18);
+  -- Config.APP_BUILD is only the short label (uiux18).  The stub keys trial,
+  -- bad and resume_once on the full build id, so read it from the running copy.
+  local function current_build_id()
+    local raw = read_file(tostring(Config.APP_DIR or Config.HOME) .. "/VERSION")
+    return raw and raw:match("build=([^\r\n]+)") or Config.APP_BUILD
+  end
+  local function render() if env.render then env.render() end end
+  local function su_log(msg) log("selfupdate: " .. tostring(msg)) end
+  local function toast(msg) if env.toast then env.toast(msg) else render() end end
+  local function ensure_dir(path)
+    os.execute("mkdir -p '" .. tostring(path):gsub("'", "'\\''") .. "' 2>/dev/null")
+  end
+  local function write_su(name, content)
+    local path = SU .. "/" .. name
+    if Util.write_atomic(path, content) then return true end
+    ensure_dir(SU)
+    return Util.write_atomic(path, content)
+  end
+
+  local function script(args, cb)
+    local cmd = { "sh", Config.APP_DIR .. "/selfupdate.sh" }
+    for _, a in ipairs(args) do cmd[#cmd + 1] = tostring(a) end
+    Util.run_subprocess_async(cmd, function(ok, res, err)
+      local out = tostring(res and res.stdout or "") .. "\n" .. tostring(res and res.stderr or "")
+      local last = ""
+      for l in out:gmatch("[^\r\n]+") do last = l end
+      cb(last:match("^OK") ~= nil, last)
+    end, log)
+  end
+
+  local function edition() return os.getenv("TERN_HWDEC_BUNDLE") == "1" and "full" or "lean" end
+
+  local function valid_asset(a)
+    return type(a) == "table" and type(a.url) == "string" and a.url ~= ""
+      and type(a.size) == "number" and a.size > 0
+      and type(a.sha256) == "string" and a.sha256 ~= ""
+  end
+  local function make_plan(info)
+    local assets = type(info.assets) == "table" and info.assets or {}
+    local app_asset = assets.lean
+    if not valid_asset(app_asset) then return nil end
+    local p = { app = app_asset }
+    if edition() == "full" and info.bundle_id and tostring(info.bundle_id) ~= tostring(os.getenv("TERN_BUNDLE_ID") or "") then
+      local bundle = assets.full
+      if not valid_asset(bundle) then return nil end
+      p.bundle = bundle
+    end
+    return p
+  end
+  local function plan_bytes(p)
+    return (p and p.app and p.app.size or 0) + (p and p.bundle and p.bundle.size or 0)
+  end
+  local function dialog_fields(title, lines, buttons, index)
+    su.title = title
+    su.lines = lines or {}
+    su.buttons = buttons or {}
+    su.index = index or 1
+    su.dialog = true
+  end
+  local function show_available_dialog()
+    local info, p = su.info, su.plan
+    local lines = {}
+    if type(info.notes_zh) == "table" then
+      for i = 1, math.min(3, #info.notes_zh) do lines[#lines + 1] = tostring(info.notes_zh[i]) end
+    end
+    lines[#lines + 1] = string.format("下载 %.1f MB", plan_bytes(p) / 1048576)
+    if p and p.bundle then lines[#lines + 1] = "包含硬件解码组件更新" end
+    dialog_fields("新版本 " .. tostring(info.label or info.build or ""), lines, { "稍后", "下载并安装" }, 1)
+  end
+  local function show_error_dialog(msg)
+    dialog_fields("更新未完成", { tostring(msg) }, { "关闭" }, 1)
+  end
+
+  function api.slot_label()
+    local d = tostring(Config.APP_DIR or Config.HOME):gsub("/+$", "")
+    local slot = d:match("/app/([ab])$")
+    if slot then return "app/" .. slot end
+    return "base"
+  end
+  su.slot = api.slot_label()
+  function api.has_update_badge()
+    return su.phase == "available" or su.phase == "ready"
+  end
+  function api.check_value()
+    local phase = su.phase or "idle"
+    if phase == "checking" then return "检查中…" end
+    if phase == "downloading" then return "下载中…" end
+    if phase == "available" then return "有新版本 " .. tostring(su.info and su.info.label or "") end
+    if phase == "ready" then return "已就绪 · 重启" end
+    if phase == "latest" then return "已是最新 · " .. Config.APP_BUILD end
+    return "检查"
+  end
+
+  function api.pending_restart()
+    return Util.file_exists(SU .. "/resume_once")
+  end
+
+  function api.older_copy()
+    local curdir = tostring(Config.APP_DIR or Config.HOME):gsub("/+$", "")
+    local cur_seq = tonumber(Config.APP_SEQ) or 0
+    local bad = {}
+    for l in (read_file(APPS .. "/bad") or ""):gmatch("[^\r\n]+") do bad[l] = true end
+    local best = nil
+    for _, d in ipairs({ APPS .. "/a", APPS .. "/b", Config.HOME }) do
+      local norm = tostring(d):gsub("/+$", "")
+      if norm ~= curdir then
+        local raw = read_file(d .. "/VERSION")
+        local build = raw and raw:match("build=([^\r\n]+)")
+        local seq = raw and tonumber(raw:match("seq=(%d+)")) or nil
+        if build and seq and seq < cur_seq and build ~= current_build_id() and not bad[build]
+          and Util.file_exists(d .. "/run.sh") and Util.file_exists(d .. "/src/tv.lua") then
+          if not best or seq > best.seq then
+            best = { seq = seq, build = build, label = (raw:match("label=([^\r\n]+)") or build) }
+          end
+        end
+      end
+    end
+    return best and best.label or nil
+  end
+
+  function api.check(manual)
+    if su.phase == "checking" or su.phase == "downloading" then return end
+    check_seq = check_seq + 1
+    local seq = check_seq
+    su.phase, su.msg, su.dialog = "checking", "正在检查新版本…", false
+    su.info, su.plan = nil, nil
+    render()
+    script({ "check", SU .. "/update.json" }, function(ok, last)
+      if seq ~= check_seq then return end
+      Util.write_atomic(SU .. "/last_check", tostring(os.time()))
+      if not ok then
+        su.phase = "error"
+        su.msg = "无法连接更新服务器。请检查网络后重试；当前版本不受影响。"
+        su_log("check failed: " .. tostring(last))
+        if manual then show_error_dialog(su.msg); if state.settings then state.settingsMsg = su.msg end end
+        render(); return
+      end
+      local raw = read_file(SU .. "/update.json") or ""
+      local parse_ok, info = pcall(function() return utils.parse_json(raw) end)
+      if not parse_ok or type(info) ~= "table" or info.schema ~= 1 or type(info.seq) ~= "number"
+        or info.seq ~= math.floor(info.seq) then
+        su.phase = "error"
+        su.msg = "更新信息无法读取。请稍后再试。"
+        su_log("bad update json")
+        if manual then show_error_dialog(su.msg); if state.settings then state.settingsMsg = su.msg end end
+        render(); return
+      end
+      local cur = tonumber(Config.APP_SEQ) or 0
+      if info.seq <= cur then
+        su.phase = "latest"
+        su.msg = "已是最新版本 · " .. Config.APP_BUILD
+        su_log("latest build=" .. tostring(info.build))
+        if manual then
+          if state.settings then state.settingsMsg = su.msg end
+          toast(su.msg)
+        else render() end
+        return
+      end
+      if type(info.min_seq) == "number" and cur < info.min_seq then
+        su.phase = "latest"
+        su.msg = "新版本需要先手动安装一次（见 GitHub 发布页）。"
+        su_log("min_seq " .. tostring(info.min_seq) .. " > " .. tostring(cur))
+        if manual then
+          if state.settings then state.settingsMsg = su.msg end
+          toast(su.msg)
+        else render() end
+        return
+      end
+      local p = make_plan(info)
+      if not p then
+        su.phase = "error"
+        su.msg = "更新信息无法读取。请稍后再试。"
+        su_log("invalid assets in update json")
+        if manual then show_error_dialog(su.msg); if state.settings then state.settingsMsg = su.msg end end
+        render(); return
+      end
+      su.info, su.plan = info, p
+      su.phase = "available"
+      su.msg = string.format("新版本 %s · 下载 %.1f MB", tostring(info.label or info.build or ""), plan_bytes(p) / 1048576)
+      if manual then show_available_dialog() else su.dialog = false end
+      su_log("available build=" .. tostring(info.build) .. " bytes=" .. tostring(plan_bytes(p)))
+      render()
+    end)
+  end
+
+  function api.manual_check()
+    if su.phase == "available" then show_available_dialog(); su.index = 1; render(); return end
+    if su.phase == "ready" then
+      dialog_fields("新版本 " .. tostring(su.info and su.info.label or "") .. " 已就绪", { su.msg }, { "下次启动时", "立即重启" }, 1)
+      render(); return
+    end
+    if su.phase == "downloading" then su.dialog = true; render(); return end
+    api.check(true)
+  end
+
+  function api.cancel()
+    if su.phase ~= "downloading" then return end
+    local f = io.open(SU .. "/cancel", "w")
+    if f then f:write("cancel\n"); f:close() end
+    su_log("cancel requested")
+  end
+
+  function api.download()
+    if su.phase ~= "available" or not su.info or not su.plan then return end
+    local info, p = su.info, su.plan
+    dl_seq = dl_seq + 1
+    local seq = dl_seq
+    su.phase = "downloading"
+    dialog_fields("新版本 " .. tostring(info.label or info.build or ""), { "正在准备下载…" }, {}, 1)
+    su.msg = "正在准备下载…"
+    os.remove(SU .. "/cancel")
+    render()
+    local function finish_ok()
+      if seq ~= dl_seq or su.phase ~= "downloading" then return end
+      su.phase = "ready"
+      su.msg = "新版本已准备好。重启 Tern TV 即可使用（约 1 秒，会回到当前频道）。"
+      dialog_fields("新版本 " .. tostring(info.label or info.build or "") .. " 已就绪", { su.msg }, { "下次启动时", "立即重启" }, 1)
+      su_log("ready build=" .. tostring(info.build))
+      render()
+    end
+    local function finish_err(last)
+      if seq ~= dl_seq or su.phase ~= "downloading" then return end
+      local msg
+      last = tostring(last or "")
+      if last:find("cancelled", 1, true) then msg = "已取消下载。"
+      elseif last:find("space", 1, true) then
+        local need, have = last:match("need=(%d+)KB have=(%d+)KB")
+        if need and have then
+          msg = string.format("存储空间不足：需要 %d MB，可用 %d MB。",
+            math.ceil(tonumber(need) / 1024), math.floor(tonumber(have) / 1024))
+        else msg = "存储空间不足，无法安装新版本。" end
+      else msg = "下载或校验失败，已丢弃文件。请稍后重试；当前版本不受影响。" end
+      su.phase = "error"
+      su.msg = msg
+      show_error_dialog(msg)
+      su_log(last ~= "" and last or "download failed")
+      render()
+    end
+    local function poll()
+      if seq ~= dl_seq or su.phase ~= "downloading" then return end
+      local raw = read_file(SU .. "/progress") or ""
+      local line = ""
+      for l in raw:gmatch("[^\r\n]+") do line = l end
+      local done, total = line:match("^BYTES (%d+) (%d+)")
+      if done and tonumber(total) > 0 then
+        su.msg = string.format("正在下载 %d%% · B 取消", math.floor(tonumber(done) * 100 / tonumber(total)))
+        su.lines = { su.msg }
+      elseif line:match("^STEP") then
+        su.msg = "正在校验和安装…"
+        su.lines = { su.msg }
+      end
+      render()
+      mp.add_timeout(0.5, poll)
+    end
+    mp.add_timeout(0.5, poll)
+    script({ "fetch", p.app.url, tostring(p.app.size), p.app.sha256, SU .. "/app.zip" }, function(ok, last)
+      if seq ~= dl_seq or su.phase ~= "downloading" then return end
+      if not ok then finish_err(last); return end
+      script({ "stage-app", SU .. "/app.zip", tostring(info.build), tostring(info.seq) }, function(ok2, last2)
+        if seq ~= dl_seq or su.phase ~= "downloading" then return end
+        if not ok2 then finish_err(last2); return end
+        if not p.bundle then finish_ok(); return end
+        script({ "fetch", p.bundle.url, tostring(p.bundle.size), p.bundle.sha256, SU .. "/full.zip" }, function(ok3, last3)
+          if seq ~= dl_seq or su.phase ~= "downloading" then return end
+          if not ok3 then finish_err(last3); return end
+          script({ "stage-bundle", SU .. "/full.zip", tostring(info.bundle_id) }, function(ok4, last4)
+            if seq ~= dl_seq or su.phase ~= "downloading" then return end
+            if not ok4 then finish_err(last4); return end
+            finish_ok()
+          end)
+        end)
+      end)
+    end)
+  end
+
+  function api.restart_now()
+    local cur = state.playing and state.playRow or nil
+    local cb = current_build_id()
+    local out = { "build=" .. tostring(cb) }
+    if cur and cur.key then
+      out[#out + 1] = "key=" .. tostring(cur.key)
+      if cur.group then out[#out + 1] = "group=" .. tostring(cur.group) end
+      out[#out + 1] = "line=" .. tostring(state.lineIdx or 1)
+    else
+      out[#out + 1] = "list"
+    end
+    write_su("resume_once", table.concat(out, "\n") .. "\n")
+    if env.save_playback_state then env.save_playback_state() end
+    if env.save_settings then env.save_settings() end
+    su_log("restart requested -> quit 75")
+    mp.command("quit 75")
+  end
+
+  function api.rollback()
+    local path = APPS .. "/bad"
+    local cb = current_build_id()
+    local old = read_file(path) or ""
+    local already = false
+    for l in old:gmatch("[^\r\n]+") do if l == cb then already = true end end
+    if not already then
+      if old ~= "" and old:sub(-1) ~= "\n" then old = old .. "\n" end
+      old = old .. cb .. "\n"
+      if not Util.write_atomic(path, old) then ensure_dir(APPS); Util.write_atomic(path, old) end
+    end
+    if env.save_settings then env.save_settings() end
+    su_log("manual rollback from " .. tostring(Config.APP_BUILD))
+    mp.command("quit 75")
+  end
+
+  function api.on_started()
+    local cb = current_build_id()
+    local trial = read_file(APPS .. "/trial")
+    if trial then
+      local first = trial:match("^([^\r\n]+)")
+      if first == cb then os.remove(APPS .. "/trial") end
+    end
+    local rb = read_file(APPS .. "/rolled_back")
+    local rolled = false
+    if rb then
+      local b = rb:match("^([^\r\n]+)") or ""
+      os.remove(APPS .. "/rolled_back")
+      rolled = true
+      su_log("rolled back from " .. tostring(b))
+      toast("新版本启动失败，已恢复到 " .. Config.APP_BUILD .. "。")
+    end
+    local ro = read_file(SU .. "/resume_once")
+    if ro then
+      os.remove(SU .. "/resume_once")
+      if not rolled then
+        local build = ro:match("build=([^\r\n]+)")
+        if (not build) or build == cb then
+          local key = ro:match("key=([^\r\n]+)")
+          local group = ro:match("group=([^\r\n]+)")
+          local line = tonumber(ro:match("line=(%d+)")) or 1
+          local played = false
+          if key and env.play_by_key then played = env.play_by_key(key, line, group) end
+          toast("已更新到 Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ")")
+          su_log("started updated build " .. Config.APP_BUILD .. (played and " resumed" or ""))
+        end
+      end
+    end
+  end
+
+  function api.maybe_auto_check()
+    if not settings.app_update_check then return false end
+    if state.updateBusy or state.playing then return false end
+    if su.phase == "checking" or su.phase == "downloading" or su.phase == "available" or su.phase == "ready" then return false end
+    local raw = read_file(SU .. "/last_check") or ""
+    local t = tonumber(raw:match("^%s*(%d+)")) or 0
+    local age = os.time() - t
+    if age >= 0 and age < 24 * 3600 then return false end
+    api.check(false)
+    return true
+  end
+
+  return api
+end
+
+return M

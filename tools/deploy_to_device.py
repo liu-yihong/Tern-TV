@@ -23,13 +23,16 @@ def main():
     for p in sorted((ROOT / 'assets' / 'licenses').glob('*')):
         if p.is_file(): files.append((p, TARGET + '/licenses/' + p.name))
     files += [
-        (ROOT / 'assets' / 'bin' / 'gptokeyb', TARGET + '/bin/gptokeyb'),
         (ROOT / 'fonts.conf', TARGET + '/fonts.conf'),
         (ROOT / 'deploy' / 'tern.gptk', TARGET + '/tern.gptk'),
         (ROOT / 'deploy' / 'fallback.conf', TARGET + '/fallback.conf'),
         (ROOT / 'THIRD_PARTY.md', TARGET + '/THIRD_PARTY.md'),
         (ROOT / 'deploy' / 'update_sources.sh', TARGET + '/update_sources.sh'),
-        (ROOT / 'deploy' / 'tern-tv.sh', '/storage/roms/ports_scripts/tern-tv.sh'),
+        # uiux18 in-app update: stub -> ports_scripts entry; slot-aware launcher -> run.sh;
+        # downloader/stager -> selfupdate.sh.  State stays in TARGET; no slots are written.
+        (ROOT / 'deploy' / 'stub.sh', '/storage/roms/ports_scripts/tern-tv.sh'),
+        (ROOT / 'deploy' / 'tern-tv.sh', TARGET + '/run.sh'),
+        (ROOT / 'deploy' / 'selfupdate.sh', TARGET + '/selfupdate.sh'),
         (ROOT / 'deploy' / 'tern-tv.png', '/storage/roms/ports_scripts/images/tern-tv.png'),
     ]
     for local, _ in files:
@@ -39,7 +42,7 @@ def main():
         dev('run', 'mkdir -p %s/src %s/fonts %s/licenses %s/bin' % (TARGET, TARGET, TARGET, TARGET))
         for local, remote in files:
             dev('put', str(local), remote)
-        dev('run', 'chmod 755 /storage/roms/ports_scripts/tern-tv.sh %s/bin/gptokeyb %s/update_sources.sh; cd %s/src && lua -e \'print(loadfile("tv.lua") and "TV_SYNTAX_OK" or "TV_SYNTAX_ERR"); print(loadfile("bitmap.lua") and "BITMAP_OK" or "BITMAP_ERR")\' ' % (TARGET, TARGET, TARGET))
+        dev('run', 'chmod 755 /storage/roms/ports_scripts/tern-tv.sh %s/run.sh %s/selfupdate.sh %s/update_sources.sh; cd %s/src && lua -e \'print(loadfile("tv.lua") and "TV_SYNTAX_OK" or "TV_SYNTAX_ERR"); print(loadfile("bitmap.lua") and "BITMAP_OK" or "BITMAP_ERR")\' ' % (TARGET, TARGET, TARGET, TARGET))
     finally:
         dev('run', 'systemctl start emustation; sleep 7; echo ES=$(systemctl is-active emustation)')
     print('Tern TV dev deploy complete. State files (settings/goodlines/favorites/recents/resume) were not overwritten.')

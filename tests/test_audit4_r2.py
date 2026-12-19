@@ -2,8 +2,8 @@
 """AUDIT-4 R2: tv.lua local-variable headroom and the module split.
 
 Guards:
-  * config.lua, util.lua, the five feature modules (power, linecheck,
-    search, autoupdate, overlays) and the two renderer view modules
+  * config.lua, util.lua, the feature modules (power, linecheck, search,
+    autoupdate, overlays, selfupdate) and the two renderer view modules
     (modernview, retroview) load on their own via require() in the
     LuaJIT runtime the app uses, with no mpv/tv.lua needed;
   * pure helpers moved to util.lua keep their behaviour, and the module
@@ -39,8 +39,8 @@ from lupa.luajit21 import LuaRuntime  # noqa: E402
 from lua_harness import DEFAULT_PLAYLIST, HarnessTestCase, lua_to_py, test_api  # noqa: E402
 from test_audit import FAST  # noqa: E402
 
-MODULES = ["config", "util", "power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview"]
-FEATURE_MODULES = ["power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview"]
+MODULES = ["config", "util", "power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview", "selfupdate"]
+FEATURE_MODULES = ["power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview", "selfupdate"]
 BASELINE_LINES = 4821
 
 
@@ -64,7 +64,7 @@ class TestAudit4R2Modules(unittest.TestCase):
                                  "src/%s.lua should stay at most 1200 lines" % name)
         lua = _runtime()
         rows = lua_to_py(lua.execute(
-            "local names = {'config','util','power','linecheck','search','autoupdate','overlays','retroview','modernview'}\n"
+            "local names = {'config','util','power','linecheck','search','autoupdate','overlays','retroview','modernview','selfupdate'}\n"
             "local out = {}\n"
             "for i, n in ipairs(names) do\n"
             "  local ok, mod = pcall(require, n)\n"
@@ -144,6 +144,7 @@ local A = require('autoupdate').new(env)
 local O = require('overlays').new(env)
 local R = require('retroview').new(env)
 local M = require('modernview').new(env)
+local SU = require('selfupdate').new(env)
 local mk = {}
 for k in pairs(M) do mk[#mk+1] = k end
 table.sort(mk)
@@ -158,14 +159,18 @@ return {
   rv = type(R.draw_bitmap_volume), rl = type(R.draw_bitmap_list),
   rmd = type(R.draw_bitmap_modal), rsp = type(R.draw_bitmap_splash),
   mr = type(M.render), mn = type(M.name_width), mkeys = table.concat(mk, ','),
+  su = type(SU.check), sm = type(SU.maybe_auto_check), sb = type(SU.has_update_badge),
+  sr = type(SU.restart_now), sv = type(SU.slot_label), sl = SU.slot_label(),
   bg = st.bg, font = st.font,
   ipv6 = L.url_host('http://[2409:8a55:1234:5678::1]:8080/live/1.m3u8'),
   unsupported = L.time_text('rtmp://example.test/live/1'),
 }
 '''))
         self.assertEqual(out["scheduled"], 3, "overlays should own the three periodic repaint timers")
-        for key in ("p", "pb", "pa", "l", "lt", "ls", "s", "sk", "a", "au", "o", "ob", "om"):
+        for key in ("p", "pb", "pa", "l", "lt", "ls", "s", "sk", "a", "au", "o", "ob", "om",
+                    "su", "sm", "sb", "sr", "sv"):
             self.assertIn(out[key], ("function", "boolean", "number"), "missing interface %s: %r" % (key, out[key]))
+        self.assertEqual(out["sl"], "base", "the standalone selfupdate factory labels a non-slot APP_DIR base")
         # Post-AUDIT-5 renderer split: both view factories construct with a stubbed
         # env and expose the exact renderer/ModernUI interface (independent of tv.lua).
         for key in ("rv", "rl", "rmd", "rsp", "mr", "mn"):
@@ -212,7 +217,7 @@ class TestAudit4R2TvWiring(HarnessTestCase):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
         loaded = lua_to_py(h.lua.execute(
             "local out = {}\n"
-            "for _, n in ipairs({'config','util','power','linecheck','search','autoupdate','overlays','retroview','modernview'}) do\n"
+            "for _, n in ipairs({'config','util','power','linecheck','search','autoupdate','overlays','retroview','modernview','selfupdate'}) do\n"
             "  out[n] = package.loaded[n] ~= nil\n"
             "end\n"
             "return out"))
@@ -231,6 +236,7 @@ class TestAudit4R2TvWiring(HarnessTestCase):
         self.assertEqual(h.eval("type(require('testapi').get().state)"), "table")
         self.assertEqual(h.eval("type(require('testapi').get().SettingsKit)"), "table")
         self.assertEqual(h.eval("type(require('testapi').get().ModernUI)"), "table")
+        self.assertEqual(h.eval("type(require('testapi').get().SelfUpdate)"), "table")
         self.assertIsNotNone(api.state, "the test interface must expose tv.lua's state table")
         rows = lua_to_py(api.SettingsKit.rows("play"))
         ids = [str(r["id"]) for r in rows]

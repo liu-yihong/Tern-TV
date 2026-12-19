@@ -660,7 +660,7 @@ class TestStaticPlatformFiles(AuditTestCase):
     def test_launcher_and_gptk_flags(self):
         sh = (PROJECT / "deploy" / "tern-tv.sh").read_text(encoding="utf-8")
         self.assertIn("--network-timeout=15", sh)
-        self.assertIn('--input-conf="$GAMEDIR/fallback.conf"', sh)
+        self.assertIn('--input-conf="$APP_DIR/fallback.conf"', sh)
         self.assertIn("--demuxer-max-bytes=32MiB", sh)
         self.assertIn("--demuxer-max-back-bytes=0", sh)
         self.assertIn("GPK_BACKOFF_MAX_MS=30000", sh)

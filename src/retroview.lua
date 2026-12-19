@@ -369,6 +369,26 @@ local function draw_bitmap_modal()
         if hintW > 496 then pinyinHint = fit(pinyinHint, 496); hintW = c:width(pinyinHint) end
         c:text(math.max(8, math.floor((512 - hintW) / 2)), 282, pinyinHint, "dim")
       end
+    elseif state.selfUpdate and state.selfUpdate.dialog then
+      local su = state.selfUpdate
+      local buttons = su.buttons or {}
+      local suHint = (su.phase == "downloading") and "B 取消" or ((#buttons > 1) and "←→ 选择   A 确定   B 关闭" or "A 确定   B 关闭")
+      shell(su.title or "应用更新", suHint)
+      local ty = 44
+      for _, raw in ipairs(su.lines or {}) do
+        local cur = ""
+        for _, ch in ipairs(Util.utf8chars(tostring(raw))) do
+          if cur ~= "" and c:width(cur .. ch) > 480 then c:text(16, ty, cur, "text"); ty = ty + 22; cur = ch else cur = cur .. ch end
+        end
+        if cur ~= "" then c:text(16, ty, cur, "text"); ty = ty + 22 end
+      end
+      local by = math.max(90, ty + 8)
+      if #buttons == 1 then
+        button(16, by, 110, buttons[1], true)
+      elseif #buttons >= 2 then
+        button(30, by, 110, buttons[1], (su.index or 1) == 1)
+        button(160, by, 110, buttons[2], (su.index or 1) == 2)
+      end
     elseif state.confirm then
       local cf = state.confirm
       shell(cf.title or "确认", "←→ 选择   A 确定   B 取消")
@@ -523,15 +543,18 @@ local function draw_bitmap_modal()
       end
       if sp.msg and sp.msg ~= "" then c:text(16, 340, fit(sp.msg, 478), "warn") end
     elseif state.about then
-      shell("关于 Tern TV", "A / B 返回")
+      shell("关于 Tern TV", "A 检查新版本   B 返回")
       local mpvver = nil; pcall(function() mpvver = mp.get_property("mpv-version") end)
       local mpvshort = tostring(mpvver or ""):match("(%d+%.%d+)")
+      local slot = (state.selfUpdate and state.selfUpdate.slot) or "base"
       c:text(16, 44, fit("Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ") · " .. EDITION_LABEL, 480), "accent")
       c:text(16, 68, fit("播放器 mpv" .. (mpvshort and (" " .. mpvshort) or "") .. " · Lua UI · 1024×768", 480), "text")
       c:text(16, 92, fit("当前解码: " .. Overlays.decoder_label(), 480), "text")
       c:text(16, 116, "数据目录: " .. fit(Config.HOME, 360), "text")
       c:text(16, 140, fit("节目源 " .. tostring(#list_sources()) .. " 个 · 频道 " .. tostring(#channels) .. " 个", 480), "text")
       c:text(16, 164, "开源许可见 THIRD_PARTY.md", "dim")
+      c:text(16, 188, fit("程序: " .. slot .. " · " .. Config.APP_BUILD, 480), "text")
+      c:text(16, 212, "检查新版本：A", "dim")
       if Mascot then
         local f = Mascot.frame("idle_sleek", Util.uptime_ms())
         local mw, mh = Mascot.size(settings.theme, f, 4)
@@ -540,11 +563,13 @@ local function draw_bitmap_modal()
     elseif state.menu then
       shell("Tern TV 菜单", "↑↓ 选择   A 确定   B 返回")
       local items = Config.MENU_ITEMS
+      local show_badge = state.selfUpdate and (state.selfUpdate.phase == "available" or state.selfUpdate.phase == "ready")
       for i, label in ipairs(items) do
         local y = 44 + (i - 1) * 34
         local sel = (i == state.menu.index)
         if sel then c:fill(10, y - 2, 492, 22, "focusBg") end
-        c:text(28, y, label, sel and "focusFg" or "text")
+        local shown = (show_badge and label == "设置") and (label .. " ●") or label
+        c:text(28, y, shown, sel and "focusFg" or "text")
       end
     elseif state.tabPicker then
       local tp = state.tabPicker

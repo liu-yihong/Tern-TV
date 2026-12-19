@@ -16,6 +16,7 @@ or simply python tern-tv/tests/test_audit.py -- the harness adds
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -288,6 +289,9 @@ class LuaHarness:
             # AUDIT-3 P2: tv.lua writes the retro bitmap frame here instead of
             # the fixed /tmp/tern_frame.raw (which does not exist on Windows).
             "TERN_FRAME_PATH": str(self.frame_path).replace("\\", "/"),
+            # The 15 s auto update check is opt-in in tests; timing tests pass
+            # env={"TERN_SELFUPDATE_AUTOCHECK": "1"} explicitly.
+            "TERN_SELFUPDATE_AUTOCHECK": "0",
         }
         if env:
             for k, v in env.items():
@@ -298,6 +302,12 @@ class LuaHarness:
         self.lua = LuaRuntime(unpack_returned_tuples=True)
         self.lua.globals()["__py_stat"] = self._py_stat  # informational only (Lua sees a userdata)
         self.lua.globals()["__py_mtime"] = self._py_mtime
+        def _py_parse_json(text):
+            try:
+                return self._to_lua(json.loads(str(text)))
+            except Exception as exc:
+                raise ValueError("invalid JSON: %s" % exc)
+        self.lua.globals()["__py_parse_json"] = _py_parse_json
         cfg = {
             "root": str(self.root).replace("\\", "/"),
             "home": str(self.home).replace("\\", "/"),
@@ -614,6 +624,10 @@ class LuaHarness:
     @property
     def exits(self):
         return int(self.H.exit_requests or 0)
+
+    @property
+    def quit_code(self):
+        return int(self.H.quit_code or 0)
 
     @property
     def opens(self):

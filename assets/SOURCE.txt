@@ -10,7 +10,9 @@ in this archive in readable form:
 
   ports/tern-tv/src/*.lua          Lua UI and modules (see the note below for
                                     the generated glyph and pinyin data)
-  ports_scripts/tern-tv.sh         launcher
+  ports_scripts/tern-tv.sh         stub launcher (picks the newest app copy)
+  ports/tern-tv/run.sh             slot-aware launcher (mpv loop)
+  ports/tern-tv/selfupdate.sh      in-app update downloader/stager
   ports/tern-tv/update_sources.sh  playlist updater
   ports/tern-tv/tern.gptk          gamepad mapping (Tern TV's own file)
   ports/tern-tv/fallback.conf      mpv input bindings

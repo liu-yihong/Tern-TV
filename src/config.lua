@@ -6,6 +6,8 @@ local Config = {}
 
 -- Paths.  Environment overrides keep tests and alternative installs hermetic.
 Config.HOME = os.getenv("TERN_HOME") or "/storage/roms/ports/tern-tv"
+-- In-app update slots: code may live in app/a or app/b, while state stays in HOME.
+Config.APP_DIR = os.getenv("TERN_APP_DIR") or Config.HOME
 Config.PLAYLIST = os.getenv("TERN_PLAYLIST") or "/storage/roms/TV/guovin2.m3u"
 Config.TV_DIR = os.getenv("TERN_TV_DIR") or "/storage/roms/TV"
 Config.SETTINGS_PATH = Config.HOME .. "/settings.txt"
@@ -30,8 +32,11 @@ Config.SHOW = 15
 Config.BUFFER_SWITCH_SECONDS = tonumber(os.getenv("TERN_BUFFER_TIMEOUT")) or 12
 Config.BUFFER_LONG_SECONDS = tonumber(os.getenv("TERN_BUFFER_LONG_TIMEOUT")) or 60
 Config.STABLE_RESET_SECONDS = tonumber(os.getenv("TERN_STABLE_RESET_SECONDS")) or 30
-Config.APP_VERSION = "2026.12.19"
-Config.APP_BUILD = "uiux17"
+Config.APP_VERSION = "2026.12.20"
+Config.APP_BUILD = "uiux18"
+-- Numeric sequence used only for update comparisons (never compare build strings).
+Config.APP_SEQ = 18
+Config.UPDATE_URL = os.getenv("TERN_UPDATE_URL") or "https://github.com/liu-yihong/Tern-TV/releases/latest/download/tern-update.json"
 Config.CACHE_VERSION = 2
 Config.BITMAP_ID = 55
 Config.BITMAP_RAW = os.getenv("TERN_FRAME_PATH") or "/tmp/tern_frame.raw"
@@ -98,7 +103,7 @@ Config.BITRATE_NAMES = { [1000000] = "1 Mbps", [2500000] = "2.5 Mbps", [5000000]
 -- Internal ids stay quality/smooth for saved settings; the UI asks 关/开 now.
 Config.DECODE_ORDER = { "quality", "smooth" }
 Config.DECODE_NAMES = { quality = "关", smooth = "开" }
-Config.SETTINGS_TOGGLE_IDS = { auto_failover = true, show_numbers = true, goodlines = true, scanlines = true, splash = true, splash_detail = true, channel_banner = true, play_info = true, hwdec = true, play_hints = true, auto_update = true, volume_level = true, listen_only = true }
+Config.SETTINGS_TOGGLE_IDS = { auto_failover = true, show_numbers = true, goodlines = true, scanlines = true, splash = true, splash_detail = true, channel_banner = true, play_info = true, hwdec = true, play_hints = true, auto_update = true, volume_level = true, listen_only = true, app_update_check = true }
 Config.SPLASH_SECONDS_ORDER = { 1, 2, 3, 5 }
 Config.SPLASH_SECONDS_NAMES = { [1] = "1 秒", [2] = "2 秒", [3] = "3 秒", [5] = "5 秒" }
 

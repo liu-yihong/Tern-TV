@@ -68,7 +68,7 @@ function M.new(env)
       mp.add_timeout(0.25, poll_progress)
     end
     mp.add_timeout(0.25, poll_progress)
-    Util.run_subprocess_async({ "sh", Config.HOME .. "/update_sources.sh", Config.UPDATE_PROGRESS, Config.UPDATE_CANCEL }, function(ok, result, err)
+    Util.run_subprocess_async({ "sh", Config.APP_DIR .. "/update_sources.sh", Config.UPDATE_PROGRESS, Config.UPDATE_CANCEL }, function(ok, result, err)
       if state.updateSeq ~= seq then return end
       sp.busy = false; state.updateBusy = false
       local out = tostring(result.stdout or "") .. "\n" .. tostring(result.stderr or "")
@@ -195,7 +195,7 @@ function M.new(env)
     local seq = state.autoUpdateSeq
     os.remove(progress); os.remove(cancel)
     log("auto update: start")
-    Util.run_subprocess_async({ "sh", Config.HOME .. "/update_sources.sh", progress, cancel }, function(ok, result, err)
+    Util.run_subprocess_async({ "sh", Config.APP_DIR .. "/update_sources.sh", progress, cancel }, function(ok, result, err)
       if state.autoUpdateSeq ~= seq then return end
       state.updateBusy = false
       if state.sourcePicker and state.sourcePicker.msg == "正在自动更新…" then
@@ -234,7 +234,7 @@ function M.new(env)
         state.autoReloadPending = false
         log("auto update: current source reloaded (" .. tostring(#env.get_channels()) .. " channels)")
         log("auto update: focus " .. (preserved and "preserved" or "row not found; clamped") .. " tab=" .. tostring(state.tab) .. " row=" .. tostring(state.row))
-        local quiet = not (state.settings or state.menu or state.sourcePicker or state.about or state.logView or state.groups or state.sourceAdd or state.search or state.tabPicker or state.confirm or state.fail)
+        local quiet = not (state.settings or state.menu or state.sourcePicker or state.about or state.logView or state.groups or state.sourceAdd or state.search or state.tabPicker or state.confirm or state.fail or (state.selfUpdate and state.selfUpdate.dialog))
         if quiet then env.overlays.set_toast("节目源已自动更新") end
         env.render()
       else

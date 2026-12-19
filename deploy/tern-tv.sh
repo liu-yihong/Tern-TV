@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Tern TV launcher — one long-lived mpv process hosting the Lua UI.
 # NGP45HT / EmuELEC 4.7: KMSDRM + Mali EGL/GLES + ALSA.
-GAMEDIR="/storage/roms/ports/tern-tv"
-if [ -d "/roms/ports/tern-tv" ]; then GAMEDIR="/roms/ports/tern-tv"; fi
+GAMEDIR="${TERN_GAMEDIR:-/storage/roms/ports/tern-tv}"
+if [ -z "${TERN_GAMEDIR:-}" ] && [ -d "/roms/ports/tern-tv" ]; then GAMEDIR="/roms/ports/tern-tv"; fi
+# uiux18: code may live in an update slot (app/a or app/b); state stays in GAMEDIR/HOME.
+APP_DIR="${TERN_APP_DIR:-$GAMEDIR}"
 LOGFILE="$GAMEDIR/launcher.log"
 set -o pipefail
 echo "$(date '+%m-%d %H:%M:%S') === Tern TV Start: $(date) ===" > "$LOGFILE" 2>/dev/null || LOGFILE="/dev/null"
@@ -31,8 +33,14 @@ case "${TERN_HWDEC:-}" in 1|true|on) HW_REQUESTED=1;; 0|false|off) HW_REQUESTED=
 HW_AVAILABLE=0
 if [ "$HW_REQUESTED" = 1 ] && [ "$TERN_HWDEC_BUNDLE" = 1 ]; then HW_AVAILABLE=1; fi
 USE_HW=$HW_AVAILABLE
-export FONTCONFIG_FILE="$GAMEDIR/fonts.conf"
+# uiux18: the bundle is shared in GAMEDIR; its SHA256SUMS is the shipped,
+# filtered copy. The app updater compares this 12-hex id with update.bundle_id.
+export TERN_BUNDLE_ID="$(sha256sum "$HW_BUNDLE/SHA256SUMS" 2>/dev/null | cut -c1-12)"
+# uiux18: generate the fontconfig file per run so a slot's fonts are found.
+printf '<?xml version="1.0"?>\n<fontconfig><dir>%s/fonts</dir><cachedir>/tmp/tern-fontcache</cachedir></fontconfig>\n' "$APP_DIR" > /tmp/tern-fonts.conf 2>/dev/null || true
+if [ -s /tmp/tern-fonts.conf ]; then export FONTCONFIG_FILE=/tmp/tern-fonts.conf; else export FONTCONFIG_FILE="$APP_DIR/fonts.conf"; fi
 export TERN_HOME="$GAMEDIR"
+export TERN_APP_DIR="$APP_DIR"
 export TERN_PLAYLIST="/storage/roms/TV/guovin2.m3u"
 echo "GAMEDIR=$GAMEDIR" >> "$LOGFILE"
 echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH FONTCONFIG_FILE=$FONTCONFIG_FILE" >> "$LOGFILE"
@@ -99,7 +107,7 @@ trap cleanup EXIT
 trap 'cleanup; exit 143' TERM
 trap 'cleanup; exit 130' INT
 
-if [ -x "$GPK_BIN" ] && [ -f "$GAMEDIR/tern.gptk" ]; then
+if [ -x "$GPK_BIN" ] && [ -f "$APP_DIR/tern.gptk" ]; then
     # Do not use BACK/SELECT as gptokeyb hotkey. Its default BACK hotkey turns
     # BACK+A/B/L1/R1 into Enter/Esc and makes BACK+START a kill switch; Tern uses
     # SELECT plus other controls for normal operations. Guide is unused by Tern.
@@ -114,7 +122,7 @@ if [ -x "$GPK_BIN" ] && [ -f "$GAMEDIR/tern.gptk" ]; then
         GPK_STABLE_SECS=10
         while true; do
             GPK_STARTED=$(date +%s 2>/dev/null || echo 0)
-            "$GPK_BIN" "mpv" -c "$GAMEDIR/tern.gptk" >>"$LOGFILE" 2>&1 &
+            "$GPK_BIN" "mpv" -c "$APP_DIR/tern.gptk" >>"$LOGFILE" 2>&1 &
             child=$!
             echo "$(date '+%m-%d %H:%M:%S') gptokeyb started pid=$child" >> "$LOGFILE"
             wait "$child"
@@ -163,13 +171,16 @@ while true; do
     echo "$(date '+%m-%d %H:%M:%S') --- mpv start: $(date) mode=$([ "$USE_HW" = 1 ] && echo hw || echo stock) bin=$MPV_BIN ---" >> "$LOGFILE"
     "$MPV_BIN" --no-config --idle=yes --force-window=immediate --fs --vo=sdl "$HW_OPT" \
         --osc=no --osd-bar=no --input-terminal=no --input-default-bindings=no \
-        --network-timeout=15 --input-conf="$GAMEDIR/fallback.conf" \
+        --network-timeout=15 --input-conf="$APP_DIR/fallback.conf" \
         --demuxer-max-bytes=32MiB --demuxer-max-back-bytes=0 \
         --load-scripts=no --ytdl=no --volume=80 --msg-level=all=info,cplayer=v \
         "${MPV_EXTRA[@]}" \
-        --script="$GAMEDIR/src/tv.lua" 2>&1 | awk '{ print strftime("%m-%d %H:%M:%S"), $0; fflush() }' >>"$LOGFILE"
+        --script="$APP_DIR/src/tv.lua" 2>&1 | awk '{ print strftime("%m-%d %H:%M:%S"), $0; fflush() }' >>"$LOGFILE"
     RC=$?
     echo "$(date '+%m-%d %H:%M:%S') mpv exit rc=$RC" >> "$LOGFILE"
+    # uiux18: 75 = soft restart requested by the in-app updater (new slot/rollback).
+    # Hand it straight to the stub: not a crash, no hardware-decode fallback.
+    if [ "$RC" = "75" ]; then exit 75; fi
     if [ "$RC" = "0" ]; then break; fi
     if [ "$USE_HW" = 1 ]; then
         echo "$(date '+%m-%d %H:%M:%S') hwdec launcher failed rc=$RC -> automatic fallback to stock mpv" >> "$LOGFILE"

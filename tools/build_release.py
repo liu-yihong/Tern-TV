@@ -39,6 +39,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -68,6 +69,19 @@ SOURCE_GPL_LEAN = "none — the lean zip ships no third-party GPL/LGPL binaries"
 SOURCE_DEFAULT_URL = "（本版本尚未随附源码包）"
 SOURCE_DEFAULT_SHA256 = "（尚未提供）"
 SOURCE_DEFAULT_CONTACT = "Tern TV 维护者（见仓库提交记录）"
+# uiux18 in-app update: synthetic VERSION + split launcher payload arcs.
+VERSION_ARC = "ports/tern-tv/VERSION"
+RUN_ARC = "ports/tern-tv/run.sh"
+SELFUPDATE_ARC = "ports/tern-tv/selfupdate.sh"
+STUB_ARC = "ports_scripts/tern-tv.sh"
+CONFIG_PATH = ROOT / "src" / "config.lua"
+COMMIT_ENV = "TERN_COMMIT"
+UPDATE_JSON_NAME = "tern-update.json"
+UPDATE_SCHEMA = 1
+UPDATE_URL_BASE = "https://github.com/liu-yihong/Tern-TV/releases/download"
+# min_seq = the first build that can self-update in place (uiux18).  It stays
+# fixed while APP_SEQ grows; override with TERN_MIN_SEQ / --min-seq.
+UPDATE_MIN_SEQ = 18
 TEST_VIDEO_SUFFIXES = {
     ".h264", ".h265", ".hevc", ".264", ".265", ".mp4", ".mkv", ".ts",
     ".m2ts", ".flv", ".avi", ".mov", ".webm", ".mpg", ".mpeg", ".m4v", ".wmv",
@@ -104,15 +118,29 @@ _FULL_EXEC_ARCS = (
     BUNDLE_ARC + "/bin/ffmpeg",
     BUNDLE_ARC + "/bin/ffprobe",
 )
+# uiux18 in-app update payload (split launcher + per-build VERSION).
+_UPDATE_REQUIRED_ARCS = (VERSION_ARC, RUN_ARC, SELFUPDATE_ARC)
+_UPDATE_EXEC_ARCS = (RUN_ARC, SELFUPDATE_ARC)
 # Per-variant lists (AUDIT-5 F2): full also needs the hardware-decode bundle.
 REQUIRED_ARCS = {
+    "full": _BASE_REQUIRED_ARCS + _UPDATE_REQUIRED_ARCS + _FULL_REQUIRED_ARCS,
+    "lean": _BASE_REQUIRED_ARCS + _UPDATE_REQUIRED_ARCS,
+}
+EXEC_ARCS = {
+    "full": _BASE_EXEC_ARCS + _UPDATE_EXEC_ARCS + _FULL_EXEC_ARCS,
+    "lean": _BASE_EXEC_ARCS + _UPDATE_EXEC_ARCS,
+}
+# Pre-uiux18 zips have no VERSION/run.sh/selfupdate.sh; verify_release accepts
+# that legacy layout so released old zips can still be checked.
+LEGACY_REQUIRED_ARCS = {
     "full": _BASE_REQUIRED_ARCS + _FULL_REQUIRED_ARCS,
     "lean": _BASE_REQUIRED_ARCS,
 }
-EXEC_ARCS = {
+LEGACY_EXEC_ARCS = {
     "full": _BASE_EXEC_ARCS + _FULL_EXEC_ARCS,
     "lean": _BASE_EXEC_ARCS,
 }
+_AUTO_CONFIG = object()
 
 
 def sha256_file(path: Path) -> str:
@@ -217,13 +245,21 @@ def payload(variant: str = "full"):
         source_src = ROOT / "SOURCE.txt"
     if source_src.is_file():
         items.append((source_src, "ports/tern-tv/SOURCE.txt"))
+    # uiux18: VERSION is synthetic (built in fill_variant_blobs); use config.lua
+    # only as a real source path for ZipInfo metadata.  The data is replaced by
+    # render_version_text() before anything is written.
+    items.append((CONFIG_PATH, VERSION_ARC))
     # AUDIT-5 L1 option A: gptokeyb is not shipped in either variant.
     items += [
         (ROOT / "fonts.conf", "ports/tern-tv/fonts.conf"),
         (ROOT / "deploy" / "tern.gptk", "ports/tern-tv/tern.gptk"),
         (ROOT / "deploy" / "fallback.conf", "ports/tern-tv/fallback.conf"),
         (ROOT / "deploy" / "update_sources.sh", "ports/tern-tv/update_sources.sh"),
-        (ROOT / "deploy" / "tern-tv.sh", "ports_scripts/tern-tv.sh"),
+        # uiux18 in-app update: stub -> ports_scripts entry; slot-aware launcher -> run.sh;
+        # downloader/stager -> selfupdate.sh (all inside each app copy).
+        (ROOT / "deploy" / "stub.sh", STUB_ARC),
+        (ROOT / "deploy" / "tern-tv.sh", RUN_ARC),
+        (ROOT / "deploy" / "selfupdate.sh", SELFUPDATE_ARC),
         (ROOT / "deploy" / "tern-tv.png", "ports_scripts/images/tern-tv.png"),
         (ROOT / "deploy" / "gamelist-entry.xml", "gamelist-entry.xml"),
         (ROOT / "deploy" / "INSTALL.txt", "INSTALL.txt"),
@@ -308,8 +344,59 @@ def render_source_text(text: str, build_id: str, variant: str, env=None) -> str:
     return out
 
 
-def fill_variant_blobs(blobs, build_id: str, variant: str):
-    """Render SOURCE.txt per artifact; other blobs are returned unchanged."""
+def read_config_identity(config_path: Path | None = None) -> dict:
+    """Read APP_VERSION / APP_BUILD / APP_SEQ from src/config.lua (no Lua needed)."""
+    p = Path(config_path or CONFIG_PATH)
+    if not p.is_file():
+        raise SystemExit("missing config file: %s" % p)
+    text = p.read_text(encoding="utf-8")
+
+    def str_field(name: str) -> str:
+        m = re.search(r'^Config\.' + re.escape(name) + r'\s*=\s*"([^"]*)"', text, re.M)
+        if not m or not m.group(1).strip():
+            raise SystemExit("Config.%s missing or empty in %s" % (name, p))
+        return m.group(1).strip()
+
+    m_seq = re.search(r'^Config\.APP_SEQ\s*=\s*(\d+)\s*$', text, re.M)
+    if not m_seq:
+        raise SystemExit("Config.APP_SEQ missing or not an integer in %s" % p)
+    return {"version": str_field("APP_VERSION"), "label": str_field("APP_BUILD"),
+            "seq": int(m_seq.group(1))}
+
+
+def _git_commit() -> str:
+    """Best-effort short commit for VERSION; TERN_COMMIT overrides in render_version_text."""
+    try:
+        proc = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
+                              capture_output=True, text=True, timeout=10)
+        if proc.returncode == 0 and proc.stdout.strip():
+            return proc.stdout.strip()
+    except Exception:  # noqa: BLE001 - clean source copies may not have git
+        pass
+    return "unknown"
+
+
+def render_version_text(build_id: str, env=None, identity: dict | None = None, commit: str | None = None) -> str:
+    """The synthetic ports/tern-tv/VERSION.  build = requested id; identity from Config."""
+    env = os.environ if env is None else env
+    ident = identity or read_config_identity()
+    c = str(commit if commit is not None else env.get(COMMIT_ENV, "")).strip()
+    if not c:
+        c = _git_commit()
+    lines = [
+        "build=" + str(build_id),
+        "seq=%d" % int(ident["seq"]),
+        "version=" + str(ident["version"]),
+        "label=" + str(ident["label"]),
+        "commit=" + c,
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def fill_variant_blobs(blobs, build_id: str, variant: str, identity: dict | None = None, commit: str | None = None):
+    """Render SOURCE.txt and the synthetic VERSION per artifact; other blobs unchanged."""
+    ident = identity or read_config_identity()
+    version_text = render_version_text(build_id, identity=ident, commit=commit)
     out = []
     for p, arc, data in blobs:
         if arc == SOURCE_ARC:
@@ -318,6 +405,8 @@ def fill_variant_blobs(blobs, build_id: str, variant: str):
             except UnicodeDecodeError as e:
                 raise SystemExit("SOURCE.txt is not valid UTF-8: %s" % e)
             data = render_source_text(text, build_id, variant).encode("utf-8")
+        elif arc == VERSION_ARC:
+            data = version_text.encode("utf-8")
         out.append((p, arc, data))
     return out
 
@@ -392,9 +481,12 @@ def next_destinations(out_dir: Path, requested: str | None, variants):
 
 
 def build_release(requested: str | None = None, out_dir: Path | str = OUT_DIR,
-                  dry_run: bool = False, variant: str = DEFAULT_VARIANT) -> int:
+                  dry_run: bool = False, variant: str = DEFAULT_VARIANT, *,
+                  update_json: bool = False, update_json_out=None, notes_zh=None,
+                  min_seq=None, published=None, commit=None) -> int:
     out_dir = Path(out_dir)
     variants = variants_for(variant)
+    identity = read_config_identity()
     prepared = []
     for v in variants:
         items = payload(v)
@@ -408,13 +500,15 @@ def build_release(requested: str | None = None, out_dir: Path | str = OUT_DIR,
         bid, dests = next_destinations(out_dir, requested, variants)
         print("DRY-RUN build id: " + bid)
         for (v, dest), (_, blobs) in zip(dests, prepared):
-            blobs = fill_variant_blobs(blobs, bid, v)
+            blobs = fill_variant_blobs(blobs, bid, v, identity=identity, commit=commit)
             total = sum(len(data) for _, _, data in blobs)
             print("DRY-RUN variant: " + v)
             print("DRY-RUN zip: " + str(dest))
             print("DRY-RUN payload: %d files, %d bytes" % (len(blobs), total))
         excl = excluded_bundle_paths()
         print("DRY-RUN excluded from gate3a-mpv: " + (", ".join(excl) if excl else "none"))
+        if update_json:
+            print("DRY-RUN update json: " + str(Path(update_json_out) if update_json_out else out_dir / UPDATE_JSON_NAME) + " (not written)")
         return 0
 
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -463,7 +557,7 @@ def build_release(requested: str | None = None, out_dir: Path | str = OUT_DIR,
     created_sidecars: list[Path] = []
     try:
         for (v, dest, fh), (_, blobs) in zip(opened, prepared):
-            blobs = fill_variant_blobs(blobs, bid, v)
+            blobs = fill_variant_blobs(blobs, bid, v, identity=identity, commit=commit)
             sidecar = dest.with_name(dest.name + ".sha256")
             manifest = {"build": bid, "variant": v, "created_utc": created, "files": []}
             with fh:
@@ -511,14 +605,26 @@ def build_release(requested: str | None = None, out_dir: Path | str = OUT_DIR,
     for v, dest, sidecar, sha, n in built:
         print("sha256 %s  %s" % (sha, dest.name))
     for v, dest, sidecar, sha, n in built:
-        rc = verify_release(dest)
+        rc = verify_release(dest, config=identity)
         if rc != 0:
             raise SystemExit(rc)
+    if update_json:
+        write_update_json(bid, out_dir, identity=identity, notes_zh=notes_zh,
+                          min_seq=min_seq, published=published, out_path=update_json_out)
     return 0
 
 
-def verify_release(zip_path: Path | str) -> int:
-    """Verify manifest completeness, variant rules, payload hygiene and bundle SHA256SUMS."""
+def verify_release(zip_path: Path | str, *, config=_AUTO_CONFIG, check_config: bool | None = None,
+                   previous_json=None) -> int:
+    """Verify manifest completeness, variant rules, payload hygiene and bundle SHA256SUMS.
+
+    uiux18 adds VERSION/run.sh/selfupdate.sh checks.  A zip without any of
+    those three files is treated as a pre-uiux18 legacy zip and uses the old
+    required-arc lists.  The VERSION-vs-Config and seq-vs-previous checks are
+    parameterised: config=_AUTO_CONFIG checks new-format zips against the
+    current src/config.lua, config=None (or check_config=False) skips it, and
+    previous_json adds the strictly-greater seq check when supplied.
+    """
     zip_path = Path(zip_path)
     problems: list[str] = []
     if not zip_path.is_file():
@@ -599,6 +705,75 @@ def verify_release(zip_path: Path | str) -> int:
             if stem != expected_stem:
                 problems.append("manifest build %r + variant %r does not match zip name %r (expected %r)" % (
                     build, variant, stem, expected_stem))
+        # uiux18: VERSION/run.sh/selfupdate.sh identify the split-launcher format.
+        version_present = VERSION_ARC in names
+        update_present = RUN_ARC in names or SELFUPDATE_ARC in names
+        legacy = not version_present and not update_present
+        version_fields: dict = {}
+        if version_present:
+            try:
+                vtext = zf.read(VERSION_ARC).decode("utf-8")
+            except UnicodeDecodeError:
+                problems.append("VERSION is not valid UTF-8")
+                vtext = ""
+            for rawline in vtext.splitlines():
+                if not rawline.strip():
+                    continue
+                if "=" not in rawline:
+                    problems.append("bad VERSION line: %r" % rawline)
+                    continue
+                k, v = rawline.split("=", 1)
+                version_fields[k.strip()] = v.strip()
+            for k in ("build", "seq", "version", "label", "commit"):
+                if not version_fields.get(k):
+                    problems.append("VERSION missing " + k)
+            vb = version_fields.get("build")
+            if vb and build is not None and str(vb) != str(build):
+                problems.append("VERSION build %r does not match manifest build %r" % (vb, build))
+            seq_s = version_fields.get("seq", "")
+            if seq_s and not re.fullmatch(r"[0-9]+", str(seq_s)):
+                problems.append("VERSION seq is not an integer: %r" % seq_s)
+            elif seq_s:
+                version_fields["_seq"] = int(seq_s)
+            if check_config is False:
+                cfg = None
+            elif config is _AUTO_CONFIG:
+                cfg = read_config_identity()
+            else:
+                cfg = config
+            if cfg is not None:
+                if isinstance(cfg, (str, Path)):
+                    cfg = read_config_identity(Path(cfg))
+                if version_fields.get("version") != str(cfg.get("version")):
+                    problems.append("VERSION version %r does not match config.lua %r" % (
+                        version_fields.get("version"), cfg.get("version")))
+                if version_fields.get("label") != str(cfg.get("label")):
+                    problems.append("VERSION label %r does not match config.lua %r" % (
+                        version_fields.get("label"), cfg.get("label")))
+                if "_seq" in version_fields and int(version_fields["_seq"]) != int(cfg.get("seq")):
+                    problems.append("VERSION seq %r does not match Config.APP_SEQ %r" % (
+                        version_fields.get("_seq"), cfg.get("seq")))
+        elif update_present:
+            problems.append("missing required payload file: " + VERSION_ARC)
+        if previous_json is not None and not legacy:
+            prev = previous_json
+            if isinstance(prev, (str, Path)):
+                try:
+                    prev = json.loads(Path(prev).read_text(encoding="utf-8"))
+                except Exception as e:  # noqa: BLE001
+                    problems.append("cannot read previous update json: %s" % e)
+                    prev = None
+            if isinstance(prev, dict):
+                try:
+                    pseq = int(prev.get("seq"))
+                except (TypeError, ValueError):
+                    problems.append("previous update json has invalid seq")
+                    pseq = None
+                if pseq is not None and "_seq" in version_fields and int(version_fields["_seq"]) <= pseq:
+                    problems.append("VERSION seq %d is not greater than previous update seq %d" % (
+                        int(version_fields["_seq"]), pseq))
+            elif prev is not None:
+                problems.append("previous update json is not a JSON object")
         bundle_paths = [n for n in names if n == BUNDLE_ARC or n.startswith(BUNDLE_ARC + "/")]
         if variant == "lean":
             if bundle_paths:
@@ -638,10 +813,12 @@ def verify_release(zip_path: Path | str) -> int:
             reason = arc_exclusion_reason(n)
             if reason is not None:
                 problems.append("excluded content shipped: %s (%s)" % (n, reason))
-        for req in REQUIRED_ARCS[variant]:
+        req_arcs = LEGACY_REQUIRED_ARCS[variant] if legacy else REQUIRED_ARCS[variant]
+        exe_arcs = LEGACY_EXEC_ARCS[variant] if legacy else EXEC_ARCS[variant]
+        for req in req_arcs:
             if req not in names:
                 problems.append("missing required payload file: " + req)
-        for arc in EXEC_ARCS[variant]:
+        for arc in exe_arcs:
             if arc in names:
                 info = zf.getinfo(arc)
                 if not ((info.external_attr >> 16) & 0o111):
@@ -678,6 +855,190 @@ def verify_release(zip_path: Path | str) -> int:
     return 0
 
 
+def bundle_id_for_zip(zip_path: Path | str) -> str:
+    """First 12 hex of sha256(shipped gate3a-mpv/SHA256SUMS) in a full zip."""
+    with zipfile.ZipFile(Path(zip_path)) as zf:
+        try:
+            data = zf.read(BUNDLE_ARC + "/SHA256SUMS")
+        except KeyError:
+            raise SystemExit("no %s/SHA256SUMS in %s" % (BUNDLE_ARC, zip_path))
+    return hashlib.sha256(data).hexdigest()[:12]
+
+
+def write_update_json(build_id: str, out_dir: Path | str = OUT_DIR, *, identity: dict | None = None,
+                      notes_zh=None, min_seq=None, published=None, out_path=None) -> dict:
+    """Write tern-update.json (schema 1) from the two built zips + sidecars."""
+    out_dir = Path(out_dir)
+    ident = identity or read_config_identity()
+    label = str(ident["label"])
+    assets = {}
+    for v in ("lean", "full"):
+        zp = out_dir / (release_stem(build_id, v) + ".zip")
+        sp = zp.with_name(zp.name + ".sha256")
+        if not zp.is_file():
+            raise SystemExit("--update-json needs both release zips; missing " + str(zp))
+        if not sp.is_file():
+            raise SystemExit("--update-json needs the zip sidecar; missing " + str(sp))
+        sha = sha256_file(zp)
+        side = sp.read_text(encoding="utf-8").strip().split()
+        if not side or side[0].lower() != sha:
+            raise SystemExit("sidecar sha256 does not match %s" % zp.name)
+        assets[v] = {
+            "url": "%s/%s/%s-%s.zip" % (UPDATE_URL_BASE, label, build_id, v),
+            "size": zp.stat().st_size,
+            "sha256": sha,
+        }
+    full_zip = out_dir / (release_stem(build_id, "full") + ".zip")
+    bid = bundle_id_for_zip(full_zip)
+    if min_seq is None:
+        env_min = os.environ.get("TERN_MIN_SEQ", "").strip()
+        if env_min:
+            try:
+                min_seq = int(env_min)
+            except ValueError:
+                raise SystemExit("TERN_MIN_SEQ is not an integer: %r" % env_min)
+        else:
+            min_seq = UPDATE_MIN_SEQ
+    min_seq = int(min_seq)
+    if published is None:
+        published = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    notes = []
+    if notes_zh is not None:
+        for n in ([notes_zh] if isinstance(notes_zh, str) else list(notes_zh)):
+            s = str(n).strip()
+            if s:
+                notes.append(s)
+    info = {
+        "schema": UPDATE_SCHEMA,
+        "build": str(build_id),
+        "seq": int(ident["seq"]),
+        "version": str(ident["version"]),
+        "label": label,
+        "published": str(published),
+        "min_seq": min_seq,
+        "bundle_id": bid,
+        "notes_zh": notes,
+        "assets": assets,
+    }
+    dest = Path(out_path) if out_path is not None else out_dir / UPDATE_JSON_NAME
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(info, ensure_ascii=False, indent=2) + "\n"
+    if len(text.encode("utf-8")) >= 65536:
+        raise SystemExit("tern-update.json is larger than 64 KB")
+    dest.write_text(text, encoding="utf-8", newline="\n")
+    print("wrote %s" % dest)
+    return info
+
+
+def verify_update_json(path: Path | str, *, out_dir: Path | str | None = None, config=None,
+                       previous_json=None) -> int:
+    """Verify tern-update.json fields, tag-pinned URLs, zip sizes/hashes and bundle_id."""
+    p = Path(path)
+    problems: list[str] = []
+    try:
+        info = json.loads(p.read_text(encoding="utf-8"))
+    except Exception as e:  # noqa: BLE001
+        print("VERIFY UPDATE JSON FAILED: cannot read %s: %s" % (p, e))
+        return 1
+    if not isinstance(info, dict):
+        print("VERIFY UPDATE JSON FAILED: %s is not a JSON object" % p)
+        return 1
+    if info.get("schema") != UPDATE_SCHEMA:
+        problems.append("schema must be %d" % UPDATE_SCHEMA)
+    for key in ("build", "version", "label", "published", "bundle_id"):
+        if not isinstance(info.get(key), str) or not info.get(key, "").strip():
+            problems.append("missing/invalid string field: " + key)
+    for key in ("seq", "min_seq"):
+        v = info.get(key)
+        if not isinstance(v, int) or isinstance(v, bool):
+            problems.append("missing/invalid integer field: " + key)
+    seq = info.get("seq") if isinstance(info.get("seq"), int) and not isinstance(info.get("seq"), bool) else None
+    min_seq = info.get("min_seq") if isinstance(info.get("min_seq"), int) and not isinstance(info.get("min_seq"), bool) else None
+    if seq is not None and min_seq is not None and min_seq > seq:
+        problems.append("min_seq %d is greater than seq %d" % (min_seq, seq))
+    pub = info.get("published")
+    if isinstance(pub, str) and pub and not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", pub):
+        problems.append("published is not UTC RFC3339 (YYYY-MM-DDTHH:MM:SSZ): %r" % pub)
+    if isinstance(info.get("bundle_id"), str) and info["bundle_id"] and not re.fullmatch(r"[0-9a-f]{12}", info["bundle_id"]):
+        problems.append("bundle_id must be 12 lowercase hex characters")
+    notes = info.get("notes_zh")
+    if not isinstance(notes, list) or any(not isinstance(n, str) for n in notes):
+        problems.append("notes_zh must be a list of strings")
+    assets = info.get("assets")
+    if not isinstance(assets, dict):
+        problems.append("assets must be an object")
+        assets = {}
+    build = info.get("build") if isinstance(info.get("build"), str) else ""
+    label = info.get("label") if isinstance(info.get("label"), str) else ""
+    zout = Path(out_dir) if out_dir is not None else p.parent
+    zip_paths: dict[str, Path] = {}
+    for v in ("lean", "full"):
+        a = assets.get(v)
+        if not isinstance(a, dict):
+            problems.append("assets.%s missing" % v)
+            continue
+        url, size, sha = a.get("url"), a.get("size"), a.get("sha256")
+        expected = "%s/%s/%s-%s.zip" % (UPDATE_URL_BASE, label, build, v) if build and label else ""
+        if not isinstance(url, str) or not expected or url != expected:
+            problems.append("assets.%s URL is not tag-pinned to %s/%s: %r" % (v, label, build, url))
+        if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
+            problems.append("assets.%s size is not a positive integer" % v)
+        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", sha):
+            problems.append("assets.%s sha256 is not 64 hex characters" % v)
+        zp = zout / ("%s-%s.zip" % (build, v))
+        zip_paths[v] = zp
+        if not zp.is_file():
+            problems.append("asset zip not found for %s: %s" % (v, zp))
+            continue
+        if isinstance(size, int) and not isinstance(size, bool) and zp.stat().st_size != size:
+            problems.append("assets.%s size mismatch: json %s != zip %d" % (v, size, zp.stat().st_size))
+        if isinstance(sha, str) and re.fullmatch(r"[0-9a-fA-F]{64}", sha):
+            actual = sha256_file(zp)
+            if actual.lower() != sha.lower():
+                problems.append("assets.%s sha256 mismatch: json %s != zip %s" % (v, sha, actual))
+    full_zip = zip_paths.get("full")
+    if full_zip is not None and full_zip.is_file():
+        try:
+            actual_bid = bundle_id_for_zip(full_zip)
+        except Exception as e:  # noqa: BLE001
+            problems.append("cannot compute bundle_id from full zip: %s" % e)
+        else:
+            if isinstance(info.get("bundle_id"), str) and actual_bid != info["bundle_id"]:
+                problems.append("bundle_id mismatch: json %r != sha256(gate3a/SHA256SUMS)[:12] %r" % (info.get("bundle_id"), actual_bid))
+    if config is not None:
+        cfg = read_config_identity(Path(config)) if isinstance(config, (str, Path)) else config
+        if info.get("seq") != cfg.get("seq"):
+            problems.append("seq does not match Config.APP_SEQ: %r != %r" % (info.get("seq"), cfg.get("seq")))
+        if info.get("version") != cfg.get("version"):
+            problems.append("version does not match Config.APP_VERSION: %r != %r" % (info.get("version"), cfg.get("version")))
+        if info.get("label") != cfg.get("label"):
+            problems.append("label does not match Config.APP_BUILD: %r != %r" % (info.get("label"), cfg.get("label")))
+    if previous_json is not None:
+        prev = previous_json
+        if isinstance(prev, (str, Path)):
+            try:
+                prev = json.loads(Path(prev).read_text(encoding="utf-8"))
+            except Exception as e:  # noqa: BLE001
+                problems.append("cannot read previous update json: %s" % e)
+                prev = None
+        if isinstance(prev, dict):
+            try:
+                pseq = int(prev.get("seq"))
+            except (TypeError, ValueError):
+                problems.append("previous update json has invalid seq")
+                pseq = None
+            if pseq is not None and seq is not None and seq <= pseq:
+                problems.append("seq %d is not greater than previous update seq %d" % (seq, pseq))
+        elif prev is not None:
+            problems.append("previous update json is not a JSON object")
+    if problems:
+        print("VERIFY UPDATE JSON FAILED: " + str(p))
+        for x in problems:
+            print("  - " + x)
+        return 1
+    print("VERIFY UPDATE JSON OK: %s — build %s seq %s" % (p, info.get("build"), info.get("seq")))
+    return 0
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
         description="Build (or verify) the portable Tern TV beta zips: full (with the gate3a-mpv bundle) and lean.",
@@ -686,14 +1047,32 @@ def parse_args(argv=None):
                    help="explicit build id; overrides env %s (default: UTC timestamp)" % BUILD_ID_ENV)
     p.add_argument("--build-id", dest="build_id_opt", metavar="ID",
                    help="explicit build id (alternative to the positional form)")
-    p.add_argument("--out-dir", default=str(OUT_DIR), metavar="DIR",
+    p.add_argument("--out-dir", default=None, metavar="DIR",
                    help="output directory (default: %s)" % OUT_DIR)
     p.add_argument("--variant", choices=VARIANT_CHOICES, default=DEFAULT_VARIANT,
                    help="release variant(s) to build: full, lean or both (default: both)")
     p.add_argument("--dry-run", action="store_true",
                    help="validate payload and show the chosen id/path without writing")
-    p.add_argument("--verify", metavar="ZIP",
-                   help="verify an existing release zip instead of building")
+    p.add_argument("--update-json", action="store_true",
+                   help="after building both variants, write <out-dir>/tern-update.json (schema 1)")
+    p.add_argument("--update-json-out", metavar="PATH", default=None,
+                   help="path for the --update-json file (default: <out-dir>/tern-update.json)")
+    p.add_argument("--note-zh", action="append", default=[], metavar="TEXT",
+                   help="release-note line for tern-update.json notes_zh (repeatable)")
+    p.add_argument("--min-seq", type=int, default=None, metavar="N",
+                   help="tern-update.json min_seq (default: %d or TERN_MIN_SEQ)" % UPDATE_MIN_SEQ)
+    p.add_argument("--published", default=None, metavar="UTC",
+                   help="published timestamp for tern-update.json (default: now UTC)")
+    p.add_argument("--verify", metavar="ZIP_OR_JSON",
+                   help="verify an existing release zip (or tern-update.json) instead of building")
+    p.add_argument("--verify-update-json", metavar="JSON", default=None,
+                   help="verify a tern-update.json (sizes/hashes/URLs/bundle_id)")
+    p.add_argument("--previous-update-json", metavar="JSON", default=None,
+                   help="previous tern-update.json for the seq-greater-than check")
+    p.add_argument("--no-config-check", action="store_true",
+                   help="skip the VERSION-vs-src/config.lua check for --verify")
+    p.add_argument("--check-config", action="store_true",
+                   help="require --verify-update-json to match the current src/config.lua")
     args = p.parse_args(argv)
     if args.build_id and args.build_id_opt:
         p.error("give BUILD_ID either positionally or with --build-id, not both")
@@ -702,11 +1081,21 @@ def parse_args(argv=None):
 
 def main(argv=None) -> int:
     args = parse_args(argv)
+    out_dir = Path(args.out_dir) if args.out_dir else None
+    if args.verify_update_json or (args.verify and str(args.verify).lower().endswith(".json")):
+        jpath = args.verify_update_json or args.verify
+        cfg = read_config_identity() if args.check_config else None
+        return verify_update_json(Path(jpath), out_dir=out_dir, config=cfg,
+                                  previous_json=args.previous_update_json)
     if args.verify:
-        return verify_release(Path(args.verify))
+        return verify_release(Path(args.verify),
+                              check_config=(False if args.no_config_check else None),
+                              previous_json=args.previous_update_json)
     cli_id = args.build_id_opt or args.build_id
     requested = requested_build_id(cli_id, os.environ.get(BUILD_ID_ENV))
-    return build_release(requested, Path(args.out_dir), dry_run=args.dry_run, variant=args.variant)
+    return build_release(requested, out_dir or OUT_DIR, dry_run=args.dry_run, variant=args.variant,
+                         update_json=args.update_json, update_json_out=args.update_json_out,
+                         notes_zh=args.note_zh, min_seq=args.min_seq, published=args.published)
 
 
 if __name__ == "__main__":

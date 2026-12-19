@@ -5,7 +5,7 @@
 -- AUDIT-4 R2: configuration lives in config.lua, pure/file helpers in util.lua
 -- and the power, line-check, search, auto-update and overlay features in their
 -- own modules under src/.  This chunk only wires them and holds the screens.
-package.path = (os.getenv("TERN_HOME") or "/storage/roms/ports/tern-tv") .. "/src/?.lua;" .. package.path
+package.path = (os.getenv("TERN_APP_DIR") or os.getenv("TERN_HOME") or "/storage/roms/ports/tern-tv") .. "/src/?.lua;" .. package.path
 
 local Config = require("config")
 local Util = require("util")
@@ -128,7 +128,7 @@ local ov = mp.create_osd_overlay("ass-events")
 ov.res_x = Config.W; ov.res_y = Config.H; ov.z = 10
 local vol_ov = mp.create_osd_overlay("ass-events")
 vol_ov.res_x = Config.W; vol_ov.res_y = Config.H; vol_ov.z = 12
-local settings = { theme = "modern", timeout = 20, goodlines = true, show_numbers = true, row_mode = "channel", scanlines = false, splash = true, splash_seconds = 1, splash_detail = true, hide_groups = "", start_mode = "resume", channel_banner = true, play_hints = "on", volume_scope = "play", auto_failover = true, aspect = "keep", bitrate = 0, decode = "quality", play_info = "off", hwdec = false, sleep_timer = 0, auto_update = false, volume_level = false, listen_only = false, sleep_end = "stop", volume = 80, source = "" }
+local settings = { theme = "modern", timeout = 20, goodlines = true, show_numbers = true, row_mode = "channel", scanlines = false, splash = true, splash_seconds = 1, splash_detail = true, hide_groups = "", start_mode = "resume", channel_banner = true, play_hints = "on", volume_scope = "play", auto_failover = true, aspect = "keep", bitrate = 0, decode = "quality", play_info = "off", hwdec = false, sleep_timer = 0, auto_update = false, volume_level = false, listen_only = false, sleep_end = "stop", app_update_check = true, volume = 80, source = "" }
 do
   local f = io.open(Config.SETTINGS_PATH, "r")
   if f then
@@ -160,6 +160,7 @@ do
       elseif k == "auto_update" then settings.auto_update = (v == "1" or v == "true")
       elseif k == "volume_level" then settings.volume_level = (v == "1" or v == "true")
       elseif k == "listen_only" then settings.listen_only = (v == "1" or v == "true")
+      elseif k == "app_update_check" then settings.app_update_check = (v == "1" or v == "true")
       elseif k == "sleep_end" then settings.sleep_end = v end
     end
     f:close()
@@ -182,7 +183,7 @@ local HWDEC_BUNDLE_ABSENT = (os.getenv("TERN_HWDEC_BUNDLE") == "0")
 local EDITION_LABEL = HWDEC_BUNDLE_ABSENT and "精简版" or "完整版"
 if settings.splash_seconds ~= 1 and settings.splash_seconds ~= 2 and settings.splash_seconds ~= 3 and settings.splash_seconds ~= 5 then settings.splash_seconds = 1 end
 if settings.splash_detail ~= true then settings.splash_detail = false end
-local render, SettingsKit, ModernUI
+local render, SettingsKit, ModernUI, SelfUpdate
 
 -- AUDIT-4 R2: shared context for the feature modules.  Tables are shared;
 -- callbacks are attached after their definitions below (late-bound via Ctx).
@@ -291,6 +292,7 @@ local function save_settings()
     "auto_update=" .. (settings.auto_update and "1" or "0"),
     "volume_level=" .. (settings.volume_level and "1" or "0"),
     "listen_only=" .. (settings.listen_only and "1" or "0"),
+    "app_update_check=" .. (settings.app_update_check and "1" or "0"),
     "sleep_end=" .. tostring(settings.sleep_end or "stop"),
     "volume=" .. tostring(settings.volume), "source=" .. tostring(settings.source or ""),
   }
@@ -575,6 +577,13 @@ local function settings_rows(tab)
     add("reset_defaults", "恢复默认设置", "执行", "收藏和播放记录会保留。", true)
     add("auto_update", "自动更新节目源", settings.auto_update and "开" or "关", "开启后最多每 6 小时自动更新全部节目源；失败保留原内容。")
     add("hidden_lines", "已隐藏线路", tostring(#hiddenLines) .. " 条", "查看并恢复已隐藏的线路。", true)
+    -- In-app app updates (selfupdate.lua): appended after the original five rows so
+    -- existing maintenance indices/press counts stay stable.
+    local update_val = (SelfUpdate and SelfUpdate.check_value) and SelfUpdate.check_value() or "检查"
+    add("check_update", "检查新版本", update_val, "从 GitHub 发布页检查 Tern TV 新版本。", true)
+    add("app_update_check", "自动检查新版本", settings.app_update_check and "开" or "关", "每天最多检查一次，只下载你确认的更新。")
+    local older = (SelfUpdate and SelfUpdate.older_copy) and SelfUpdate.older_copy() or nil
+    if older then add("rollback_update", "回退到上一版本", older, "当前版本将不再自动启动，重启后使用上一版本。", true) end
   end
   return rows
 end
@@ -609,6 +618,7 @@ local function settings_change(id, dir)
   elseif id == "volume_scope" then settings.volume_scope = Util.settings_cycle(Config.VOLUME_SCOPE_ORDER, settings.volume_scope, dir); state.settingsMsg = "音量显示: " .. tostring(Config.VOLUME_SCOPE_NAMES[settings.volume_scope])
   elseif id == "sleep_timer" then settings.sleep_timer = Util.settings_cycle(Config.SLEEP_TIMER_ORDER, tonumber(settings.sleep_timer) or 0, dir); state.settingsMsg = "睡眠定时: " .. tostring(Config.SLEEP_TIMER_NAMES[tonumber(settings.sleep_timer) or 0] or "关") .. (tonumber(settings.sleep_timer) ~= 0 and "（开始播放后计时）" or "")
   elseif id == "auto_update" then settings.auto_update = not settings.auto_update; state.settingsMsg = "自动更新节目源: " .. (settings.auto_update and "开（最多每 6 小时一次）" or "关")
+  elseif id == "app_update_check" then settings.app_update_check = not settings.app_update_check; state.settingsMsg = "自动检查新版本: " .. (settings.app_update_check and "开（每天最多一次）" or "关")
   elseif id == "volume_level" then settings.volume_level = not settings.volume_level; state.settingsMsg = "音量均衡: " .. (settings.volume_level and "开" or "关")
   elseif id == "listen_only" then settings.listen_only = not settings.listen_only; state.settingsMsg = "只听模式: " .. (settings.listen_only and "开（下次播放生效）" or "关")
   elseif id == "sleep_end" then settings.sleep_end = Util.settings_cycle(SLEEP_END_ORDER, settings.sleep_end, dir); state.settingsMsg = "睡眠结束后: " .. tostring(SLEEP_END_NAMES[settings.sleep_end] or "停止播放")
@@ -665,7 +675,7 @@ render = function()
     if draw_bitmap_splash() then return end
   end
   if Bitmap and Config.THEMES[settings.theme] then
-    if (state.confirm or state.fail or state.settings or state.sourcePicker or state.about or state.menu or state.picker or state.groups or state.hiddenLines or state.logView or state.sourceAdd or state.search or state.tabPicker) then
+    if ((state.selfUpdate and state.selfUpdate.dialog) or state.confirm or state.fail or state.settings or state.sourcePicker or state.about or state.menu or state.picker or state.groups or state.hiddenLines or state.logView or state.sourceAdd or state.search or state.tabPicker) then
       if draw_bitmap_modal() then return end
     elseif draw_bitmap_list() then
       return
@@ -1000,9 +1010,42 @@ local function play_selected()
   if r then play_row(r, state.row) end
 end
 
+-- In-app update restart: remember the current channel/line and save the resume
+-- state.  These callbacks are handed to selfupdate.lua through Ctx.
+local function save_playback_state()
+  local r = state.playRow
+  if not r then return end
+  local ch = channels[r.lines[state.lineIdx or 0] or 0] or channels[r.first]
+  if ch then save_resume(ch, r) end
+end
+local function play_by_key(key, line, group)
+  if not key then return false end
+  local function match(r)
+    return r and r.key == key and (not group or group == "" or (r.group or "") == group)
+  end
+  local row, idx
+  for i, r in ipairs(allRows) do if match(r) then row = r; idx = i; break end end
+  if not row and group and group ~= "" then
+    for i, r in ipairs(allRows) do if r.key == key then row = r; idx = i; break end end
+  end
+  if not row then return false end
+  local hasTab = false
+  for _, t in ipairs(tabs) do if t.id == row.group then hasTab = true; break end end
+  if not hasTab then return false end
+  state.tab = row.group
+  state.row = 1; state.top = 1
+  local rows = currentRows()
+  for i, rr in ipairs(rows) do if rr.key == key and (rr.group or "") == (row.group or "") then state.row = i; break end end
+  clamp_view(rows)
+  local li = tonumber(line) or 1
+  if li < 1 or li > #(row.lines or {}) then li = 1 end
+  play_row(row, state.row, false, li)
+  return true
+end
+
 local function maybe_auto_start()
   if not state.auto_start then return end
-  if state.playing or state.splash or state.confirm or state.fail or state.settings or state.sourcePicker or state.about or state.menu or state.picker or state.groups or state.tabPicker or state.sourceAdd or state.search then return end
+  if state.playing or state.splash or (state.selfUpdate and state.selfUpdate.dialog) or state.confirm or state.fail or state.settings or state.sourcePicker or state.about or state.menu or state.picker or state.groups or state.tabPicker or state.sourceAdd or state.search then return end
   state.auto_start = false
   local rows = currentRows()
   if #rows > 0 then
@@ -1463,7 +1506,7 @@ local function settings_key(k)
       state.confirm = { title = "恢复默认设置？", text = "收藏和播放记录会保留。", cancel_label = "取消", ok_label = "恢复默认", index = 1, on_ok = function()
         settings.theme = "modern"; settings.timeout = 20; settings.goodlines = true; settings.show_numbers = true; settings.row_mode = "channel"; settings.scanlines = false; settings.splash = true; settings.splash_seconds = 1; settings.splash_detail = true
         settings.hide_groups = ""; settings.start_mode = "resume"; settings.channel_banner = true; settings.play_hints = "on"; settings.volume_scope = "play"
-        settings.auto_failover = true; settings.aspect = "keep"; settings.bitrate = 0; settings.decode = "quality"; settings.play_info = "off"; settings.hwdec = false; settings.sleep_timer = 0; settings.auto_update = false; settings.volume_level = false; settings.listen_only = false; settings.sleep_end = "stop"
+        settings.auto_failover = true; settings.aspect = "keep"; settings.bitrate = 0; settings.decode = "quality"; settings.play_info = "off"; settings.hwdec = false; settings.sleep_timer = 0; settings.auto_update = false; settings.volume_level = false; settings.listen_only = false; settings.sleep_end = "stop"; settings.app_update_check = true
         state.help = false; state.help_pending = false; state.stats = false; state.statsData = nil
         rebuild_row_mode(); save_settings(); apply_playback_options(); state.settingsMsg = "已恢复默认设置"; log("settings reset")
         if state.settings then state.settings.tab = "play"; state.settings.index = 1; state.settings.top = 1 end
@@ -1473,6 +1516,15 @@ local function settings_key(k)
       state.settingsMsg = nil
       state.hiddenLines = { index = 1, top = 1 }
       render()
+    elseif row.id == "check_update" then
+      state.settingsMsg = nil
+      SelfUpdate.manual_check()
+    elseif row.id == "rollback_update" then
+      local target = SelfUpdate.older_copy()
+      if target then
+        state.confirm = { title = "回退到 " .. target .. "？", text = "当前版本 " .. Config.APP_BUILD .. " 将不再自动启动。", cancel_label = "取消", ok_label = "回退并重启", index = 1, on_ok = function() SelfUpdate.rollback() end }
+        render()
+      end
     else
       SettingsKit.change(row.id, 1)
       render()
@@ -1932,6 +1984,36 @@ open_add_source = function()
   render()
 end
 
+
+-- In-app update dialogs: available (稍后 / 下载并安装), downloading (B cancel),
+-- ready (下次启动时 / 立即重启) and error (关闭).  Kept separate from state.confirm
+-- because the download must keep polling and B means cancel, not "close".
+local function selfupdate_key(k)
+  local su = state.selfUpdate
+  if not su or not su.dialog then return end
+  if su.phase == "downloading" then
+    if k == "x" or k == "q" then SelfUpdate.cancel() end
+    return
+  end
+  if su.phase == "available" or su.phase == "ready" then
+    if k == "LEFT" or k == "RIGHT" or k == "UP" or k == "DOWN" then
+      su.index = 3 - (su.index or 1); render(); return
+    end
+    if k == "c" or k == "ENTER" then
+      local idx = su.index or 1
+      if su.phase == "available" then
+        if idx == 2 then SelfUpdate.download() else su.dialog = false; render() end
+      else
+        if idx == 2 then SelfUpdate.restart_now() else su.dialog = false; render() end
+      end
+      return
+    end
+  elseif k == "c" or k == "ENTER" then
+    su.dialog = false; render(); return
+  end
+  if k == "x" or k == "q" then su.dialog = false; render() end
+end
+
 local function key_handler(k)
   -- AUDIT-4 UX-K: B remains the one immediate action while the listen-only
   -- screen is dark (and while the sleep warning is showing): stopping is safe
@@ -1953,6 +2035,7 @@ local function key_handler(k)
   if analog then k = analog end
   if state.splash then state.splash = false; render(); maybe_auto_start(); return end
   if state.auto_start then state.auto_start = false end
+  if state.selfUpdate and state.selfUpdate.dialog then selfupdate_key(k); return end
   if state.confirm then confirm_key(k); return end
   if state.fail then fail_key(k); return end
   if state.groups then group_key(k); return end
@@ -1963,7 +2046,10 @@ local function key_handler(k)
   if state.settings then settings_key(k); return end
   if state.sourcePicker then source_key(k); return end
   if state.about then
-    if k == "x" or k == "q" or k == "c" or k == "ENTER" then state.about = nil; render() end
+    if k == "c" or k == "ENTER" then
+      state.about = nil
+      SelfUpdate.manual_check()
+    elseif k == "x" or k == "q" then state.about = nil; render() end
     return
   end
   if state.menu then menu_key(k); return end
@@ -2205,6 +2291,12 @@ Ctx.load_source = load_source
 Ctx.play_row = play_row
 Ctx.stop_playback = stop_playback
 Ctx.toast = Overlays.toast
+Ctx.play_by_key = play_by_key
+Ctx.save_playback_state = save_playback_state
+-- In-app app updates: after every late-bound callback above, before testapi and
+-- the first render.  The module owns state.selfUpdate and the staged update files.
+SelfUpdate = require("selfupdate").new(Ctx)
+Ctx.SelfUpdate = SelfUpdate
 -- AUDIT-5 S2: clear the list when the last source is deleted (linksources).
 Ctx.clear_channels = function()
   allChannels = {}; channels = {}; allRows = {}; tabs = lib.tabs({})
@@ -2217,7 +2309,7 @@ require("testapi").register({ state = state, settings = settings, SettingsKit = 
   draw_bitmap_list = draw_bitmap_list, draw_bitmap_modal = draw_bitmap_modal, draw_bitmap_splash = draw_bitmap_splash, draw_bitmap_volume = draw_bitmap_volume, draw_play_overlay = draw_play_overlay, draw_modern_overlay = draw_modern_overlay,
   draw_play_stats = draw_play_stats, draw_modern_volume_osd = draw_modern_volume_osd, draw_volume_osd = draw_volume_osd, show_volume_osd = show_volume_osd, overlay_style = overlay_style, add_overlay_box = add_overlay_box, play_help_text = play_help_text, toggle_play_info = toggle_play_info, toggle_play_help = toggle_play_help,
   show_channel_banner = show_channel_banner, toggle_fav = toggle_fav, play_line = play_line, try_next_line = try_next_line, build_log_view = build_log_view, source_add_submit = source_add_submit, update_all_sources = update_all_sources, open_add_source = open_add_source,
-  Overlays = Overlays, AutoUpdate = AutoUpdate, get_channels = function() return channels end, get_rows = function() return allRows end, currentRows = currentRows })
+  Overlays = Overlays, AutoUpdate = AutoUpdate, SelfUpdate = SelfUpdate, get_channels = function() return channels end, get_rows = function() return allRows end, currentRows = currentRows })
 
 mp.set_property_number("volume", settings.volume)
 apply_playback_options()
@@ -2237,12 +2329,14 @@ else
   resume_apply()
 end
 log("Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ") start — source=" .. Config.PLAYLIST .. " channels=" .. #channels .. " rows=" .. #allRows .. " tabs=" .. #tabs .. " timeout=" .. tostring(settings.timeout) .. " theme=" .. tostring(settings.theme))
+-- An update restart skips the splash and resumes the channel after the first render.
+local update_restart = SelfUpdate.pending_restart()
 -- Splash duration is a user setting (1/2/3/5 s; default 1 s).  TERN_SPLASH_MS
 -- still overrides it for tests and device automation (0 = no visible wait).
 do
 local env_splash_ms = os.getenv("TERN_SPLASH_MS")
 local splash_ms = tonumber(env_splash_ms) or ((tonumber(settings.splash_seconds) or 1) * 1000)
-if settings.splash and settings.theme ~= "modern" and settings.theme ~= "mono" then
+if settings.splash and not update_restart and settings.theme ~= "modern" and settings.theme ~= "mono" then
   state.splash = true
   state.splashStarted = Util.uptime_ms()
   state.splashMs = math.max(0, splash_ms)
@@ -2279,5 +2373,7 @@ do
   render()
   log(string.format("[bench] startup: %d ms since script load; render %d ms", Util.uptime_ms() - Util.BOOT_UPTIME_MS, Util.uptime_ms() - boot_render_t0))
 end
+SelfUpdate.on_started()
 if settings.start_mode == "auto" then mp.add_timeout(0.35, maybe_auto_start) end
 if settings.auto_update then mp.add_timeout(1.5, AutoUpdate.run) end
+if os.getenv("TERN_SELFUPDATE_AUTOCHECK") ~= "0" then mp.add_timeout(15, SelfUpdate.maybe_auto_check) end

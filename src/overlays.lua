@@ -465,7 +465,7 @@ function M.new(env)
   mp.add_periodic_timer(0.16, function()
     if state.playing or state.splash then return end
     if state.about then env.render(); return end
-    if state.confirm or state.fail or state.settings or state.sourcePicker or state.menu or state.picker or state.groups or state.logView or state.sourceAdd or state.search or state.tabPicker then return end
+    if (state.selfUpdate and state.selfUpdate.dialog) or state.confirm or state.fail or state.settings or state.sourcePicker or state.menu or state.picker or state.groups or state.logView or state.sourceAdd or state.search or state.tabPicker then return end
     if #env.get_channels() == 0 then return end -- first-run card uses a static perch_cute
     local rows = env.current_rows()
     if #rows == 0 and (state.tab == "fav" or state.tab == "recent") then env.render() end
@@ -475,7 +475,7 @@ function M.new(env)
   -- same conditions as the idle mascot timer, but also covers the normal list.
   mp.add_periodic_timer(30.0, function()
     if state.playing or state.splash or state.about then return end
-    if state.confirm or state.fail or state.settings or state.sourcePicker or state.menu or state.picker or state.groups or state.logView or state.sourceAdd or state.search or state.tabPicker then return end
+    if (state.selfUpdate and state.selfUpdate.dialog) or state.confirm or state.fail or state.settings or state.sourcePicker or state.menu or state.picker or state.groups or state.logView or state.sourceAdd or state.search or state.tabPicker then return end
     if #env.get_channels() == 0 then return end
     env.render()
   end)

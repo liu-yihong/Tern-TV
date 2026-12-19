@@ -5,7 +5,7 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261219-uiux17-full.zip and ...-lean.zip. The build id is
+  e.g. tern-tv-beta-20261220-uiux18-full.zip and ...-lean.zip. The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
@@ -13,7 +13,13 @@ BUILD NAME
 
 ZIP LAYOUT
   ports/tern-tv/            app code, fonts, licences, fonts.conf, tern.gptk,
-                            fallback.conf, update_sources.sh, THIRD_PARTY.md
+                            fallback.conf, update_sources.sh, THIRD_PARTY.md,
+                            VERSION, run.sh, selfupdate.sh (uiux18 in-app update)
+  ports/tern-tv/VERSION     generated per build: build=<requested id>, seq=18,
+                            version=2026.12.20, label=uiux18, commit=<git/TERN_COMMIT>
+  ports/tern-tv/run.sh      slot-aware real launcher (from deploy/tern-tv.sh)
+  ports/tern-tv/selfupdate.sh  update download/verify/stage CLI (check|fetch|
+                            stage-app|stage-bundle); used by selfupdate.lua
   ports/tern-tv/gate3a-mpv/ full variant only: hardware-decode bundle
                             (mpv/FFmpeg/libs; SDL2 is NOT bundled; test samples
                             and run_mpv_probe.sh are NOT shipped). The lean
@@ -21,7 +27,9 @@ ZIP LAYOUT
                             omits the bundle-only licence texts (MPP-*,
                             libdrm-*, libdisplay-info-*); fonts licences,
                             GPL-2.0.txt, LICENSE and SOURCE.txt stay in both.
-  ports_scripts/tern-tv.sh  launcher (copy with chmod 755)
+  ports_scripts/tern-tv.sh  STUB launcher (copy with chmod 755): picks the newest
+                            usable copy (base, app/a, app/b), handles trial/bad
+                            and rc=75 restarts; do not replace it with run.sh
   ports_scripts/images/tern-tv.png  icon
   gamelist-entry.xml        snippet for ports_scripts/gamelist.xml
   docs/                     project docs
@@ -32,9 +40,11 @@ ZIP LAYOUT
     "build": "<build-id>" and "variant": "full"|"lean". Verify a zip on a PC
     with `python tools/build_release.py --verify release/<id>-full.zip` (or
     ...-lean.zip); the verifier infers the variant from the manifest (or the
-    -full/-lean suffix) and fails a lean zip containing gate3a-mpv/, a full
-    zip without the bundle, or a manifest without a valid variant. Each zip
-    has its own sidecar <name>.zip.sha256 next to it.
+    -full/-lean suffix), checks VERSION/run.sh/selfupdate.sh for uiux18 zips,
+    and fails a lean zip containing gate3a-mpv/, a full zip without the bundle,
+    or a manifest without a valid variant. Pre-uiux18 zips (no VERSION/new
+    launchers) still verify through the legacy layout. Each zip has its own
+    sidecar <name>.zip.sha256 next to it.
 
 FULL / LEAN VARIANTS
   full  includes ports/tern-tv/gate3a-mpv/ and enables 硬件解码（实验）.
@@ -61,7 +71,13 @@ STATE FILES live in /storage/roms/ports/tern-tv:
   Updater scratch is /storage/roms/TV/.update.<pid>/ (removed on success, cancel
   or TERM; any failed download leaves the existing target file untouched).
 
-LAUNCHER (deploy/tern-tv.sh)
+LAUNCHER (stub ports_scripts/tern-tv.sh; real loop ports/tern-tv/run.sh from deploy/tern-tv.sh)
+  - uiux18 slot support: the stub runs the highest seq copy among base ($GAMEDIR),
+    app/a and app/b (skipping app/bad) with TERN_GAMEDIR/TERN_HOME/TERN_APP_DIR.
+    run.sh uses APP_DIR=${TERN_APP_DIR:-$GAMEDIR} for src/tv.lua, fallback.conf,
+    tern.gptk and a per-run /tmp/tern-fonts.conf; state stays in GAMEDIR.
+    TERN_BUNDLE_ID = first 12 hex of sha256($GAMEDIR/gate3a-mpv/SHA256SUMS).
+    mpv exit rc=75 exits run.sh 75 (soft restart, before crash/fallback handling).
   - gptokeyb supervisor: exponential backoff instead of a tight 0.3 s loop —
     0.3s, 0.6s, 1.2s, ... capped at 30s, reset to 0.3s after a run that stayed
     up >= 10s (F20).
@@ -75,12 +91,40 @@ LAUNCHER (deploy/tern-tv.sh)
     decode is still used only when requested and the bundle is present.
   - mpv arguments now include:
       --network-timeout=15                          (F2; default was 60)
-      --input-conf="$GAMEDIR/fallback.conf"         (F3; fallback.conf has `q quit`)
+      --input-conf="$APP_DIR/fallback.conf"         (F3; fallback.conf has `q quit`; APP_DIR=slot)
       --demuxer-max-bytes=32MiB --demuxer-max-back-bytes=0   (F12)
     fallback.conf only acts when tv.lua failed before binding keys; its `q`
     (START) does not affect a healthy UI because the Lua bindings win.
   - The 3/min mpv restart cap and stock /usr/bin/mpv --hwdec=no fallback are unchanged.
 
+IN-APP UPDATES (uiux18; docs/selfupdate.md)
+  - Where: 设置 → 维护 → 检查新版本 / 自动检查新版本 / 回退到上一版本 (the last
+    only when an older usable copy exists), or About → A. The check reads
+    https://github.com/liu-yihong/Tern-TV/releases/latest/download/tern-update.json.
+    The dialog shows notes + download size; A downloads, B cancels during
+    download; when ready choose 下次启动时 or 立即重启. Restart skips the splash
+    and reopens the playing channel. Automatic checks run 15 s after boot, at
+    most once per 24 h, only while idle, and never show a dialog.
+  - Layout after the first update: base = ports/tern-tv (manual install);
+    app/a and app/b hold complete app copies (no gate3a-mpv); gate3a-mpv is
+    shared in base. State/settings/logs stay in ports/tern-tv. Trial: the stub
+    tries a new build; two failed starts mark it bad and run the previous copy
+    (toast 新版本启动失败，已恢复到 …). 回退到上一版本 marks the running build
+    bad and soft-restarts. Manual downgrade: remove ports/tern-tv/app/.
+  - First self-updating release: uiux18 (min_seq=18). uiux17 and older need
+    one manual zip install; later releases update from the app. To test a
+    prerelease, set TERN_UPDATE_URL to its tern-update.json URL.
+  - Release asset set (uiux18): full zip, full .sha256, lean zip, lean .sha256,
+    SHA256SUMS, the reused old-name source archive
+    (tern-tv-beta-20261218-uiux16-source.tar), and tern-update.json = 7
+    uploaded + 2 auto source archives = 9 assets. Upload tern-update.json last
+    while the release is a draft, then publish --draft=false --latest; verify
+    anonymous latest/download URLs and hashes. The lean zip is the app update
+    for all editions; a full edition also fetches the full zip only when the
+    JSON bundle_id (e02791f8e6bf for the unchanged bundle) differs from
+    TERN_BUNDLE_ID. No signed JSON/mirrors/lean bundle download yet (phase 3).
+  - SOURCE.txt lists run.sh and selfupdate.sh with the other own-code files; the
+    source archive licence/source fields are unchanged in uiux18.
 GAMEPAD (deploy/tern.gptk)
   - D-pad up/down/left/right each have the extra `= repeat` line, so holding
     the D-pad repeats (gptokeyb defaults: 500 ms delay, 60 ms interval; U1).
@@ -131,25 +175,40 @@ DEV DEPLOY (same machine, existing work/tv_migration/bin/dev.py):
   python tern-tv/tools/deploy_to_device.py
   (uploads src/fonts/launcher; does not overwrite state files; restarts emustation)
   Note: deploy_to_device.py uploads src/, all fonts/licences (including
-  GPL-2.0.txt), fallback.conf, THIRD_PARTY.md and the launcher.
-  It does not upload the optional gate3a-mpv bundle; take that from the release
-  zip for a fresh dev install (it is already present on the existing unit).
+  GPL-2.0.txt), fallback.conf, THIRD_PARTY.md, the stub (ports_scripts/
+  tern-tv.sh), run.sh and selfupdate.sh. It does not touch app/ slots or the
+  optional gate3a-mpv bundle; take that from the release zip for a fresh dev
+  install (it is already present on the existing unit). A dev deploy has no
+  VERSION; the stub then runs the base as legacy.
 
 BUILD ON A PC
   python tools/build_release.py --dry-run      # validate payload, show id/path
   python tools/build_release.py                # both variants, UTC-timestamp id
   python tools/build_release.py --variant full # or lean, or both (default)
   python tools/build_release.py --build-id ID  # or TERN_BUILD_ID=ID; refuses to overwrite ID
+  python tools/build_release.py --build-id ID --update-json  # + release/tern-update.json
   python tools/build_release.py --verify release/<id>-full.zip
+  python tools/build_release.py --verify-update-json release/tern-update.json [--previous-update-json OLD]
   Writes <requested>-full.zip and/or <requested>-lean.zip (manifest "build" is
   the requested id, plus "variant"), each with its own .zip.sha256 sidecar.
+  Both zips contain a generated ports/tern-tv/VERSION (build=requested id,
+  seq/version/label from src/config.lua, commit=TERN_COMMIT or git short HEAD)
+  and map deploy/stub.sh -> ports_scripts/tern-tv.sh, deploy/tern-tv.sh ->
+  ports/tern-tv/run.sh, deploy/selfupdate.sh -> ports/tern-tv/selfupdate.sh.
+  --update-json is opt-in and needs both final zips + sidecars: it writes
+  tern-update.json (schema 1, seq=18, min_seq=18, UTC published, notes_zh,
+  bundle_id from the FILTERED shipped gate3a/SHA256SUMS = e02791f8e6bf,
+  tag-pinned lean/full URLs, real sizes/sha256). --verify checks VERSION and
+  the new required files and still accepts pre-uiux18 legacy zips;
+  --no-config-check / --previous-update-json parameterise config/seq checks.
   Excludes gate3a-mpv/samples, gate3a-mpv/run_mpv_probe.sh and other test
   videos/probe scripts; filters gate3a-mpv/SHA256SUMS to the shipped files.
   gptokeyb is not shipped in either variant.
   SOURCE.txt is filled per artifact: {BUILD_ID}, {VARIANT} and
   {GPL_COMPONENTS} (variant-specific); TERN_SOURCE_URL, TERN_SOURCE_SHA256
   and TERN_CONTACT override the honest "not provided yet" default text.
-  Any placeholder left unfilled fails the build.
+  Any placeholder left unfilled fails the build. Final uiux18 asset hashes go
+  in the release notes and release/SHA256SUMS after the final build.
 
 OPTIONAL HARDWARE DECODE (default OFF)
  设置 → 播放 → 硬件解码（实验） → 开, then restart Tern TV. The help line below

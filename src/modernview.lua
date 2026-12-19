@@ -236,6 +236,30 @@ local function render_modern()
       U.text(out, 48, 516, "拼音可输入全拼、首字母或混合缩写（如 chongqing / cq / chongq）。", 26, T.dim, 4, false)
       m_footer(out, { { "方向", "选择" }, { "A", "输入" }, { "X", "删除" }, { "B", "返回" }, { "SELECT", "清空" }, { "START", "查看结果" } })
     end
+  elseif state.selfUpdate and state.selfUpdate.dialog then
+    local su = state.selfUpdate
+    m_title(out, su.title or "应用更新")
+    local lines = {}
+    for _, raw in ipairs(su.lines or {}) do
+      for _, part in ipairs(U.wrap(tostring(raw), 30, 920, 4)) do lines[#lines + 1] = part end
+    end
+    local ty = 124
+    for _ = 1, #lines do ty = ty + 44 end
+    local buttons = su.buttons or {}
+    local btnY = (#lines == 0) and 120 or (ty - 5)
+    m_panel(out, 24, 80, 976, btnY + 60 + 24 - 80)
+    local y = 124
+    for _, line in ipairs(lines) do U.text(out, 48, y, line, 30, T.text, 4, false); y = y + 44 end
+    if #buttons > 0 then U.buttons(out, 48, btnY, buttons, su.index or 1) end
+    if su.phase == "downloading" then
+      m_footer(out, { { "B", "取消" } })
+    elseif #buttons > 1 then
+      m_footer(out, { { "←→", "选择" }, { "A", "确定" }, { "B", "关闭" } })
+    elseif #buttons == 1 then
+      m_footer(out, { { "A", "确定" }, { "B", "关闭" } })
+    else
+      m_footer(out, { { "B", "关闭" } })
+    end
   elseif state.confirm then
     local cf = state.confirm
     m_title(out, cf.title or "确认")
@@ -390,31 +414,38 @@ local function render_modern()
   elseif state.about then
     -- UX7: app build first, player version clearly labelled, real decoder + data.
     m_title(out, "关于 Tern TV")
-    m_panel(out, 24, 80, 976, 300)
+    m_panel(out, 24, 80, 976, 360)
     local mpvver = nil; pcall(function() mpvver = mp.get_property("mpv-version") end)
     local mpvshort = tostring(mpvver or ""):match("(%d+%.%d+)")
     local player = "播放器 mpv" .. (mpvshort and (" " .. mpvshort) or "") .. " · Lua UI · 1024×768"
+    local slot = (state.selfUpdate and state.selfUpdate.slot) or "base"
     local rows = {
       { "Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ") · " .. EDITION_LABEL, 30, T.accent, true },
+      { "程序: " .. slot .. " · " .. Config.APP_BUILD, 28, T.text, false },
       { player, 28, T.text, false },
       { "当前解码: " .. Overlays.decoder_label(), 28, T.text, false },
       { "数据目录: " .. Config.HOME, 28, T.text, false },
       { "节目源 " .. tostring(#list_sources()) .. " 个 · 频道 " .. tostring(#channels) .. " 个", 28, T.text, false },
       { "开源许可见 THIRD_PARTY.md", 28, T.dim, false },
+      { "检查新版本：A", 28, T.dim, false },
     }
-    local ay = 122
-    for _, row in ipairs(rows) do U.text(out, 48, ay, U.fit(row[1], row[2], 920), row[2], row[3], 4, row[4]); ay = ay + 44 end
+    local ay = 112
+    for _, row in ipairs(rows) do U.text(out, 48, ay, U.fit(row[1], row[2], 920), row[2], row[3], 4, row[4]); ay = ay + 40 end
     if Mascot then
       local f = Mascot.frame("idle_sleek", Util.uptime_ms())
       local mw, mh = Mascot.size(settings.theme, f, 4)
       Mascot.ass(out, settings.theme, f, 976 - mw, 356 - mh, 4)
     end
-    m_footer(out, { { "A / B", "返回" } })
+    m_footer(out, { { "A", "检查新版本" }, { "B", "返回" } })
   elseif state.menu then
     m_title(out, "Tern TV 菜单")
     m_panel(out, 24, 80, 976, 430)
     local items = {}
-    for i, label in ipairs(Config.MENU_ITEMS) do items[i] = { label = label, value = "" } end
+    local show_badge = state.selfUpdate and (state.selfUpdate.phase == "available" or state.selfUpdate.phase == "ready")
+    for i, label in ipairs(Config.MENU_ITEMS) do
+      if show_badge and label == "设置" then label = label .. " ●" end
+      items[i] = { label = label, value = "" }
+    end
     U.list(out, 24, 80, 976, 52, #items, items, state.menu.index, 1, {})
     m_footer(out, { { "↑↓", "选择" }, { "A", "确定" }, { "B", "返回" } })
   elseif state.tabPicker then

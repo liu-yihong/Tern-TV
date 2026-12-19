@@ -170,7 +170,7 @@ python tools/add_spdx_headers.py --check    # must print OK before release
 python tools/add_spdx_headers.py --dry-run  # preview
 ```
 
-State after uiux17: **applied** — all covered files carry an SPDX line and `python tools/add_spdx_headers.py --check` prints OK (54 in a public checkout; 76 in the development tree including the private build scripts; the two renderer modules added in the split). The script stays idempotent for later files.
+State after uiux18: **applied** — all covered files carry an SPDX line and `python tools/add_spdx_headers.py --check` prints OK (**59** in a public checkout; **81** in the development tree including the private build scripts; uiux18 adds `src/selfupdate.lua`, `deploy/stub.sh` and `deploy/selfupdate.sh` after the uiux17 renderer split). The script stays idempotent for later files. uiux18 adds no third-party component, runtime licence text or source-archive change: the identical uiux16 source archive is reused under its old filename and is to be attached to the uiux18 release too; the new own-code launcher/updater files are GPL-3.0-or-later and listed in `SOURCE.txt`/`THIRD_PARTY.md`.
 
 ## Updating a later release
 
