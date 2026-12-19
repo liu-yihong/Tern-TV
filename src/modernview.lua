@@ -387,7 +387,12 @@ local function render_modern()
       items[i] = { label = r.label .. (r.dim and (r.note or "") or ""), value = r.value, dim = r.dim or false }
     end
     -- P4 adds a 10th play-tab row: tighten the pitch so all rows stay above the divider.
-    sc.top = U.list(out, 24, 118, 976, (#rows > 9) and 50 or 52, #rows, items, sc.index, sc.top or 1, { arrows = true })
+    -- Never let more rows than fit above the divider: the appearance tab can grow
+    -- past 10 with boot options, which previously drew rows over the divider and
+    -- the description text.  Cap the visible window (U.list scrolls sc.top).
+    local pitch = (#rows > 9) and 50 or 52
+    local show = math.min(#rows, math.max(1, math.floor(500 / pitch)))
+    sc.top = U.list(out, 24, 118, 976, pitch, show, items, sc.index, sc.top or 1, { arrows = true })
     U.rect(out, 26, 636, 972, 2, T.line)
     local desc = state.settingsMsg or (rows[sc.index] and rows[sc.index].desc) or ""
     U.text(out, 34, 668, U.fit(desc, 26, 936), 26, state.settingsMsg and T.accent or T.dim, 4, false)

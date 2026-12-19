@@ -202,6 +202,13 @@ class TestSplashFeedback(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST, settings={"theme": "amber", "splash": "1", "splash_detail": "0", "timeout": 10},
                       preload_script=BITMAP_RECORDER)
         open_settings(h, "appearance")
+        # 11 appearance rows (anim/simple + scanlines): the last row and the
+        # description line must not share y=326 (they overlaid before uiux22).
+        reset_bitmap_texts(h)
+        h.execute("require('testapi').get().render()")  # one clean frame at row 1
+        recs = lua_to_py(h.eval("_BITMAP_TEXTS"))
+        self.assertEqual(sum(1 for r in recs if r.get("x") == 16 and r.get("y") == 326), 1,
+                         "appearance rows must not overlap the description line")
         self.assertIn("启动画面时长", bitmap_texts(h))
         self.assertIn("启动画面详情", bitmap_texts(h))
         h.press("DOWN", 3)  # 主题 -> 扫描线 -> 启动画面 -> 启动画面时长 (simple mode)

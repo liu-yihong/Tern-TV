@@ -490,8 +490,13 @@ local function draw_bitmap_modal()
         if on then c:fill(tx - 1, 47, c:width(label) + 2, 2, "accent") end
         tx = tx + c:width(label) + 12
       end
+      -- The appearance tab has 11 rows with boot animation + scanlines.  At
+      -- the old 27 px pitch the last row landed on descY=326 and the description
+      -- was drawn over it; use a slightly tighter pitch above 10 rows so all
+      -- rows and the description stay inside the 384 px canvas.
+      local rowPitch = (#rows > 10) and 24 or 27
       for i, row in ipairs(rows) do
-        local y = 56 + (i - 1) * 27
+        local y = 56 + (i - 1) * rowPitch
         local sel = (i == sc.index)
         if sel then c:fill(10, y - 2, 492, 22, "focusBg") end
         local muted = row.dim and not sel
