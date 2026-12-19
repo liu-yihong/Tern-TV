@@ -287,16 +287,37 @@ class TestQuitFlow(AuditTestCase):
         self.assertIsNone(api.state.goodbye, '退出动画=关 skips the goodbye')
         self.assertEqual(h.exits, 1)
         h.cleanup()
-        # Natural goodbye end must not abort the detached quit clip (the 1.28 s
-        # mono sound was cut at ~1.0 s on the uiux23 device sound check).
+        # Quit sound is non-detached: natural goodbye waits for the 1.28 s mono
+        # clip's on_done; any-key skip aborts it so the child is actually killed.
+        # (uiux24 device: detach=true survived abort_async_command after skip.)
         h = self.boot(DEFAULT_PLAYLIST, settings={**FAST, 'quit_anim': '1', 'boot_sound': 'both'})
         api = test_api(h)
         confirm_quit(h)
         self.assertTrue(bool(api.state.goodbye))
+        qc = [c for c in h.async_calls if str(c["args"]["args"][-1]).endswith("quit-modern-standard-g1.wav")]
+        self.assertEqual(len(qc), 1, h.async_calls)
+        self.assertFalse(bool(qc[0]["args"].get("detach")), "quit sound must be abortable, not detached")
+        qidx = [i for i, c in enumerate(h.async_calls) if c["id"] == qc[0]["id"]][0]
         h.advance(1.1)
+        self.assertEqual(h.exits, 0, "goodbye holds past 1.0 s until the quit clip on_done")
+        self.assertTrue(bool(api.state.goodbye))
+        h.complete_subprocess(index=qidx)
+        h.advance(0.1)
         self.assertEqual(h.exits, 1)
         self.assertEqual(int(getattr(h.H, 'abort_count', 0) or 0), 0,
-                         'natural goodbye end must let the detached quit sound tail finish')
+                         'natural goodbye end must let the non-detached quit sound finish')
+        h.cleanup()
+        h = self.boot(DEFAULT_PLAYLIST, settings={**FAST, 'quit_anim': '1', 'boot_sound': 'both'})
+        api = test_api(h)
+        confirm_quit(h)
+        qc = [c for c in h.async_calls if str(c["args"]["args"][-1]).endswith("quit-modern-standard-g1.wav")]
+        self.assertEqual(len(qc), 1, h.async_calls)
+        h.advance(0.2)
+        h.press('A')
+        self.assertEqual(h.exits, 1, 'any key skips goodbye immediately')
+        self.assertGreaterEqual(int(getattr(h.H, 'abort_count', 0) or 0), 1)
+        self.assertTrue(bool(h.async_calls[[i for i, c in enumerate(h.async_calls) if c["id"] == qc[0]["id"]][0]]["aborted"]),
+                        'skip must abort the quit sound subprocess')
         h.cleanup()
 
     def test_quit_restores_backlight_and_watch_time_persists(self):

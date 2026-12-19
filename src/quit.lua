@@ -114,9 +114,13 @@ function M.new(env)
   local function maybe_quit_sound(g, muted)
     if muted or not sound_allowed_quit() or (tonumber(settings.volume) or 0) <= 0 then return nil end
     if not env.BootSound then return nil end
+    -- Keep the quit sound as a normal (non-detached) async subprocess and hold
+    -- the goodbye until it finishes.  Device check: with detach=true,
+    -- mp.abort_async_command did not kill the child, so any-key skip let the
+    -- clip keep playing to its end.  Non-detached abort works (boot skip).
     local ok, handle = pcall(env.BootSound.play, 'quit', g.theme, 'standard', {
-      volume = tonumber(settings.volume) or 0, log = log, detach = true,
-      on_done = function() end,
+      volume = tonumber(settings.volume) or 0, log = log, detach = false,
+      on_done = function() g.sound_done = true end,
     })
     if ok and handle then return handle end
     return nil
@@ -127,10 +131,10 @@ function M.new(env)
     local g = state.goodbye
     if not g or not g.active then return end
     g.active = false
-    -- Natural end: the quit sound was started with detach=true, so let its
-    -- last tail play after the main mpv exits (uiux23 device check: aborting at
-    -- GOODBYE_MS cut the 1.28 s mono clip at ~1.0 s).  Any-key skip/error still
-    -- aborts it immediately.
+    -- Natural end normally waits until the non-detached quit sound has finished
+    -- (goodbye_tick).  keep_sound is only a fallback for a straggling child so
+    -- main exit does not cut its last few ms.  Any-key skip/error aborts it now
+    -- and the non-detached subprocess actually dies with the abort.
     if not keep_sound and g.sound_handle and env.BootSound and env.BootSound.abort then
       pcall(env.BootSound.abort, g.sound_handle)
     end
@@ -169,7 +173,15 @@ function M.new(env)
     local g = state.goodbye
     if not g or not g.active then return end
     local elapsed = Util.uptime_ms() - g.started
-    if elapsed >= (g.duration or GOODBYE_MS) then api.finish_goodbye(true); return end
+    local dur = g.duration or GOODBYE_MS
+    if elapsed >= dur then
+      -- Hold the goodbye for the quit clip's tail (mono 1.279 s vs 1.0 s) until
+      -- its on_done fires; cap the extra hold so a stuck player cannot hang exit.
+      if g.sound_handle and not g.sound_done and elapsed < dur + 600 then
+        mp.add_timeout(0.05, goodbye_tick); return
+      end
+      api.finish_goodbye(true); return
+    end
     mp.add_timeout(0.08, goodbye_tick)
   end
 

@@ -5,31 +5,42 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261226-uiux24-full.zip and ...-lean.zip (uiux24 release prepared example; uiux23 is the latest published build). The build id is
+  e.g. tern-tv-beta-20261227-uiux25-full.zip and ...-lean.zip (uiux25 pre-build example; uiux24 is the latest published build). The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX24 RELEASE PREPARED — awaiting publication (not yet published; no uiux24
-  CI/device claim): version 2026.12.26 / uiux24 / seq 24, min_seq 18, final build
-  commit 3802f6c, build id tern-tv-beta-20261226-uiux24, target tag uiux24 (not
-  created yet). Content = only the quit-sound natural-tail fix 605ff98
+  UIUX25 PRE-BUILD (2026-12-27; not yet built or published): target version
+  2026.12.27 / uiux25 / seq 25, min_seq 18, build id tern-tv-beta-20261227-uiux25
+  (config bump in working tree). Content: quit-sound skip-abort fix only —
+  non-detached (detach=false); on_done sets g.sound_done; goodbye waits at
+  GOODBYE_MS (cap +600 ms) for on_done; any-key/error abort kills the child;
+  tests/docs. test_uiux21_boot.py 19 OK; full suite pending. No uiux25
+  hashes/zips/notes/GITHUB body/tag/CI/device claim; uiux24 remains latest
+  published. uiux24 device record corrected (Task-61): update PASS; natural
+  tail PASS; any-key skip FAIL (known defect in PUBLISHED uiux24, fixed in
+  uiux25 pre-build); Task-54 old cut-at-1.0 s and skip-abort claims wrong;
+  old uiux23 natural also full. See README What changed in uiux25,
+  docs/uiux24-release.md, docs/uiux23-hardening.md.
+
+  UIUX24 PUBLISHED 2026-12-19T18:27:25Z (release 489337326; tag uiux24 = 6f02ff9;
+  build commit 3802f6c; not draft/prerelease; latest; 9 assets = 7 uploaded + 2 auto):
+  version 2026.12.26 / uiux24 / seq 24, min_seq 18, build id
+  tern-tv-beta-20261226-uiux24. Content = quit-sound natural-tail change 605ff98 (corrected: old natural also full; any-key skip abort FAILED — known defect fixed in uiux25 pre-build)
   (finish_goodbye(keep_sound) at natural timeout keeps the detach=true sound; any-key/
   error still abort; test assertion; mono WAV 1.279 s no longer cut at
   GOODBYE_MS=1000) plus version/docs. 510 tests OK (13 skipped); tv.lua 2,400 lines;
-  21 modules; SPDX 96/74; glyphs 974/974/6588. Final full (292 payload files,
-  27,758,484 B, sha256 7edb03c1…97cf) and lean (122 files, 3,908,064 B, sha256
-  41fba23b…e7d8) zips, tern-update.json (867 B, sha256 9caa27ef…0585) and
-  SHA256SUMS (2,743 B, sha256 53666e41…6c2c; seven tern-update lines, current
-  9caa27ef) are in release/ and verified locally (--verify / --verify-update-json OK).
-  Release set 9 assets = 7 uploaded + 2 auto; tern-update.json last. uiux23 remains
-  the latest published release; no uiux24 release/tag/published URL/CI/device PASS
-  claimed; quit-sound natural-tail re-check pending. Hardening evidence:
-  verification/sound-reality-20261219/report.md,
-  verification/rollback-rehearsal-20261219/report.md,
-  verification/device-followup-20261219/report.md; see README What changed in
-  uiux24, docs/uiux24-release.md and CHANGELOG.md.
+  21 modules; SPDX 96/74; glyphs 974/974/6588. Full 292 payload files / 27,758,484 B /
+  sha256 7edb03c1…97cf; lean 122 / 3,908,064 B / 41fba23b…e7d8; tern-update.json 867 B /
+  9caa27ef…0585; SHA256SUMS 2,743 B / 53666e41…6c2c (28 lines; seven tern-update
+  lines; current 9caa27ef). Anonymous latest/download URLs/hashes, SHA256SUMS, source
+  HEAD and GitHub asset digests verified; CI green at 6f02ff9: uiux24 run 50523578190,
+  main run 50523576530 (both success 2026-12-19T18:27Z). The uiux23→uiux24 device
+  uiux24 device record (Task-61): update PASS; natural tail PASS; any-key skip FAIL (known defect in PUBLISHED uiux24, fixed in uiux25 pre-build); old uiux23 natural also full; Task-54 cut/skip claims corrected.
+  uiux23 is the previous published release. These post-release docs edits are a
+  follow-up commit; no CI run for them is claimed. See README What changed in uiux24,
+  docs/uiux24-release.md, release/README.md and CHANGELOG.md.
 
   UIUX23 PUBLISHED 2026-12-19T17:06:27Z (release 489277089; tag uiux23 = 8f28200;
   build commit 45d7970; not draft/prerelease; latest; 9 assets = 7 uploaded +
