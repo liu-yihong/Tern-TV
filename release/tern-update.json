@@ -1,26 +1,26 @@
 {
   "schema": 1,
-  "build": "tern-tv-beta-20261227-uiux25",
-  "seq": 25,
-  "version": "2026.12.27",
-  "label": "uiux25",
-  "published": "2026-12-19T18:42:38Z",
+  "build": "tern-tv-beta-20261228-uiux26",
+  "seq": 26,
+  "version": "2026.12.28",
+  "label": "uiux26",
+  "published": "2026-12-19T21:43:06Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "修复退出音效在任意键跳过告别时无法停止的问题：音效改为可中止，告别等待音效自然结束。",
-    "升级到 uiux25。"
+    "修复 AUDIT-6 发现：告别动画重绘、更新失败一致性、诊断导出隐私、更新清理与 SOURCE 版本、自动检查触发、R2 音量键与界面细节。",
+    "修复多项稳定性、隐私与界面问题（AUDIT-6）。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux25/tern-tv-beta-20261227-uiux25-lean.zip",
-      "size": 3919989,
-      "sha256": "68572097038808156cde8fadcc8dcc5e1f5ca499c6b9661dea28ac508cb5f99a"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux26/tern-tv-beta-20261228-uiux26-lean.zip",
+      "size": 3946677,
+      "sha256": "d655d781d3025a065258a551b47dcacfb67cb635690de8eae8497ff84f538731"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux25/tern-tv-beta-20261227-uiux25-full.zip",
-      "size": 27770398,
-      "sha256": "87f98f36e1b3e1bcc7ec0290ec09b704106f5ef8a0603de7e689d758cb48bf10"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux26/tern-tv-beta-20261228-uiux26-full.zip",
+      "size": 27796981,
+      "sha256": "3913839eb84aec0f276edf995a8cc92d105a72d86cb109c9c25d68a56b2d6be5"
     }
   }
 }

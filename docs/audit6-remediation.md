@@ -1,9 +1,9 @@
-# Tern TV — AUDIT-6 remediation map (uiux26 pre-build)
+# Tern TV — AUDIT-6 remediation map (uiux26 release prepared — awaiting publication)
 
-**Audit:** [AUDIT-6.md](../AUDIT-6.md) — audit V6, audited git `d47293e`, `uiux23` (`Config.APP_SEQ = 23`, 2026.12.25), 2026-12-19. The audit report and evidence (`AUDIT-6.md`, `audit6-evidence/`, `audit6-ui-evidence.png`) are added and maintained by the lead; this page is the remediation record.
-**Remediation build (pre-build):** target `Tern TV 2026.12.28 (uiux26)`, `Config.APP_SEQ = 26`, `min_seq = 18`, build id `tern-tv-beta-20261228-uiux26` (config bump in the working tree). **No uiux26 zips/hashes/release notes/GITHUB body/tag/CI/device claim yet; uiux25 remains the latest published release.**
+**Audit:** [AUDIT-6.md](../AUDIT-6.md) — audit V6, audited git `d47293e`, `uiux23` (`Config.APP_SEQ = 23`, 2026.12.25), 2026-12-19. The audit report and evidence (`AUDIT-6.md`, `audit6-evidence/`, `audit6-ui-evidence.png`) are committed in `82db13e` (lead-owned; not edited by this docs task); this page is the remediation record.
+**Remediation build (release prepared — awaiting publication):** `Tern TV 2026.12.28 (uiux26)`, `Config.APP_SEQ = 26`, `min_seq = 18`, final build commit `82db13e`, build id `tern-tv-beta-20261228-uiux26`; target tag `uiux26` (not created yet). Final artifacts/hashes are prepared locally (full 296 payload files / 27,796,981 B / `3913839e…6be5`; lean 126 / 3,946,677 B / `d655d781…8731`; `tern-update.json` 986 B / `37263766…1533`; `SHA256SUMS` 3,325 B / `a55a1364…5dd4`). **No uiux26 release/tag/published URL/CI/device claim yet; uiux25 remains the latest published release.**
 
-**Disposition:** **T1–T7 fixed; UX-W, UX-X, UX-Y, UX-Z fixed; hygiene — statvfs FFI, boot-sound cache prune, detached capture=false fixed; watch-time midnight split deferred.** **§6 Beyond IPTV / radio is deferred: no radio source implemented, `radio-stations.m3u` is not committed** (left untracked). **§5 suggested new functions are not implemented**, except the UX-Z rollback toast as directed. Tests: **562 tests, OK (18 skipped on Windows)**; `T1–T7/UX-W–Z` are covered off-device. **No uiux26 device validation yet.**
+**Disposition:** **T1–T7 fixed; UX-W, UX-X, UX-Y, UX-Z fixed; hygiene — statvfs FFI + fixed df fallback, boot-sound cache prune, detached capture=false, and watch-time midnight split (implemented in `src/quit.lua`) all done.** **§6 Beyond IPTV / radio is deferred: no radio source implemented, `radio-stations.m3u` is not committed** (left untracked). **§5 suggested new functions are not implemented**, except the UX-Z rollback toast as directed. Tests: **576 tests, OK (18 skipped on Windows)** = 562 + `test_audit6_hygiene.py` 14; `T1–T7/UX-W–Z/hygiene` covered off-device. **No uiux26 device validation yet.**
 
 ## Code and behaviour
 
@@ -30,26 +30,26 @@
 
 | Item | Disposition | Verification / note |
 |---|---|---|
-| `bootinfo.lua` `df -kP` fork | **Fixed.** On Linux, `statvfs` via LuaJIT FFI (`opts.statvfs` hook kept; `df` fallback retained for non-Linux/FFI failure). | `tests/test_audit2_low.py` etc.; `src/bootinfo.lua` `statvfs_bytes`. |
-| Boot/quit sound cache pruning | **Fixed.** `bootsound.ensure_clip` prunes old generator-version `boot-*-g<N>.wav` / `quit-*-g<N>.wav` from `.cache` and HOME fallback (current VERSION kept; Linux only). | `src/bootsound.lua` `prune_cache`; `tests/test_extras.py` etc. |
-| Detached players keep capturing stdio | **Fixed.** quit sound uses `capture=false` (`Util.run_subprocess_async` opts / `command_native_async` `capture_stdout=false`, `capture_stderr=false`). | `tests/test_uiux21_boot.py`; boot sound calls. |
-| Watch time past midnight | **Deferred in this snapshot** — the existing `roll_day()` reset remains; task-72 hygiene follow-up may add the midnight split and tests (lead reconciles final docs). Cosmetic item. | — |
+| `bootinfo.lua` `df -kP` fork | **Fixed.** On Linux, `statvfs` via LuaJIT FFI (`opts.statvfs` hook kept); **df fallback regex fixed** to capture total/avail when non-Linux/FFI fallback is used. | `tests/test_audit6_hygiene.py` `TestBootInfoStatvfsHygiene` (4): hook precedence, hook error → df, fake FFI Linux free+total, FFI skipped off Linux; `tests/test_audit2_low.py`; `src/bootinfo.lua`. |
+| Boot/quit sound cache pruning | **Fixed.** `bootsound.ensure_clip` prunes old generator-version `boot-*-g<N>.wav` / `quit-*-g<N>.wav` from `.cache` and HOME fallback (current VERSION kept; Linux only). | `tests/test_audit6_hygiene.py` `TestBootSoundCachePrune` (1); `src/bootsound.lua`. |
+| Detached players keep capturing stdio | **Fixed.** quit sound uses `capture=false` (`Util.run_subprocess_async` opts / `command_native_async` `capture_stdout=false`, `capture_stderr=false`). | `tests/test_audit6_hygiene.py` `TestBootSoundHygiene` (2); `tests/test_uiux21_boot.py`. |
+| Watch time past midnight | **Fixed — midnight split implemented in `src/quit.lua`.** A session crossing midnight attributes pre-midnight time to the old day and the remainder to the new day; stop directly after midnight, add-after-midnight, seconds accrual, idle day change, multi-midnight and day-flip-without-boundary cases covered. | `tests/test_audit6_hygiene.py` `TestWatchMidnightSplit` (7). |
 | `tv.lua` local headroom | 65 spare locals at AUDIT-6; `tv.lua` **2,400 lines** (cap 2,400) after remediation; no new T6 locals crowding (`TestAutoCheckAfterPlayback`). | `TestAutoCheckAfterPlayback` line-cap test. |
 
 ## Verification summary
 
-- **Full suite: 562 tests, OK (18 skipped on Windows)** = +52 over uiux25's 510 — **pre-build snapshot count; task-72 hygiene follow-up may add tests and change the final count; lead reconciles final docs.** New files: **`tests/test_audit6_ui.py` 23**, **`tests/test_audit6_privacy.py` 7**, **`tests/test_audit6_updater.py` 15** (45 new); the rest are added/updated assertions in existing files (`test_selfupdate_release.py`, `test_selfupdate_lua.py`, `test_uiux21_about.py`, `test_audit2_low.py`, `test_extras.py`, `test_mascot.py`, `mp_stub.lua`).
-- **Code/static:** 21 application source modules; `src/tv.lua` **2,400 lines** (cap 2,400); **SPDX check OK — all 99 covered files carry SPDX-License-Identifier** (`python tools/add_spdx_headers.py --check`); glyph atlases **974/974/6588**; `deploy/selfupdate.sh` `bash -n` (per audit static checks); `tools/build_release.py` source-full verification.
-- **AUDIT-6 evidence (lead-owned, not edited):** `AUDIT-6.md`, `audit6-ui-evidence.png`, `audit6-evidence/` (`quit-dialog-tops.png`, `sheet-boot-about.png`, `sheet-quit-mute-settings.png`). Audit's 35 screenshots/evidence were produced from the pre-fix uiux23 tree; remediation verification is the harness tests above.
-- **No uiux26 build, hashes, release notes, GITHUB body, tag, CI run or device validation is claimed yet.** Target version `2026.12.28` / `uiux26` / seq `26` / `min_seq = 18` / build id `tern-tv-beta-20261228-uiux26`; uiux25 remains the latest published release (release 489350496; PUBLISHED 2026-12-19T18:46:04Z; tag `uiux25` = `57f167f`; build `e52555f`).
+- **Full suite: 576 tests, OK (18 skipped on Windows)** = 562 + **`tests/test_audit6_hygiene.py` 14** (watch split 7; capture 2; cache prune 1; statvfs/df fallback 4). New files: **`tests/test_audit6_ui.py` 23**, **`tests/test_audit6_privacy.py` 7**, **`tests/test_audit6_updater.py` 15**, **`tests/test_audit6_hygiene.py` 14** (59 new); the rest are added/updated assertions in existing files (`test_selfupdate_release.py`, `test_selfupdate_lua.py`, `test_uiux21_about.py`, `test_audit2_low.py`, `test_extras.py`, `test_mascot.py`, `mp_stub.lua`).
+- **Code/static:** 21 application source modules; `src/tv.lua` **2,400 lines** (cap 2,400); **SPDX check OK — all 100 covered files carry SPDX-License-Identifier** (`python tools/add_spdx_headers.py --check`); glyph atlases **974/974/6588**; `deploy/selfupdate.sh` `bash -n` (per audit static checks); `tools/build_release.py` source-full verification.
+- **AUDIT-6 evidence (committed in `82db13e`; lead-owned, not edited by docs):** `AUDIT-6.md`, `audit6-ui-evidence.png`, `audit6-evidence/` (`quit-dialog-tops.png`, `sheet-boot-about.png`, `sheet-quit-mute-settings.png`). Audit's 35 screenshots/evidence were produced from the pre-fix uiux23 tree; remediation verification is the harness tests above.
+- **uiux26 is release prepared — awaiting publication, not yet published; no tag, release, published URL, CI run or device validation is claimed.** Target version `2026.12.28` / `uiux26` / seq `26` / `min_seq = 18` / final build commit `82db13e` / build id `tern-tv-beta-20261228-uiux26`; final artifacts/hashes prepared (see [docs/uiux26-release.md](uiux26-release.md)). uiux25 remains the latest published release (release 489350496; PUBLISHED 2026-12-19T18:46:04Z; tag `uiux25` = `57f167f`; build `e52555f`).
 
 ## Deferred / not implemented
 
 - **§6 Beyond IPTV — deferred.** No radio source or other new source type is implemented in uiux26. **`radio-stations.m3u` is not committed** (left untracked; the audit's suggested station list). Do not treat it as part of the build or as a source shipped in the zips. Radio Browser/API, Jellyfin, podcasts, VoD, local files, network shares and phone-link ideas remain future work.
 - **§5 suggested new functions — not implemented.** No 'What's new' after update, no issue QR, no 7-day watch stats. The **manual rollback confirmation toast (UX-Z)** was done; that is the only §5-adjacent item.
-- **Watch-time midnight split — deferred in this snapshot** (hygiene; cosmetic). The existing day-reset behaviour remains; task-72 hygiene follow-up may add the split and tests — final count/docs reconciled by lead.
+- **Watch-time midnight split — implemented** (hygiene; `src/quit.lua`, 7 tests in `test_audit6_hygiene.py`). Not deferred.
 
-## Device checks to run after uiux26 build (pending; not claimed)
+## Device checks to run on uiux26 build (pending; not claimed — release is prepared awaiting publication)
 
 1. **T1:** goodbye visibly animates in all five themes; any key still quits at once (and now aborts the quit sound per uiux25).
 2. **T2:** with a broken/missing full asset, a full-device update fails and the **old build** runs at next launch, with no new slot/trial and no `gate3a-mpv.new`.
@@ -61,4 +61,4 @@
 
 ## History links
 
-[AUDIT-6.md](../AUDIT-6.md); [docs/audit5-remediation.md](audit5-remediation.md); [docs/uiux25-release.md](uiux25-release.md); [docs/uiux23-hardening.md](uiux23-hardening.md); [README.md](../README.md); [CHANGELOG.md](../CHANGELOG.md).
+[AUDIT-6.md](../AUDIT-6.md); [docs/uiux26-release.md](uiux26-release.md); [docs/audit5-remediation.md](audit5-remediation.md); [docs/uiux25-release.md](uiux25-release.md); [docs/uiux23-hardening.md](uiux23-hardening.md); [README.md](../README.md); [CHANGELOG.md](../CHANGELOG.md).
