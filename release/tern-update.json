@@ -1,26 +1,26 @@
 {
   "schema": 1,
-  "build": "tern-tv-beta-20261228-uiux26",
-  "seq": 26,
-  "version": "2026.12.28",
-  "label": "uiux26",
-  "published": "2026-12-19T21:51:29Z",
+  "build": "tern-tv-beta-20261229-uiux27",
+  "seq": 27,
+  "version": "2026.12.29",
+  "label": "uiux27",
+  "published": "2026-12-19T22:15:07Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "修复 AUDIT-6 发现：告别动画重绘、更新失败一致性、诊断导出隐私、更新清理与 SOURCE 版本、自动检查触发、R2 音量键与界面细节。",
-    "修复多项稳定性、隐私与界面问题（AUDIT-6）。"
+    "修复从旧版本更新后的遗留：启动时清理旧更新压缩包与分片，并为完整版同步新版 SOURCE.txt（T4/T5）。",
+    "升级到 uiux27。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux26/tern-tv-beta-20261228-uiux26-lean.zip",
-      "size": 3946669,
-      "sha256": "c1fabb594e05941c6dacff4b5c5ec5b73f6c51601403faa65bd98a09939bc51c"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux27/tern-tv-beta-20261229-uiux27-lean.zip",
+      "size": 3963003,
+      "sha256": "29954b0a0e1436f45bcb81dbc8cdea4538bc040973dcb6444ad0417711d8c065"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux26/tern-tv-beta-20261228-uiux26-full.zip",
-      "size": 27796979,
-      "sha256": "7f4bd6ab9d2d691108b4a9d94fe30f2e8e4da89c3942053c584ea0ae0546a23b"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux27/tern-tv-beta-20261229-uiux27-full.zip",
+      "size": 27813308,
+      "sha256": "9d2b108d4edae10e9a04c44953ffcf76bfe06858db43926ebdc5ecad5b70771a"
     }
   }
 }

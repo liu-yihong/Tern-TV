@@ -5,24 +5,34 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261229-uiux27-full.zip and ...-lean.zip (uiux27 pre-build example; uiux26 is the latest published build). The build id is
+  e.g. tern-tv-beta-20261229-uiux27-full.zip and ...-lean.zip (uiux27 release prepared example; uiux26 is the latest published build). The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX27 PRE-BUILD (2026-12-29; not yet built or published): target version
-  2026.12.29 / uiux27 / seq 27, min_seq 18, build id tern-tv-beta-20261229-uiux27
-  (config bump in working tree). Content: T4/T5 boot migration for old-updater
-  transitions — after matching trial success clean legacy .selfupdate app.zip/
-  full.zip/.part leftovers; on full editions promote current SOURCE-full.txt to
-  SOURCE.txt; lean skip. Fixes uiux26 device T4 cleanup FAIL (app.zip remains)
-  and T5 SOURCE FAIL (SOURCE.txt old uiux18) caused by old uiux25 updater.
-  Existing 576 tests OK (18 skipped) snapshot; migration tests pending (task-77;
-  final count TBD). No uiux27 hashes/zips/notes/GITHUB body/tag/CI/device claim;
-  uiux26 remains latest published (device partial: update PASS; T1/T3/T7/UX-W/
-  UX-Z PASS; T4/T5 FAIL — fixed here); §6 radio deferred; §5 not implemented
-  except UX-Z toast. See docs/uiux26-release.md and docs/audit6-remediation.md.
+  UIUX27 RELEASE PREPARED — awaiting publication (2026-12-29; not yet
+  published; no uiux27 CI/device claim): version 2026.12.29 / uiux27 / seq 27,
+  min_seq 18, final build commit 05fe3f8, build id tern-tv-beta-20261229-uiux27,
+  target tag uiux27 (not created yet). Content: T4/T5 boot migration for
+  old-updater transitions — after matching trial success clean legacy .selfupdate
+  app.zip/full.zip/.part leftovers; on full editions promote current
+  SOURCE-full.txt to SOURCE.txt; lean skip. Fixes uiux26 device T4 cleanup FAIL
+  (app.zip remains) and T5 SOURCE FAIL (SOURCE.txt old uiux18) caused by old
+  uiux25 updater. 584 tests OK (18 skipped) = 576 + 8 migration tests; tv.lua
+  2,400 lines; 21 modules; SPDX check OK — all 100 covered files; glyphs
+  974/974/6588. Final full (297 payload files, 27,813,308 B, sha256
+  9d2b108d…771a) and lean (127 files, 3,963,003 B, sha256 29954b0a…c065) zips,
+  tern-update.json (907 B, sha256 18722f0d…1821) and SHA256SUMS (3,616 B,
+  sha256 d976f908…6545; 37 lines, ten tern-update lines, current 18722f0d) are
+  in release/ and verified locally (--verify / --verify-update-json OK; VERSION
+  commit=05fe3f8). Release set 9 assets = 7 uploaded + 2 auto; tern-update.json
+  last. uiux26 remains latest published (device partial: update PASS;
+  T1/T3/T7/UX-W/UX-Z PASS; T4/T5 FAIL — fixed here); uiux26 hashes unchanged.
+  §6 Beyond IPTV/radio deferred (no radio source; radio-stations.m3u
+  untracked/not committed); §5 new functions not implemented except UX-Z
+  rollback toast. See README What changed in uiux27, docs/uiux27-release.md,
+  docs/audit6-remediation.md and CHANGELOG.md.
 
   UIUX26 PUBLISHED 2026-12-19T21:53:49Z (release 489481455; tag uiux26 = 0af5f3c; build
   commit 3d95d9a; not draft/prerelease; latest; 9 assets = 7 uploaded + 2 auto):
