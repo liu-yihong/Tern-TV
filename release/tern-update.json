@@ -4,7 +4,7 @@
   "seq": 26,
   "version": "2026.12.28",
   "label": "uiux26",
-  "published": "2026-12-19T21:43:06Z",
+  "published": "2026-12-19T21:51:29Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
@@ -14,13 +14,13 @@
   "assets": {
     "lean": {
       "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux26/tern-tv-beta-20261228-uiux26-lean.zip",
-      "size": 3946677,
-      "sha256": "d655d781d3025a065258a551b47dcacfb67cb635690de8eae8497ff84f538731"
+      "size": 3946669,
+      "sha256": "c1fabb594e05941c6dacff4b5c5ec5b73f6c51601403faa65bd98a09939bc51c"
     },
     "full": {
       "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux26/tern-tv-beta-20261228-uiux26-full.zip",
-      "size": 27796981,
-      "sha256": "3913839eb84aec0f276edf995a8cc92d105a72d86cb109c9c25d68a56b2d6be5"
+      "size": 27796979,
+      "sha256": "7f4bd6ab9d2d691108b4a9d94fe30f2e8e4da89c3942053c584ea0ae0546a23b"
     }
   }
 }

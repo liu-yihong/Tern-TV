@@ -5,27 +5,39 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261228-uiux26-full.zip and ...-lean.zip (uiux26 pre-build example; uiux25 is the latest published build). The build id is
+  e.g. tern-tv-beta-20261228-uiux26-full.zip and ...-lean.zip (uiux26 release prepared example; uiux25 is the latest published build). The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX26 PRE-BUILD (2026-12-28; not yet built or published): target version
-  2026.12.28 / uiux26 / seq 26, min_seq 18, build id tern-tv-beta-20261228-uiux26
-  (config bump in working tree). AUDIT-6 remediation T1–T7, UX-W–Z, hygiene:
-  goodbye animation; commit-last updater (bundle before stage-app, cleanup on
-  failure); diagnostics URL scheme+host+port+ext; update zip/part/old-bundle
-  cleanup; SOURCE-full.txt + full SOURCE sync; auto-check on list return; R2
-  keeps About open; mute badge/credits/mascot/copy fixes; statvfs FFI, sound
-  cache prune, capture=false. 562 tests OK (18 skipped; task-72 follow-up may
-  adjust final count); tv.lua 2,400 lines; 21 modules; SPDX check OK — all 99
-  covered files; glyphs 974/974/6588. No uiux26 hashes/zips/notes/GITHUB
-  body/tag/CI/device claim; uiux25 remains latest published. §6 Beyond IPTV/
-  radio deferred (no radio source; radio-stations.m3u not committed/untracked);
-  §5 new functions not implemented except UX-Z rollback toast; watch-time
-  midnight split deferred. See README What changed in uiux26,
+  UIUX26 RELEASE PREPARED — awaiting publication (2026-12-28; not yet published; no
+  uiux26 CI/device claim): version 2026.12.28 / uiux26 / seq 26, min_seq 18, final
+  build commit 3d95d9a, build id tern-tv-beta-20261228-uiux26, target tag uiux26
+  (not created yet). Content: AUDIT-6 remediation T1–T7, UX-W–Z, hygiene: goodbye
+  animation; commit-last updater (bundle before stage-app, cleanup on failure);
+  diagnostics URL scheme+host+port+ext; update zip/part/old-bundle cleanup;
+  SOURCE-full.txt + full SOURCE sync; auto-check on list return; R2 keeps About
+  open; mute badge/credits/mascot/copy fixes; statvfs FFI + fixed df fallback;
+  sound cache prune; capture=false; watch-time midnight split implemented.
+  576 tests OK (18 skipped); tv.lua 2,400 lines; 21 modules; SPDX check OK — all
+  100 covered files; glyphs 974/974/6588. Final full (296 payload files,
+  27,796,979 B, sha256 7f4bd6ab…a23b) and lean (126 files, 3,946,669 B, sha256
+  c1fabb59…bc51) zips, tern-update.json (986 B, sha256 1f06b3c7…5009) and
+  SHA256SUMS (3,325 B, sha256 64652d9a…ef41; 34 lines, nine tern-update lines,
+  current 1f06b3c7) are in release/ and verified locally (--verify /
+  --verify-update-json OK; VERSION commit=3d95d9a). Release set 9 assets = 7
+  uploaded + 2 auto; tern-update.json last. uiux25 remains the latest published
+  release; no uiux26 release/tag/published URL/CI/device claim. §6 Beyond
+  IPTV/radio deferred (no radio source; radio-stations.m3u untracked/not
+  committed); §5 new functions not implemented except UX-Z rollback toast. See
+  README What changed in uiux26, docs/uiux26-release.md,
   docs/audit6-remediation.md and CHANGELOG.md.
+
+  REBUILD NOTE (2026-12-19): initial uiux26 build failed CI on T5 Linux
+  tests; real stage-app bug copied SOURCE-full.txt from a removed temp dir.
+  Fixed in ef43812; rebuilt from snapshot 3d95d9a; old assets replaced.
+  CI/device validation for this final build pending.
 
   UIUX25 PUBLISHED 2026-12-19T18:46:04Z (release 489350496; tag uiux25 = 57f167f;
   build commit e52555f; not draft/prerelease; latest; 9 assets = 7 uploaded + 2
