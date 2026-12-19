@@ -308,6 +308,13 @@ class LuaHarness:
             except Exception as exc:
                 raise ValueError("invalid JSON: %s" % exc)
         self.lua.globals()["__py_parse_json"] = _py_parse_json
+        def _py_listdir(path):
+            # Test-only emulation for the updater's Linux `ls -1 <SU_DIR>` cleanup.
+            try:
+                return "\n".join(sorted(os.listdir(str(path))))
+            except OSError:
+                return ""
+        self.lua.globals()["__py_listdir"] = _py_listdir
         cfg = {
             "root": str(self.root).replace("\\", "/"),
             "home": str(self.home).replace("\\", "/"),

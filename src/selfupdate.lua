@@ -65,6 +65,68 @@ function M.new(env)
     os.remove(SU .. "/SOURCE-full.staged")
   end
 
+  -- AUDIT-6 T4/T5 follow-up (uiux25 -> new): an old updater could leave its
+  -- downloaded archives/parts behind and copy the base build's SOURCE.txt into
+  -- the new slot.  Fix both on the first successful start of the new build.
+  local function list_dir(dir)
+    local q = "'" .. tostring(dir):gsub("'", "'\\''") .. "'"
+    local p = io.popen("ls -1 " .. q .. " 2>/dev/null")
+    local names = {}
+    if p then
+      for name in p:lines() do
+        name = name:gsub("\r$", "")
+        if name ~= "" then names[#names + 1] = name end
+      end
+      p:close()
+    end
+    return names
+  end
+  local function legacy_update_leftover(name)
+    if name == "app.zip" or name == "full.zip" or name == "update.json.part"
+      or name == "app.zip.part" or name == "full.zip.part" then return true end
+    return name:match("^app%-[%w]+%.zip%.part$") ~= nil
+      or name:match("^full%-[%w]+%.zip%.part$") ~= nil
+  end
+  local function cleanup_legacy_update_files()
+    local removed = 0
+    for _, name in ipairs(list_dir(SU)) do
+      if legacy_update_leftover(name) then
+        os.remove(SU .. "/" .. name)
+        removed = removed + 1
+      end
+    end
+    if removed > 0 then su_log("cleaned legacy update leftovers: " .. tostring(removed)) end
+  end
+  local function source_is_current_full(text, cb)
+    if type(text) ~= "string" or text == "" or cb == "" then return false end
+    if not text:find("Variant: full", 1, true) then return false end
+    for line in text:gmatch("[^\r\n]+") do
+      local rest = line:match("^%s*Build:%s*(.+)$")
+      if rest then
+        if rest == cb then return true end
+        if rest:sub(1, #cb) == cb then
+          local nxt = rest:sub(#cb + 1, #cb + 1)
+          if nxt == "" or nxt:match("%s") then return true end
+        end
+      end
+    end
+    return false
+  end
+  local function migrate_full_source(cb)
+    -- The UI calls a build 完整版 whenever TERN_HWDEC_BUNDLE is not exactly 0;
+    -- a lean install (0) must never get a full SOURCE.txt.
+    if os.getenv("TERN_HWDEC_BUNDLE") == "0" then return end
+    if env.EDITION_LABEL ~= nil and tostring(env.EDITION_LABEL) ~= "完整版" then return end
+    local app = tostring(Config.APP_DIR or Config.HOME):gsub("/+$", "")
+    local full = read_file(app .. "/SOURCE-full.txt")
+    if not full or not source_is_current_full(full, cb) then return end
+    local cur = read_file(app .. "/SOURCE.txt") or ""
+    if source_is_current_full(cur, cb) then return end
+    if Util.write_atomic(app .. "/SOURCE.txt", full) then
+      su_log("promoted SOURCE-full.txt for " .. tostring(cb))
+    end
+  end
+
   local function script(args, cb)
     local cmd = { "sh", Config.APP_DIR .. "/selfupdate.sh" }
     for _, a in ipairs(args) do cmd[#cmd + 1] = tostring(a) end
@@ -402,6 +464,7 @@ function M.new(env)
 
   function api.on_started()
     local cb = current_build_id()
+    migrate_full_source(cb)
     local trial = read_file(APPS .. "/trial")
     local trial_match = false
     if trial then
@@ -435,6 +498,7 @@ function M.new(env)
     -- reached its first render. A rolled-back or untrialled start keeps it.
     if trial_match and not rolled then
       remove_tree(Config.HOME .. "/gate3a-mpv.old")
+      cleanup_legacy_update_files()
     end
     local ro = read_file(SU .. "/resume_once")
     if ro then

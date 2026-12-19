@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import importlib.util
+import shutil
 import sys
 import unittest
+import uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -150,6 +152,145 @@ class TestAudit6T4Cleanup(AuditTestCase):
         self.assertTrue(h.home_exists("gate3a-mpv.old/marker.txt"))
         self.assertFalse(h.home_exists("app/rolled_back"))
         self.assertFalse(any("gate3a-mpv.old" in c for c in h.executes))
+
+
+class TestAudit6BootMigration(AuditTestCase):
+    """uiux25 -> new transitions: boot-time T4 leftovers + T5 SOURCE repair."""
+    CUR = "tern-tv-beta-20261229-uiux27"
+    VERSION = "build=%s\nseq=27\nversion=2026.12.29\nlabel=uiux27\n" % CUR
+    OLD_SOURCE = "Build: tern-tv-beta-20261220-uiux18   Variant: full\nold base text\n"
+
+    def _full(self, build=None, variant="full"):
+        return "Build: %s   Variant: %s\nnew source text\n" % (build or self.CUR, variant)
+
+    def test_promotes_matching_source_full_on_full_edition(self):
+        for old in (self.OLD_SOURCE,
+                    "Build: tern-tv-beta-20261225-uiux25   Variant: lean\nold lean text\n"):
+            for env in (None, "1"):
+                with self.subTest(old=old.splitlines()[0], env=env):
+                    full = self._full()
+                    kwargs = {} if env is None else {"env": {"TERN_HWDEC_BUNDLE": env}}
+                    h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
+                        "VERSION": self.VERSION,
+                        "SOURCE.txt": old,
+                        "SOURCE-full.txt": full,
+                    }, **kwargs)
+                    self.assertEqual(h.read_home("SOURCE.txt"), full)
+                    self.assertIn("promoted SOURCE-full.txt for " + self.CUR, h.logs)
+                    h.cleanup()
+
+    def test_does_not_promote_mismatched_build_or_non_full_variant(self):
+        for full in (self._full(build="tern-tv-beta-20261228-uiux26"),
+                     self._full(variant="lean")):
+            with self.subTest(full=full.splitlines()[0]):
+                h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
+                    "VERSION": self.VERSION,
+                    "SOURCE.txt": self.OLD_SOURCE,
+                    "SOURCE-full.txt": full,
+                })
+                self.assertEqual(h.read_home("SOURCE.txt"), self.OLD_SOURCE)
+                self.assertNotIn("promoted SOURCE-full.txt", h.logs)
+                h.cleanup()
+
+    def test_lean_edition_is_not_touched(self):
+        full = self._full()
+        h = self.boot(DEFAULT_PLAYLIST, settings=FAST,
+                      env={"TERN_HWDEC_BUNDLE": "0"}, home_files={
+                          "VERSION": self.VERSION,
+                          "SOURCE.txt": self.OLD_SOURCE,
+                          "SOURCE-full.txt": full,
+                      })
+        self.assertEqual(h.read_home("SOURCE.txt"), self.OLD_SOURCE,
+                         "a lean install must not get a full SOURCE.txt")
+        self.assertNotIn("promoted SOURCE-full.txt", h.logs)
+
+    def test_promotion_is_idempotent_when_source_already_current_full(self):
+        full = self._full()
+        h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
+            "VERSION": self.VERSION,
+            "SOURCE.txt": full,
+            "SOURCE-full.txt": full,
+        })
+        self.assertEqual(h.read_home("SOURCE.txt"), full)
+        self.assertNotIn("promoted SOURCE-full.txt", h.logs)
+
+    def test_promotes_in_app_slot_directory(self):
+        root = HERE / ".tmp" / ("audit6-slot-" + uuid.uuid4().hex[:8])
+        slot = root / "home" / "app" / "b"
+        slot.mkdir(parents=True)
+        self.addCleanup(shutil.rmtree, root, True)
+        full = self._full()
+        (slot / "SOURCE.txt").write_text(self.OLD_SOURCE, encoding="utf-8")
+        (slot / "SOURCE-full.txt").write_text(full, encoding="utf-8")
+        (slot / "VERSION").write_text(self.VERSION, encoding="utf-8")
+        h = self.boot(DEFAULT_PLAYLIST, settings=FAST, root=root,
+                      env={"TERN_APP_DIR": slot.as_posix(), "TERN_HWDEC_BUNDLE": "1"})
+        self.assertEqual((slot / "SOURCE.txt").read_text(encoding="utf-8"), full)
+        self.assertIn("promoted SOURCE-full.txt for " + self.CUR, h.logs)
+
+    def _leftovers(self):
+        return {
+            ".selfupdate/app.zip": "app",
+            ".selfupdate/full.zip": "full",
+            ".selfupdate/update.json.part": "json-part",
+            ".selfupdate/app.zip.part": "legacy-app-part",
+            ".selfupdate/full.zip.part": "legacy-full-part",
+            ".selfupdate/app-abcdef123456.zip.part": "sha-app-part",
+            ".selfupdate/full-0123456789ab.zip.part": "sha-full-part",
+            ".selfupdate/update.json": "{}\n",
+            ".selfupdate/last_check": "123\n",
+            ".selfupdate/progress": "STEP install\n",
+            ".selfupdate/cancel": "cancel\n",
+            ".selfupdate/app-notes.txt": "keep me",
+            "gate3a-mpv.old/marker.txt": "old-bundle",
+        }
+
+    def test_trial_success_cleans_legacy_leftovers_by_enumeration(self):
+        b = app_build(self.boot(DEFAULT_PLAYLIST, settings=FAST))
+        files = self._leftovers()
+        files["app/trial"] = b + "\n0\n"
+        h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files=files)
+        for name in ("app.zip", "full.zip", "update.json.part", "app.zip.part",
+                     "full.zip.part", "app-abcdef123456.zip.part", "full-0123456789ab.zip.part"):
+            self.assertFalse(h.home_exists(".selfupdate/" + name),
+                             "legacy update leftover %s must be removed after trial success" % name)
+        for keep in ("update.json", "last_check", "progress", "cancel", "app-notes.txt"):
+            self.assertTrue(h.home_exists(".selfupdate/" + keep),
+                            "boot cleanup must keep %s" % keep)
+        self.assertFalse(h.home_exists("gate3a-mpv.old"))
+        self.assertFalse(h.home_exists("app/trial"))
+        self.assertTrue(any(p.startswith("ls -1 ") and ".selfupdate" in p for p in h.popens),
+                        "cleanup must enumerate the .selfupdate directory: %r" % h.popens)
+        self.assertIn("cleaned legacy update leftovers", h.logs)
+
+    def test_no_cleanup_without_matching_trial(self):
+        files = self._leftovers()
+        h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files=files)
+        for name in ("app.zip", "full.zip", "update.json.part", "app.zip.part",
+                     "app-abcdef123456.zip.part", "full-0123456789ab.zip.part"):
+            self.assertTrue(h.home_exists(".selfupdate/" + name), "no trial -> %s stays" % name)
+        self.assertFalse(any(p.startswith("ls -1 ") for p in h.popens))
+
+        files2 = self._leftovers()
+        files2["app/trial"] = "other-build\n0\n"
+        h2 = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files=files2)
+        self.assertTrue(h2.home_exists(".selfupdate/app.zip"))
+        self.assertEqual(h2.read_home("app/trial").splitlines()[0], "other-build")
+        self.assertFalse(any(p.startswith("ls -1 ") for p in h2.popens))
+
+    def test_rolled_back_start_does_not_clean_leftovers(self):
+        b = app_build(self.boot(DEFAULT_PLAYLIST, settings=FAST))
+        files = self._leftovers()
+        files["app/trial"] = b + "\n0\n"
+        files["app/rolled_back"] = "uiux26\n"
+        h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files=files)
+        for name in ("app.zip", "full.zip", "update.json.part", "app.zip.part",
+                     "app-abcdef123456.zip.part", "full-0123456789ab.zip.part"):
+            self.assertTrue(h.home_exists(".selfupdate/" + name),
+                            "a rolled-back start must not clean leftovers: %s" % name)
+        self.assertTrue(h.home_exists("gate3a-mpv.old/marker.txt"))
+        self.assertFalse(h.home_exists("app/rolled_back"))
+        self.assertFalse(any(p.startswith("ls -1 ") for p in h.popens))
 
 
 class TestAudit6UXZToast(AuditTestCase):

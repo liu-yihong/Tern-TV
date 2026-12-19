@@ -202,6 +202,15 @@ io.popen = function(cmd, mode)
     for _, name in ipairs(H.tv_names) do out[#out + 1] = prefix .. "/" .. name end
     return H.reader(table.concat(out, "\n") .. (#out > 0 and "\n" or ""))
   end
+  if cmd:find("ls -1", 1, true) and cmd:find(".selfupdate", 1, true) then
+    -- Linux product cleanup runs `ls -1 <SU_DIR>`; list the real temp dir so
+    -- harness tests exercise the enumerated legacy app.zip/part removal.
+    local dir = cmd:match("'([^']*)'") or cmd:match('"([^"]*)"')
+    if dir and __py_listdir ~= nil then
+      local out = tostring(__py_listdir(dir))
+      return H.reader(out ~= "" and (out .. "\n") or "")
+    end
+  end
   if cmd:find("update_sources.sh", 1, true) then
     return H.reader(H.update_stdout or "")
   end
