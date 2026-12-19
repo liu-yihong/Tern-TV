@@ -44,7 +44,7 @@ This maps every AUDIT-3 finding — P1–P10 and UX-A–UX-J — to what changed
 
 ## Engineering items from AUDIT-3
 
-1. **Make the test run trustworthy (P2)** — done: frame path redirected, fallback guard on every boot, seven tests now read bitmap text. Linux itself was not run (WSL blocked); the redirect and guard are platform-neutral; the Windows UCRT shim is Windows-only. CI still has not run on GitHub.
+1. **Make the test run trustworthy (P2)** — done: frame path redirected, fallback guard on every boot, seven tests now read bitmap text. Linux itself was not run in that session (WSL blocked); the redirect and guard are platform-neutral; the Windows UCRT shim is Windows-only. CI had not run on GitHub at that pass; the `Tests` workflow is green now (see the uiux16 entry in [README.md](../README.md)).
 2. **Persist device state (P1)** — done: `.backlight_saved` + startup recovery + never-0 + max/2 fallback + launcher cleanup restore.
 3. **Rebuild gate3a-mpv with current LuaJIT (P3)** — done in uiux13; see [uiux13-luajit-rebuild.md](uiux13-luajit-rebuild.md).
 4. **Split `tv.lua` (P7)** — deferred (open); see P7 above.

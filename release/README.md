@@ -1,8 +1,10 @@
 # Tern TV release archive
 
+**Published release:** [uiux16](https://github.com/liu-yihong/Tern-TV/releases/tag/uiux16) — published 2026-12-19T00:30:08Z, not a draft or prerelease. It has 8 assets: 6 uploaded (the full zip, lean zip, source archive, `SHA256SUMS` and the two zip `.sha256` sidecars) plus GitHub's 2 auto-generated source archives; anonymous `releases/latest/download/…` links resolve. The zips and source tar listed below are the published released assets; documentation edits after the release are repository-only and leave the zip/source bytes and hashes unchanged.
+
 - **tern-tv-beta-20261218-uiux16-full.zip** — current full build (2026-12-18), with the hardware-decode bundle + runtime licence texts: AUDIT-5 S1/S2/S3, F1 hidden lines, F2 variants, L licence package, UX-T/U/V. 264 payload files, 27,587,983 B, sha256 `e47071132c7df6a9990e3bf05fef8c609e7809c472cbc9871d671b28075bc003`. 407 tests, OK (6 skipped).
 - **tern-tv-beta-20261218-uiux16-lean.zip** — current lean build (~3.7 MB, no `gate3a-mpv`; hardware decode shows 不可用): 94 payload files, 3,737,611 B, sha256 `02b88edcc2c49c356429bf877db95c7e3115476e99962197030f8ca5dd856ce9`.
-- **tern-tv-beta-20261218-uiux16-source.tar** — companion source archive (281,842,225 B, sha256 `0fee7eee1634a1905d608d217188e0f9f10f5c4839d5d2004ef3ee4fae30a3d2`). Git-ignored; **upload it next to the zips** (GitHub Release) so the `SOURCE.txt` URL `releases/latest/download/…-source.tar` resolves.
+- **tern-tv-beta-20261218-uiux16-source.tar** — companion source archive (281,842,225 B, sha256 `0fee7eee1634a1905d608d217188e0f9f10f5c4839d5d2004ef3ee4fae30a3d2`). Git-ignored locally but **published as an asset of the [uiux16 release](https://github.com/liu-yihong/Tern-TV/releases/tag/uiux16)**, so the `SOURCE.txt` URL `releases/latest/download/…-source.tar` resolves. Its `.sha256` sidecar is committed here in `release/` (not a separate release asset); the source hash is also in the attached `SHA256SUMS`.
 - **tern-tv-beta-20261217.zip** — accepted beta (2026-12-17); optional hardware decode experimental, default OFF. SHA-256 `7e22e26ef6fc63565df55998c13ec344399d869a8b3f9d9aaadd354ff2484753`.
 - **tern-tv-beta-20261215.zip** — previous release, preserved for rollback. SHA-256 `24f1607355385313e32145d61969b44bd1a078e31d458a56b3ce8721c7b8bb2d`.
 

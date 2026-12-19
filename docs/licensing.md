@@ -26,7 +26,7 @@ are in [THIRD_PARTY.md](../THIRD_PARTY.md); the proposal this follows is
 | `LICENSE` | GNU GPL v3 text; Tern TV's own code is GPL-3.0-or-later. Shipped as `ports/tern-tv/LICENSE`. |
 | `assets/licenses/GPL-2.0.txt` | GPL v2 text, copied from the Gate 3a bundle's `COPYING.GPLv2`; shipped as `ports/tern-tv/licenses/GPL-2.0.txt` by the existing `assets/licenses/*` rule. |
 | `THIRD_PARTY.md` | Rewritten §0 (own licence), §1 (gptokeyb option A, not shipped), §2.4 (source archive/`SOURCE.txt`), §2.6 (runtime licence texts + honest build status), §5 note. Pins/components in §2.1–2.5, 2.7, 3, 4 unchanged. |
-| `README.md` | New `## Licence` section; the old N16 gaps section updated to the adopted state and remaining items; folder table rows. Status/release prose elsewhere is for the lead's release update. |
+| `README.md` | New `## Licence` section; the old N16 gaps section updated to the adopted state and remaining items; folder table rows. Download section and published-release status added (2026-12-19). |
 | `assets/SOURCE.txt` | `SOURCE.txt` template for both variants; the release build maps it to `ports/tern-tv/SOURCE.txt`. Placeholders: `{BUILD_ID}`, `{VARIANT}`, `{GPL_COMPONENTS}`, `{SOURCE_URL}`, `{SOURCE_SHA256}`, `{CONTACT}`. |
 | `github-build/scripts/collect_runtime_licenses.sh` | Collector from the proposal; for every `gate3a-mpv/lib/*` finds the owning Ubuntu package, copies `/usr/share/doc/<pkg>/copyright`, writes `licenses/runtime/LIBRARIES.tsv`; `--sources DIR` downloads Ubuntu source packages. Exits 2 if a text or source is missing. Added a guard that `--sources` must be outside the bundle. |
 | `github-build/scripts/gate3a_make_bundle.sh` | New `--collect-licenses` / `--runtime-src DIR` options (env `GATE3A_COLLECT_LICENSES`, `GATE3A_RUNTIME_SRC`). They run the collector **before** `SHA256SUMS` and `gate3a-mpv.tar.gz` are built, so the collected texts are checksummed and shipped. Default off, so the historical byte-identical derivation path still works. |
@@ -79,14 +79,14 @@ dpkg diversion (`libfreetype.so.6`), 0 problems. On the Windows workstation,
 `gate3a_make_bundle.sh`, `collect_runtime_licenses.sh` and
 `make_source_archive.sh` pass ShellCheck 0.12.0 at warning level, and
 `gate1b-mpv.yml` parses with PyYAML and its new `run:` blocks pass ShellCheck.
-**Partially exercised:** a 2026-12-18 private-repo run reached this collector on
+**Completed for uiux16 (2026-12-18):** a private-repo run reached this collector on
 the Ubuntu 22.04 arm runner: 78 libraries, 65 packaged, 13 built-from-source,
 63 copyright files; the only failure was the superseded `gcc-12` source above,
-now handled by the Launchpad fallback. A clean rerun (including
-`make_source_archive.sh`) is still needed. **Not yet tested:** `--sources` with
-fresh `deb-src` entries, and a real `make_source_archive.sh` run (WSL and Git
-Bash are blocked here, so `bash -n`/execution of the scripts was not possible).
-Run the workflow once and check it exits 0 before relying on it.
+which is now handled by the Launchpad fallback. After that fallback was added,
+the rerun completed successfully — including `--sources` with fresh `deb-src`
+entries and a real `make_source_archive.sh` run — and its artifacts are recorded
+under "What was produced for uiux16" below (workflow exit 0; hashes in this
+file and `release/SHA256SUMS`).
 
 ## Run the licence-material workflow on GitHub.com
 
@@ -143,10 +143,10 @@ its own `actions: read` token.
 The private-repo **Licence materials - runtime texts + source archive (fast, no rebuild)** workflow completed successfully after the Launchpad fallback (see "Superseded source versions" above). The downloaded artifacts are in `github-build/license_materials/` on the workstation.
 
 - **Gate 3a bundle (with runtime licence texts):** `gate3a-mpv.tar.gz` sha256 `cf9950a47e9bfd87267dfc911dba5384f267b0513b6319a4111af59c88edf64b`, 29,457,533 B, 170 files (was 106 before this run). Added `licenses/runtime/`: `LIBRARIES.tsv` (78 library rows: 65 packaged across 63 packages, 13 built-from-source, **0 MISSING**), 63 `<package>.copyright` files. Replaced `github-build/artifact-gate3a/gate3a-mpv/` and its tar/sha256 locally.
-- **Source archive:** `tern-tv-beta-20261218-uiux16-source.tar`, 281,842,225 B, sha256 `0fee7eee1634a1905d608d217188e0f9f10f5c4839d5d2004ef3ee4fae30a3d2`. It contains `SOURCES.txt`, upstream source archives at the pins, the two patches, the build scripts + Gate 1b workflow, `LICENSE`, `README.txt`, `SHA256SUMS`, and `ubuntu-sources/` (including the exact `gcc-12 12.3.0-1ubuntu1~22.04.4` `.dsc`/orig/debian sources fetched via the Launchpad fallback). Copied to `release/tern-tv-beta-20261218-uiux16-source.tar`; the tar itself is git-ignored (`.gitignore` `*.tar`) and only its `.sha256` sidecar is committed. **It is not yet uploaded to a GitHub release.**
-- **`SOURCE.txt` values used for the uiux16 builds:** `TERN_SOURCE_URL=https://github.com/liu-yihong/Tern-TV/releases/latest/download/tern-tv-beta-20261218-uiux16-source.tar`, `TERN_SOURCE_SHA256=0fee7eee…30a3d2`, `TERN_CONTACT=https://github.com/liu-yihong/Tern-TV/issues`. Attach the source tar (and full+lean zips) to a GitHub Release so that URL resolves; if you use a different tag/contact, rebuild with different env values.
+- **Source archive:** `tern-tv-beta-20261218-uiux16-source.tar`, 281,842,225 B, sha256 `0fee7eee1634a1905d608d217188e0f9f10f5c4839d5d2004ef3ee4fae30a3d2`. It contains `SOURCES.txt`, upstream source archives at the pins, the two patches, the build scripts + Gate 1b workflow, `LICENSE`, `README.txt`, `SHA256SUMS`, and `ubuntu-sources/` (including the exact `gcc-12 12.3.0-1ubuntu1~22.04.4` `.dsc`/orig/debian sources fetched via the Launchpad fallback). Copied to `release/tern-tv-beta-20261218-uiux16-source.tar`; the tar itself is git-ignored (`.gitignore` `*.tar`) and only its `.sha256` sidecar is committed. **Published:** uploaded to the [uiux16 GitHub release](https://github.com/liu-yihong/Tern-TV/releases/tag/uiux16), which is public (not a draft or prerelease); 6 uploaded assets (full zip, lean zip, source tar, `SHA256SUMS`, two zip `.sha256` sidecars) plus GitHub's 2 auto-generated source archives, and the anonymous `releases/latest/download/…-source.tar` URL resolves. The released files are unchanged by post-release documentation edits.
+- **`SOURCE.txt` values used for the uiux16 builds:** `TERN_SOURCE_URL=https://github.com/liu-yihong/Tern-TV/releases/latest/download/tern-tv-beta-20261218-uiux16-source.tar`, `TERN_SOURCE_SHA256=0fee7eee…30a3d2`, `TERN_CONTACT=https://github.com/liu-yihong/Tern-TV/issues`. The source tar and both zips are attached to the uiux16 release, so that URL resolves; for a later release with a different tag/contact, rebuild with different env values.
 - **Release enforcement:** `tools/build_release.py` now requires `gate3a-mpv/licenses/runtime/LIBRARIES.tsv` in the full variant, rejects any `MISSING` row, and checks every packaged package has a `<package>.copyright`. The full zip grew to 264 payload files / ~27.6 MB. The lean zip is unchanged in content (94 files, ~3.7 MB) and still ships no third-party GPL binaries.
-- **Still open:** attach the source tar to a GitHub release; physical L1 gamepad checks, S1 physical stick tests, the 2-hour soak and Linux CI remain.
+- **Published / CI (2026-12-19):** the uiux16 release is live with all assets and the `SOURCE.txt` URL resolves; the public tree has 310 entries and zero `github-build/` paths, and GitHub detects the licence as GPL-3.0. GitHub Actions `Tests` is green: the `uiux16` branch run [50418494541](https://github.com/liu-yihong/Tern-TV/actions/runs/50418494541) and the `main` run [50417101907](https://github.com/liu-yihong/Tern-TV/actions/runs/50417101907), both at `1f989cd` (Python 3.11 and 3.13). **Still open:** physical L1 gamepad checks, S1 physical stick tests, the 2-hour soak and further tv.lua renderer extraction.
 
 ## SPDX headers
 

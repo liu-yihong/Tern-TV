@@ -59,14 +59,14 @@ As in AUDIT-3: the modified gptokeyb's vendor source (the `ArcadeExit` handler c
 
 1. **Split `tv.lua` now (R2)** — done: 7 modules, headroom 4 → 111, line count 4,890 → 3,170, headroom guard test added.
 2. **Soak the rebuilt hardware bundle** — not repeated for 2 hours in this pass. The only long run was the 15-minute listen-only sleep-timer session (no errors; playback continued past the original deadline after the extension). The hardware bundle is unchanged from uiux13/14 (whose 6-minute 1080p soak passed).
-3. **Push to a remote so Linux CI runs** — not done (no remote configured in this workspace). The independent Linux run reported by the audit (255/255) predates this pass; the new 291-test suite was not run on Linux here (WSL is unavailable on this host). The 36 new tests are plain Python/LuaJIT and part of `run_tests.py`.
+3. **Push to a remote so Linux CI runs** — not done at the uiux15 pass (no remote configured in this workspace then); done later: the repository is public and the `Tests` workflow is green on GitHub (Python 3.11 and 3.13; see the uiux16 entry in [README.md](../README.md)). The independent Linux run reported by the audit (255/255) predates this pass; the new 291-test suite was not run on Linux here (WSL is unavailable on this host). The 36 new tests are plain Python/LuaJIT and part of `run_tests.py`.
 4. **Add a layout test for retro text widths (UX-M)** — done: `TestUXMDescriptions` measures every description in all retro themes and checks the rendered lines.
 
 ## Not done / residual risks
 
 - R4/P10 remains open (gptokeyb vendor source, full runtime licence texts).
 - No new 2-hour hardware soak with induced Wi-Fi drops; the AUDIT-4 device session exercised listen-only, sleep extension and the 15-minute timer, not a long flaky-Wi-Fi soak.
-- The new suite was not run on Linux in this session (WSL unavailable); it passes 291 tests on Windows with 1 skipped bash-probe test. CI still has not run on GitHub.
+- The new suite was not run on Linux in this session (WSL unavailable); it passes 291 tests on Windows with 1 skipped bash-probe test. CI had not run on GitHub at that pass; the `Tests` workflow is green now (see the uiux16 entry in [README.md](../README.md)).
 - `tv.lua` remains a 3,170-line coordinator (no longer near the 200-local compile limit). Further module extraction (especially list/modals/splash) is still advisable before large features.
 
 ## Device checks
