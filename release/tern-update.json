@@ -1,26 +1,26 @@
 {
   "schema": 1,
-  "build": "tern-tv-beta-20261225-uiux23",
-  "seq": 23,
-  "version": "2026.12.25",
-  "label": "uiux23",
-  "published": "2026-12-19T17:03:04Z",
+  "build": "tern-tv-beta-20261226-uiux24",
+  "seq": 24,
+  "version": "2026.12.26",
+  "label": "uiux24",
+  "published": "2026-12-19T18:24:24Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "修复系统页电量行缺失、完整版 SOURCE.txt 仍显示 lean 的问题；完善关于页与设置页的显示修复。",
-    "升级到 uiux23。"
+    "修复退出音效在告别动画结束时被提前截断的问题，让尾音自然播放完。",
+    "升级到 uiux24。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux23/tern-tv-beta-20261225-uiux23-lean.zip",
-      "size": 3887230,
-      "sha256": "58aad802267a2f41b3e9e4a27f78d0d9e9d29f0f86b73a243c03f286f7f1f7d7"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux24/tern-tv-beta-20261226-uiux24-lean.zip",
+      "size": 3908064,
+      "sha256": "41fba23b06939f8dae95ff39b6eab501ba0d89de7c79f2fb105538a2c0ebe7d8"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux23/tern-tv-beta-20261225-uiux23-full.zip",
-      "size": 27737640,
-      "sha256": "43161e493205109687de1b125f30200be18ce15fbe2e6540b6c6f1705cb08220"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux24/tern-tv-beta-20261226-uiux24-full.zip",
+      "size": 27758484,
+      "sha256": "7edb03c1e8546c1b9ac36f17b00bdd7cdec979d308162c0faab863f018d797cf"
     }
   }
 }

@@ -5,25 +5,32 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261226-uiux24-full.zip and ...-lean.zip (uiux24 pre-build example; uiux23 is the latest published build). The build id is
+  e.g. tern-tv-beta-20261226-uiux24-full.zip and ...-lean.zip (uiux24 release prepared example; uiux23 is the latest published build). The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX24 PRE-BUILD (2026-12-26): target version 2026.12.26 / uiux24 / seq 24, min_seq 18,
-  build id tern-tv-beta-20261226-uiux24 (Config/version bump in the working tree for the build).
-  Content = only the quit-sound natural-tail fix 605ff98 (finish_goodbye(keep_sound) at
-  natural timeout keeps the detach=true sound; any-key/error still abort; test
-  assertion; mono WAV 1.279 s no longer cut at GOODBYE_MS=1000) plus version/docs.
-  510 tests OK (13 skipped); tv.lua 2,400 lines; 21 modules; SPDX 96/74; glyphs
-  974/974/6588. No uiux24 zips/hashes/release notes/GITHUB body/tag/CI/device
-  verification yet; uiux23 remains the latest published release. uiux23 published
-  artifacts do not include 605ff98. Hardening evidence:
+  UIUX24 RELEASE PREPARED — awaiting publication (not yet published; no uiux24
+  CI/device claim): version 2026.12.26 / uiux24 / seq 24, min_seq 18, final build
+  commit 3802f6c, build id tern-tv-beta-20261226-uiux24, target tag uiux24 (not
+  created yet). Content = only the quit-sound natural-tail fix 605ff98
+  (finish_goodbye(keep_sound) at natural timeout keeps the detach=true sound; any-key/
+  error still abort; test assertion; mono WAV 1.279 s no longer cut at
+  GOODBYE_MS=1000) plus version/docs. 510 tests OK (13 skipped); tv.lua 2,400 lines;
+  21 modules; SPDX 96/74; glyphs 974/974/6588. Final full (292 payload files,
+  27,758,484 B, sha256 7edb03c1…97cf) and lean (122 files, 3,908,064 B, sha256
+  41fba23b…e7d8) zips, tern-update.json (867 B, sha256 9caa27ef…0585) and
+  SHA256SUMS (2,743 B, sha256 53666e41…6c2c; seven tern-update lines, current
+  9caa27ef) are in release/ and verified locally (--verify / --verify-update-json OK).
+  Release set 9 assets = 7 uploaded + 2 auto; tern-update.json last. uiux23 remains
+  the latest published release; no uiux24 release/tag/published URL/CI/device PASS
+  claimed; quit-sound natural-tail re-check pending. Hardening evidence:
   verification/sound-reality-20261219/report.md,
   verification/rollback-rehearsal-20261219/report.md,
   verification/device-followup-20261219/report.md; see README What changed in
-  uiux24, docs/uiux23-hardening.md and CHANGELOG.md.
+  uiux24, docs/uiux24-release.md and CHANGELOG.md.
+
   UIUX23 PUBLISHED 2026-12-19T17:06:27Z (release 489277089; tag uiux23 = 8f28200;
   build commit 45d7970; not draft/prerelease; latest; 9 assets = 7 uploaded +
   2 auto; tern-update.json last): final full (290 payload files, 27,737,640 B,
