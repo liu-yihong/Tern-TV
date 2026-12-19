@@ -1,26 +1,26 @@
 {
   "schema": 1,
-  "build": "tern-tv-beta-20261222-uiux20",
-  "seq": 20,
-  "version": "2026.12.22",
-  "label": "uiux20",
-  "published": "2026-12-19T07:05:42Z",
+  "build": "tern-tv-beta-20261223-uiux21",
+  "seq": 21,
+  "version": "2026.12.23",
+  "label": "uiux21",
+  "published": "2026-12-19T08:10:01Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "修复跨版本更新后未恢复上次列表选择、未显示已更新提示的问题。",
-    "关于页按 A 检查新版本时在本页显示结果；有可用更新时沿用相同的下载、安装和重启流程。"
+    "新增主题开机动画与开关机音效（设置 → 外观可调）；播放时 L2+R2 同按静音；关于页改为概览/系统/许可/致谢四页。",
+    "退出前显示今日观看时长与主题告别画面；启动/退出动画与音效可分别关闭。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux20/tern-tv-beta-20261222-uiux20-lean.zip",
-      "size": 3808290,
-      "sha256": "d189bfc0741ffdf67307930083a4a8b8ba9b395ac893a26588403abe8efad19a"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux21/tern-tv-beta-20261223-uiux21-lean.zip",
+      "size": 3857245,
+      "sha256": "0dafcecef2ea6f2131cbc8ea9ac221c924cb22cc973adaf90498246599bc78f0"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux20/tern-tv-beta-20261222-uiux20-full.zip",
-      "size": 27658679,
-      "sha256": "f20673021a38a9080374dc9adb18d5d88395e2e77e85b3ef5b2f05bdcdddf546"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux21/tern-tv-beta-20261223-uiux21-full.zip",
+      "size": 27707643,
+      "sha256": "4b58828b9700fec59e51d5b79769f16a4211bada22f7ce9fc60eb9756578b23a"
     }
   }
 }
