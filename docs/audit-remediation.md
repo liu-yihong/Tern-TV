@@ -28,7 +28,7 @@ This maps every finding in [AUDIT.md](../AUDIT.md) to what was changed and how i
 | F21 | `log()` redacts URL userinfo/query; HTTP header values logged only as present/absent. | `tests/test_extras.py` token/UA not in log. |
 | F22 | `build_release.py`: unique build ID (arg/env/UTC timestamp), no overwrite, excludes `samples/` + `run_mpv_probe.sh`, includes fallback/THIRD_PARTY/fonts/licenses. | Build run + payload/zip assertions (`tests/test_extras.py` / release check). |
 | F23 | `git init` at project root, `.gitignore` for artifacts/evidence/temp; source/docs/tools tracked. | `git status` + commit; large artifacts left on disk untracked rather than deleted. |
-| F24 | Off-device LuaJIT harness, shared `src/ui.lua` list/text primitives and an automated suite; README/current docs rewritten. Modern/retro still use two renderers (retro bitmap + modern U primitives) rather than one renderer. | Test runner green (current counts in the README; 118/118 at the end of Phase 16); README updated. |
+| F24 | Off-device LuaJIT harness, shared `src/ui.lua` list/text primitives and an automated suite; README/current docs rewritten. Modern/retro still use two renderers (retro bitmap + modern U primitives) rather than one renderer. | Test runner green (current counts in the README; 119/118 at the end of Phase 16); README updated. |
 
 ## UI and UX findings
 

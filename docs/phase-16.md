@@ -39,7 +39,7 @@ At the end of Phase 16 (the UI/UX revision added further changes and tests; curr
 - `tests/test_audit.py`: **64/64 pass** after updating to the revised UI/UX controls and wording.
 - `tests/test_modules.py`: **18/18 pass** (parser, cache, library grouping, bitmap FFI).
 - `tests/test_extras.py`: **36/36 pass** (fonts/palette/tabbed settings/analog safety/drafts/empty wording/retro overlays/etc.).
-- Combined: **118/118 pass** via `tests/run_tests.py`.
+- Combined: **119/118 pass** via `tests/run_tests.py`.
 - `tests/run_baseline.py`: the 64-test audit suite against the original `src/` snapshots now kept in `tests/baseline/` gives 4 passed / 55 failed / 5 errors — the tests exercise the reported regressions, not current behaviour.
 - Device pass 2026-12-17 (plus follow-up): see [device-uiux-20261217.md](device-uiux-20261217.md). The UI/UX screens, playback/failure/first-run/settings flows, retro amber, the updated p4b/p11 regressions, the 10-min soak, malformed-playlist/START fallback and virtual-pad probes were exercised; the user's physical pass covered the real controller, readability/margins, first-time button map and Wi-Fi-off stall.
 

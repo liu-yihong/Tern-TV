@@ -49,7 +49,7 @@ Fallout was limited to test scripts too: `p4b` expected 301 rows (actual 300) an
 - `spike/p4b_regression.sh` (scratch HOME `/tmp/tern_reg`, copy of installed src, direct mpv): **16/16 PASS** (`verification/.../p4b_regression_run.txt`). Covers modern startup 633/300/37, settings → 列表 mode toggle, 外观 theme → dos386, clean quit, relaunch with saved settings, source switch to `live`, refresh current source, dead-line → working-line failover with `file-loaded`/`playback-restart`/resume, volume +5/log/save, no Lua errors, no leftover mpv.
 - `spike/p11_feature_regression.sh` (scratch `/tmp/tern_feat11`): **24/24 PASS** (`p11_feature_regression_run.txt`). Covers hidden-group startup (633 channels, 270 rows, 35 tabs), start modes first/auto, playback options, persistent hints + new SELECT cycle, list volume, auto_failover=off, 播放/列表/外观/维护 tabs, aspect change, log source toggle, add-source local copy.
 - The first run of each script failed only on the stale expectations/timing listed above (p4b 15/16, p11 22/24); after the script fixes both are green. Running them copied no state into the installed tree.
-- Off-device suite after the new regressions and retro-overlay tests: **118/118** (64 audit + 36 extras + 18 modules); baseline audit against the pre-fix snapshot 4/55/5.
+- Off-device suite after the new regressions and retro-overlay tests: **119/118** (64 audit + 36 extras + 18 modules); baseline audit against the pre-fix snapshot 4/55/5.
 
 ## Still not verified on hardware (first pass — superseded below)
 

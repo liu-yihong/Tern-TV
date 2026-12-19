@@ -2,20 +2,20 @@
 
 **Status: release prepared — awaiting publication (not yet published; no uiux21 CI run or device verification claimed).** Final artifacts are built in `release/` and verified locally. `uiux20` (published 2026-12-19T07:09:38Z, tag `uiux20` = `a52f332`) remains the latest published release. **No `uiux21` tag or GitHub release exists yet.**
 
-**Build:** `tern-tv-beta-20261223-uiux21` — `Tern TV 2026.12.23 (uiux21)`, `Config.APP_SEQ = 21`, `min_seq` stays 18, version `2026.12.23`, label `uiux21`, bundle `e02791f8e6bf`. **Final build commit:** `28683bc`; **target tag:** `uiux21` (not created yet). `VERSION` in both zips: `build=tern-tv-beta-20261223-uiux21`, `seq=21`, `version=2026.12.23`, `label=uiux21`, `commit=28683bc`. The hardware bundle and the old-name uiux16 source archive are unchanged; this is the LAUNCH-ABOUT-MUTE feature release on the published uiux20 self-update service.
+**Build:** `tern-tv-beta-20261223-uiux21` — `Tern TV 2026.12.23 (uiux21)`, `Config.APP_SEQ = 21`, `min_seq` stays 18, version `2026.12.23`, label `uiux21`, bundle `e02791f8e6bf`. **Final build commit:** `37dde08`; **target tag:** `uiux21` (not created yet). `VERSION` in both zips: `build=tern-tv-beta-20261223-uiux21`, `seq=21`, `version=2026.12.23`, `label=uiux21`, `commit=37dde08`. The hardware bundle and the old-name uiux16 source archive are unchanged; this is the LAUNCH-ABOUT-MUTE feature release on the published uiux20 self-update service.
 
 ## Final artifacts
 
 | Asset | Payload | Size | SHA-256 |
 |---|---|---:|---|
-| `tern-tv-beta-20261223-uiux21-full.zip` | 288 payload files | **27,707,643 B** | `4b58828b9700fec59e51d5b79769f16a4211bada22f7ce9fc60eb9756578b23a` |
-| `tern-tv-beta-20261223-uiux21-lean.zip` | 118 payload files | **3,857,245 B** | `0dafcecef2ea6f2131cbc8ea9ac221c924cb22cc973adaf90498246599bc78f0` |
-| `tern-update.json` | metadata | **1,011 B** | `8d4c6b037331ecd77a5b8293980696916b85574a71a0be704a141ccf4f25be79` |
+| `tern-tv-beta-20261223-uiux21-full.zip` | 289 payload files | **27,715,864 B** | `f51534df8a2f8f5a5eed18b37d6c86036eb2c7365da2443681aa1c30877b0781` |
+| `tern-tv-beta-20261223-uiux21-lean.zip` | 119 payload files | **3,865,459 B** | `b0676573cb9cc6c739061fc96dff9c5d13bb1c92dceca40afd50f888edb9ff9b` |
+| `tern-update.json` | metadata | **1,011 B** | `98519f174e3758683cad42d56b7f88c59720ab21e54a4aea5468bb75c67cc6ef` |
 | `tern-tv-beta-20261218-uiux16-source.tar` | reused old-name source archive | 281,842,225 B | `0fee7eee1634a1905d608d217188e0f9f10f5c4839d5d2004ef3ee4fae30a3d2` |
 
-- Both zips: `--verify` OK (288 full / 118 lean payload files); `tern-update.json`: `--verify-update-json` OK. Full zip 290 / lean zip 120 entries including `manifest.json` + `manifest.sha256`; manifest created `2026-12-19T08:09:55Z`, VERSION commit `28683bc`.
-- `tern-update.json`: schema 1, seq 21, version 2026.12.23, label uiux21, min_seq 18, `published=2026-12-19T08:10:01Z` (build/generation time), `bundle_id=e02791f8e6bf`, tag-pinned uiux21 URLs; `notes_zh` = `新增主题开机动画与开关机音效（设置 → 外观可调）；播放时 L2+R2 同按静音；关于页改为概览/系统/许可/致谢四页。` / `退出前显示今日观看时长与主题告别画面；启动/退出动画与音效可分别关闭。`.
-- `release/SHA256SUMS` now **1,870 B, sha256 `f8e5298ca9198f63d0602707b848d2adb1c9c105b0e2f19063c41710acb1cb46`**: all old lines kept; appends uiux21 full/lean/`tern-update.json`. **`tern-update.json` appears four times:** `1b16e638…` uiux18, `33b75f5c…` uiux19, `091dd0c6…` uiux20, **`8d4c6b03…` uiux21 current**. Old lines/historical source line unchanged; the old duplicate `tern-update.json` lines naturally differ from the current local JSON.
+- Both zips: `--verify` OK (289 full / 119 lean payload files); `tern-update.json`: `--verify-update-json` OK. Full zip 290 / lean zip 120 entries including `manifest.json` + `manifest.sha256`; manifest created `2026-12-19T08:09:55Z`, VERSION commit `37dde08`.
+- `tern-update.json`: schema 1, seq 21, version 2026.12.23, label uiux21, min_seq 18, `published=2026-12-19T08:16:18Z` (build/generation time), `bundle_id=e02791f8e6bf`, tag-pinned uiux21 URLs; `notes_zh` = `新增主题开机动画与开关机音效（设置 → 外观可调）；播放时 L2+R2 同按静音；关于页改为概览/系统/许可/致谢四页。` / `退出前显示今日观看时长与主题告别画面；启动/退出动画与音效可分别关闭。`.
+- `release/SHA256SUMS` now **1,870 B, sha256 `8302e5a2965cf6fe237eac98057e461aa7ce5456b1337a7afa5d500b763b84c7`**: all old lines kept; appends uiux21 full/lean/`tern-update.json`. **`tern-update.json` appears four times:** `1b16e638…` uiux18, `33b75f5c…` uiux19, `091dd0c6…` uiux20, **`98519f17…` uiux21 current**. Old lines/historical source line unchanged; the old duplicate `tern-update.json` lines naturally differ from the current local JSON.
 - Two zip `.sha256` sidecars are 104 B each (full sidecar sha256 `874fb4462e679768c380c72f46a056519cc8ee71cf40a98a8836c9c42e712bb6`; lean sidecar sha256 `7d247c5510b846cf8133e9c44955f92229e340c9cf5b2431220e4a43d009d04d`).
 - Release set: **9 assets = 7 uploaded + 2 auto-generated source archives** — full zip, full `.sha256`, lean zip, lean `.sha256`, `SHA256SUMS` 1,870 B, reused old-name source archive, and `tern-update.json` uploaded last while draft. Source archive is the identical uiux16 bytes under its original filename; hardware bundle unchanged (`bundle_id` e02791f8e6bf).
 

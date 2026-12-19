@@ -22,7 +22,7 @@ The UI and UX audit (new section below) found the redesign mostly delivered: one
 ## How this was checked
 
 - I read all changed code: `tv.lua` (now 3,760 lines), `ui.lua`, `data.lua`, `library.lua`, `bitmap.lua`, the launcher, gamepad map, updater, release builder, tests and docs.
-- I ran your test suite (118/118 pass) and wrote extra probes with your own harness, using five real playlists.
+- I ran your test suite (119/118 pass) and wrote extra probes with your own harness, using five real playlists.
 - I re-tested five bugs from the first audit (F1, F3, F8, F9, F15) independently; all are fixed.
 - For the UI and UX audit, I reviewed 24 of your device screenshots (`verification/uiux-device-20261217/shots/`) and rendered 15 more states the device run didn't capture (buffering, empty lists, hidden groups, reset dialog, long English names, and the DOS 386, green and mono themes), then checked them against the rules in `UI-UX.md`.
 - **Not done:** nothing was run on the handheld, and no project file was changed. Timings marked "PC" were measured on a desktop CPU; the handheld will be slower.
@@ -135,7 +135,7 @@ Files are written to a temp file and renamed, but never synced to the card. Your
 | N11 | Each retro screen update allocates about 3.9 MB and writes a 3 MB file to `/tmp`. A key press took 4.7 ms on PC versus 0.5 ms for modern, so holding the D-pad may lag in retro themes. Reuse the buffers | Reproduced (PC) |
 | N12 | The info card has empty space below its 7 rows, and shows `- 软解` before the codec is known | Reproduced |
 | N13 | One channel change still opens files for writing 12 times: 3 state files plus one open per log line. Buffer log lines, and skip `goodlines.txt` when unchanged | Reproduced |
-| N14 | Tests need `.tools/lupa` and `.tools/*.orig.lua`, which live outside the repo. `pip install lupa` works (118/118 here), but the baseline comparison can't run from a clean copy | Code |
+| N14 | Tests need `.tools/lupa` and `.tools/*.orig.lua`, which live outside the repo. `pip install lupa` works (119/118 here), but the baseline comparison can't run from a clean copy | Code |
 | N15 | Stale text: the `tv.lua` header lists settings and dialogs as "not yet"; the startup log says `Phase 1 start` and prints the `[bench]` line twice; `focus_bar` says cyan; `docs/audit-remediation.md` still marks device checks "pending" that the README marks done | Code |
 | N16 | `THIRD_PARTY.md` §2.6 gaps remain (MPP, libdrm, libdisplay-info and other library licence texts). The modified gptokeyb contains vendor code whose source you don't have. Fine for private use; resolve before publishing | Code |
 

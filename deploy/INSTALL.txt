@@ -17,9 +17,9 @@ BUILD NAME
   boot/quit sounds default off, four-tab About (概览/系统/许可/致谢: QR,
   LICENSE/SOURCE viewer, diagnostics, credits, replay), quit dialog/goodbye
   and settings migration (启动画面/开机动画速度/开机动画频率/退出动画/开关机音效).
-  Final full (288 payload files, 27,707,643 B, sha256 4b58828b…b23a) and lean
-  (118 files, 3,857,245 B, sha256 0dafcece…78f0) zips, tern-update.json (1,011
-  B, sha256 8d4c6b03…be79) and SHA256SUMS (1,870 B, sha256 f8e5298c…cb46) are
+  Final full (289 payload files, 27,715,864 B, sha256 f51534df…0781) and lean
+  (119 files, 3,865,459 B, sha256 b0676573…ff9b) zips, tern-update.json (1,011
+  B, sha256 98519f17…c6ef) and SHA256SUMS (1,870 B, sha256 8302e5a2…84c7) are
   in release/ and verified locally (--verify / --verify-update-json OK). No
   uiux21 tag/release/CI/device claim yet; uiux20 (seq 20) remains the latest
   published release. Design guide: LAUNCH-ABOUT-MUTE.md; notes: release/
