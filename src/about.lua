@@ -45,14 +45,21 @@ local function cfg_of(ctx) return (ctx and ctx.Config) or {} end
 local function state_of(ctx) return ctx and ctx.state end
 
 function M.info(ctx, opts)
+  -- Bootinfo reads /proc, /sys and shells out for fallback facts.  About
+  -- redraws on every scroll key, so keep one snapshot per About visit; without
+  -- this the credits page became laggy after reaching the bottom (DOWN at the
+  -- end still re-rendered even though the visible row did not change).
+  local a = state_of(ctx) and state_of(ctx).about
+  local use_cache = type(opts) ~= "table" and type(a) == "table"
+  if use_cache and a._info then return a._info end
   local ok, B = pcall(require, "bootinfo")
   if ok and B and B.read then
     local o = {}
     if type(opts) == "table" then for k, v in pairs(opts) do o[k] = v end end
-    local a = state_of(ctx)
-    if o.boot_ms == nil and a and a.boot_ms ~= nil then o.boot_ms = a.boot_ms end
+    local st = state_of(ctx)
+    if o.boot_ms == nil and st and st.boot_ms ~= nil then o.boot_ms = st.boot_ms end
     local ok2, info = pcall(B.read, ctx, o)
-    if ok2 and type(info) == "table" then return info end
+    if ok2 and type(info) == "table" then if use_cache then a._info = info end; return info end
   end
   local c = cfg_of(ctx)
   return { version = c.APP_VERSION, build = c.APP_BUILD, home = c.HOME, app_dir = c.APP_DIR }
@@ -460,9 +467,21 @@ function M.key(ctx, k)
   if k == "r" or k == "RIGHT" then M.cycle_tab(ctx, 1); return done() end
   -- Key names: harness/controller B -> "x" (also START q, SELECT z); physical X -> "p", Y -> "f".
   if k == "x" or k == "q" or k == "z" or k == "b" or k == "B" then M.close(ctx); return done() end
-  if k == "UP" then a.scroll = math.max(1, (a.scroll or 1) - 1); return done() end
-  if k == "DOWN" then a.scroll = (a.scroll or 1) + 1; return done() end
   local tab = a.tab or "overview"
+  if k == "UP" or k == "DOWN" then
+    -- Only the scrollable tabs move, and never past the last page.  At the
+    -- end, ignore the key without re-rendering (and re-running bootinfo).
+    if tab ~= "system" and tab ~= "credits" then return true end
+    local old = a.scroll or 1
+    local new = old
+    if k == "UP" then new = math.max(1, old - 1) else
+      local show = (ctx.settings and ctx.settings.theme == "modern") and 12 or 11
+      new = math.min(math.max(1, #M.rows(ctx) - show + 1), old + 1)
+    end
+    a.scroll = new
+    if new == old then return true end
+    return done()
+  end
   if k == "c" or k == "ENTER" then
     if tab == "overview" then
       if ctx.SelfUpdate and type(ctx.SelfUpdate.manual_check) == "function" then

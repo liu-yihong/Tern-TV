@@ -376,6 +376,15 @@ class TestAboutTabsUI(AuditTestCase):
         for _ in range(12):
             h.press("DOWN")
         self.assertIn("mpv (modified)", plain(h.screen))
+        # Reading to the end: the scroll clamps at the last page and further
+        # DOWN keys are no-ops (no redraw, no per-key bootinfo rescan).
+        nrows = int(h.eval("require('testapi').get() and #require('about').credit_rows(require('testapi').get())"))
+        h.press("DOWN", 200)
+        end_scroll = int(h.eval("require('testapi').get().state.about.scroll"))
+        self.assertEqual(end_scroll, max(1, nrows - 12 + 1))
+        h.press("DOWN")
+        self.assertEqual(int(h.eval("require('testapi').get().state.about.scroll")), end_scroll)
+        self.assertTrue(h.eval("(function() local c=require('testapi').get(); local A=require('about'); return A.info(c) == A.info(c) end)()"))
         h.press("L1")
         self.assertIn("3 / 4", plain(h.screen))
         h.press("B")
