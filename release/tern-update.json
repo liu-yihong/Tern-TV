@@ -1,26 +1,26 @@
 {
   "schema": 1,
-  "build": "tern-tv-beta-20261226-uiux24",
-  "seq": 24,
-  "version": "2026.12.26",
-  "label": "uiux24",
-  "published": "2026-12-19T18:24:24Z",
+  "build": "tern-tv-beta-20261227-uiux25",
+  "seq": 25,
+  "version": "2026.12.27",
+  "label": "uiux25",
+  "published": "2026-12-19T18:42:38Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "修复退出音效在告别动画结束时被提前截断的问题，让尾音自然播放完。",
-    "升级到 uiux24。"
+    "修复退出音效在任意键跳过告别时无法停止的问题：音效改为可中止，告别等待音效自然结束。",
+    "升级到 uiux25。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux24/tern-tv-beta-20261226-uiux24-lean.zip",
-      "size": 3908064,
-      "sha256": "41fba23b06939f8dae95ff39b6eab501ba0d89de7c79f2fb105538a2c0ebe7d8"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux25/tern-tv-beta-20261227-uiux25-lean.zip",
+      "size": 3919989,
+      "sha256": "68572097038808156cde8fadcc8dcc5e1f5ca499c6b9661dea28ac508cb5f99a"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux24/tern-tv-beta-20261226-uiux24-full.zip",
-      "size": 27758484,
-      "sha256": "7edb03c1e8546c1b9ac36f17b00bdd7cdec979d308162c0faab863f018d797cf"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux25/tern-tv-beta-20261227-uiux25-full.zip",
+      "size": 27770398,
+      "sha256": "87f98f36e1b3e1bcc7ec0290ec09b704106f5ef8a0603de7e689d758cb48bf10"
     }
   }
 }
