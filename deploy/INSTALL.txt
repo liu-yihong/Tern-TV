@@ -5,16 +5,16 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261229-uiux27-full.zip and ...-lean.zip (uiux27 release prepared example; uiux26 is the latest published build). The build id is
+  e.g. tern-tv-beta-20261229-uiux27-full.zip and ...-lean.zip (uiux27 published example; uiux26 is the previous published build). The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX27 RELEASE PREPARED — awaiting publication (2026-12-29; not yet
-  published; no uiux27 CI/device claim): version 2026.12.29 / uiux27 / seq 27,
-  min_seq 18, final build commit 05fe3f8, build id tern-tv-beta-20261229-uiux27,
-  target tag uiux27 (not created yet). Content: T4/T5 boot migration for
+  UIUX27 PUBLISHED 2026-12-19T22:18:06Z (2026-12-29; release 489497627; tag
+  uiux27 = be0aa25; build commit 05fe3f8; not draft/prerelease; latest; 9
+  assets = 7 uploaded + 2 auto): version 2026.12.29 / uiux27 / seq 27, min_seq
+  18, build id tern-tv-beta-20261229-uiux27. Content: T4/T5 boot migration for
   old-updater transitions — after matching trial success clean legacy .selfupdate
   app.zip/full.zip/.part leftovers; on full editions promote current
   SOURCE-full.txt to SOURCE.txt; lean skip. Fixes uiux26 device T4 cleanup FAIL
@@ -26,9 +26,19 @@ BUILD NAME
   tern-update.json (907 B, sha256 18722f0d…1821) and SHA256SUMS (3,616 B,
   sha256 d976f908…6545; 37 lines, ten tern-update lines, current 18722f0d) are
   in release/ and verified locally (--verify / --verify-update-json OK; VERSION
-  commit=05fe3f8). Release set 9 assets = 7 uploaded + 2 auto; tern-update.json
-  last. uiux26 remains latest published (device partial: update PASS;
-  T1/T3/T7/UX-W/UX-Z PASS; T4/T5 FAIL — fixed here); uiux26 hashes unchanged.
+  commit=05fe3f8). Anonymous latest/download URLs/hashes, SHA256SUMS, source
+  HEAD and GitHub asset digests verified; CI green at be0aa25: uiux27 run
+  50546897038, main run 50546895021 (both success 2026-12-19T22:18Z). Release
+  set 9 assets = 7 uploaded + 2 auto; tern-update.json last. Device validation
+  (Task-80, verification/uiux27-update-20261219/report.md) ALL PASS: old-updater
+  uiux25→uiux27 update PASS; T4 cleanup PASS (cleaned legacy update leftovers: 1;
+  app.zip absent; no parts/full/old); T5 SOURCE promotion PASS (promoted
+  SOURCE-full.txt for tern-tv-beta-20261229-uiux27; app/b/SOURCE.txt +
+  SOURCE-full.txt = uiux27 full; viewer uiux27 full; base SOURCE uiux18);
+  T1 mono/T3/T7/UX-W/UX-Z spot PASS; final state restored (five hashes OK;
+  watch 174 s; ES active brightness 204; no processes). uiux26 remains previous
+  published release with historical partial record (T4/T5 FAIL — fixed here);
+  no full uiux26 device PASS; uiux26 hashes unchanged.
   §6 Beyond IPTV/radio deferred (no radio source; radio-stations.m3u
   untracked/not committed); §5 new functions not implemented except UX-Z
   rollback toast. See README What changed in uiux27, docs/uiux27-release.md,
