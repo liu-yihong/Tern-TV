@@ -5,30 +5,32 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261225-uiux23-full.zip and ...-lean.zip (uiux23 release-prepared example; uiux22 is the latest published build). The build id is
+  e.g. tern-tv-beta-20261225-uiux23-full.zip and ...-lean.zip (uiux23 release; uiux22 is the previous published build). The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX23 RELEASE PREPARED — awaiting publication (not yet published; no uiux23
-  CI/device claim): version 2026.12.25 / uiux23 / seq 23, min_seq 18, final build
-  commit 45d7970, build id tern-tv-beta-20261225-uiux23, target tag uiux23 (not
-  created yet). Fixes the two uiux22 device FAILs: battery row missing (bootinfo
-  reads each power-supply node's capacity/status only when type=Battery; legacy
-  fallback kept; 95% · 未充电 test) and SOURCE still Variant: lean
-  (About.license_text runtime fallback to HOME/SOURCE.txt when edition full and
-  HOME variant full; selfupdate.sh full-copy retained). 510 tests OK (13 skipped);
-  tv.lua 2,400 lines; 21 modules; SPDX 96/74; glyphs 974/974/6588. Final full
-  (290 payload files, 27,737,640 B, sha256 43161e49…8220) and lean (120 files,
-  3,887,230 B, sha256 58aad802…f7d7) zips, tern-update.json (897 B, sha256
-  51b1eba6…15bf) and SHA256SUMS (2,452 B, sha256 916b215c…a293; six
-  tern-update lines, current 51b1eba6) are in release/ and verified locally
-  (--verify / --verify-update-json OK). Release set 9 assets = 7 uploaded + 2 auto;
-  tern-update.json last. uiux22 remains the latest published release; no uiux23
-  release/tag/published URL/CI/device PASS claimed. Evidence:
-  verification/uiux22-update-20261219/report.md; see README What changed in
-  uiux23, docs/uiux23-release.md and CHANGELOG.md.
+  UIUX23 PUBLISHED 2026-12-19T17:06:27Z (release 489277089; tag uiux23 = 8f28200;
+  build commit 45d7970; not draft/prerelease; latest; 9 assets = 7 uploaded +
+  2 auto; tern-update.json last): final full (290 payload files, 27,737,640 B,
+  sha256 43161e49…8220) and lean (120 files, 3,887,230 B, sha256 58aad802…f7d7)
+  zips, tern-update.json (897 B, sha256 51b1eba6…15bf) and SHA256SUMS (2,452 B,
+  sha256 916b215c…a293; six tern-update lines, current 51b1eba6) are in
+  release/ and verified locally (--verify / --verify-update-json OK). Anonymous
+  latest/download URLs/hashes, source HEAD and GitHub asset digests verified;
+  GitHub Actions Tests green at 8f28200 (uiux23 run 50515080450, main run
+  50515078438; both success 2026-12-19T17:06Z). Fixes the 8 uiux21/uiux22 device
+  defects and the two uiux22 FAIL follow-ups: battery row missing (per-node
+  type=Battery read; legacy fallback; 95% · 未充电 test) and SOURCE still
+  Variant: lean (About.license_text runtime fallback to HOME/SOURCE.txt when
+  edition full and HOME variant full; selfupdate.sh full-copy retained). 510
+  tests OK (13 skipped); tv.lua 2,400 lines; 21 modules; SPDX 96/74; glyphs
+  974/974/6588. Device validation PASS (2026-12-19): real uiux22→uiux23 update PASS;
+  battery 91% · 未充电 PASS; SOURCE Variant: full PASS; all spot regressions PASS.
+  uiux22 (seq 22) is the previous published
+  release. Evidence: verification/uiux22-update-20261219/report.md; see README
+  What changed in uiux23, docs/uiux23-release.md and CHANGELOG.md.
 
   UIUX22 PUBLISHED 2026-12-19T16:47:05Z (release 489262205; tag uiux22 = 84237a0;
   build commit b5d5eeb; not draft/prerelease; latest; 9 assets = 7 uploaded +
@@ -46,7 +48,7 @@ BUILD NAME
   README/SPDX; not shipped). 510 tests OK (13 skipped); tv.lua 2,400 lines;
   21 modules; SPDX 96/74; glyphs 974/974/6588. Device validation (2026-12-19): real uiux21→uiux22 update PASS;
   defect checks 6 PASS / 2 FAIL (battery row missing; SOURCE Variant: lean);
-  fixed in uiux23 (release prepared — awaiting publication). uiux21
+  fixed in uiux23. uiux21
   (seq 21) is the previous published release. Evidence:
   verification/uiux21-update-20261219/report.md and
   verification/launch-about-mute-20261219/report.md; see README What changed
