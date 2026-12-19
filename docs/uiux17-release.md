@@ -1,7 +1,7 @@
 # Tern TV uiux17 — renderer split release (2026-12-19)
 
 **Build:** `tern-tv-beta-20261219-uiux17` — `Tern TV 2026.12.19 (uiux17)`, supersedes uiux16.
-**Release status (2026-12-19): release prepared — not yet published.** Tag [`uiux17`](https://github.com/liu-yihong/Tern-TV/releases/tag/uiux17); at the time of writing `uiux16` remains the only published release. The prepared release has 8 assets: 6 uploaded (full zip, lean zip, the reused old-name source archive, `SHA256SUMS`, two zip `.sha256` sidecars) plus GitHub's 2 auto-generated source archives. Publication, anonymous download links and the uiux17 GitHub Actions run are to be verified after push; no uiux17 CI run ID or published status is claimed here.
+**Release status: PUBLISHED 2026-12-19T05:04:30Z.** The [uiux17 release](https://github.com/liu-yihong/Tern-TV/releases/tag/uiux17) is live — not a draft or prerelease, and the latest release. It has 8 assets: 6 uploaded (full zip, lean zip, the reused old-name source archive, `SHA256SUMS` 706 B, two zip `.sha256` sidecars 104 B each) plus GitHub's 2 auto-generated source archives. Anonymous `releases/latest/download/…` URLs for the full zip, lean zip, source archive and `SHA256SUMS` were verified HTTP 200; the downloaded full and lean zips matched their SHA-256 values and the GitHub asset digests. GitHub Actions `Tests` is green at commit `1ed726e`: `uiux17` branch run [50446746355](https://github.com/liu-yihong/Tern-TV/actions/runs/50446746355) and `main` run [50446744970](https://github.com/liu-yihong/Tern-TV/actions/runs/50446744970) (both success, 2026-12-19T05:04Z). These documentation updates are a post-release commit on `main`; no CI run for that docs commit is claimed here.
 **Contents:** full + lean zips; the same code as the `8237f1b` renderer split plus version/release docs and test cleanups. No feature or UX change is intended: all AUDIT-5 fixes and the hardware-decode behaviour are unchanged from uiux16.
 
 ## Release artifacts
@@ -12,7 +12,7 @@
 | `tern-tv-beta-20261219-uiux17-lean.zip` | lean build, 99 payload files, no `gate3a-mpv` | 3,752,144 B | `a8ff22e6a33166c801f4b7f4b31df8fa8ca4edcf1a7234e07aeb2b0fba893a58` |
 | `tern-tv-beta-20261218-uiux16-source.tar` | source archive: identical uiux16 bytes reused under the original uiux16 filename | 281,842,225 B | `0fee7eee1634a1905d608d217188e0f9f10f5c4839d5d2004ef3ee4fae30a3d2` |
 
-`SHA256SUMS` lists the six zip entries (20261217, 20261215, uiux16 full/lean, uiux17 full/lean) plus the shared source archive; the two zip `.sha256` sidecars are attached. The source `.sha256` sidecar remains the committed `release/tern-tv-beta-20261218-uiux16-source.tar.sha256` (no new-named source tar or sidecar). The zips were built before the final hash/status tables were written (docs-only delta after the build); the zip/source bytes and hashes above are final and unchanged by later repository-only documentation edits.
+`SHA256SUMS` (706 B) lists the six zip entries (20261217, 20261215, uiux16 full/lean, uiux17 full/lean) plus the shared source archive; the two zip `.sha256` sidecars (104 B each) are attached. The source `.sha256` sidecar remains the committed `release/tern-tv-beta-20261218-uiux16-source.tar.sha256` (no new-named source tar or sidecar). The zips were built before the final hash/status tables were written (docs-only delta after the build); the zip/source bytes and hashes above are final and unchanged by later repository-only documentation edits.
 
 ## What changed vs uiux16
 
@@ -24,7 +24,7 @@
 
 ## Source archive / licences
 
-The hardware bundle and all third-party source inputs are unchanged from uiux16. Therefore uiux17 reuses the **identical source archive bytes** — filename `tern-tv-beta-20261218-uiux16-source.tar`, 281,842,225 B, sha256 `0fee7eee1634a1905d608d217188e0f9f10f5c4839d5d2004ef3ee4fae30a3d2` — under the original uiux16 filename, to be attached to the uiux17 release as well as uiux16 (release prepared; publication to be verified after push). Both uiux16 and uiux17 zips' `SOURCE.txt` point at `releases/latest/download/tern-tv-beta-20261218-uiux16-source.tar`, which keeps resolving after uiux17 becomes latest. The full variant keeps the same runtime licence texts and LIBRARIES.tsv (0 MISSING); the lean variant still ships no third-party GPL binaries.
+The hardware bundle and all third-party source inputs are unchanged from uiux16. Therefore uiux17 reuses the **identical source archive bytes** — filename `tern-tv-beta-20261218-uiux16-source.tar`, 281,842,225 B, sha256 `0fee7eee1634a1905d608d217188e0f9f10f5c4839d5d2004ef3ee4fae30a3d2` — under the original uiux16 filename, attached to the uiux17 release as well as uiux16; the anonymous `releases/latest/download/tern-tv-beta-20261218-uiux16-source.tar` URL was verified HTTP 200 (HEAD length 281,842,225 B). Both uiux16 and uiux17 zips' `SOURCE.txt` point at `releases/latest/download/tern-tv-beta-20261218-uiux16-source.tar`, which resolves now that uiux17 is the latest release. The full variant keeps the same runtime licence texts and LIBRARIES.tsv (0 MISSING); the lean variant still ships no third-party GPL binaries.
 
 ## Device smoke (NGP45HT)
 
@@ -44,4 +44,4 @@ The hardware bundle and all third-party source inputs are unchanged from uiux16.
 - Full suite: 407 tests, OK (6 skipped) on Windows; the tree was tested before the release build (including the renderer-factory construction tests and the JIT spy `recursive=true` guard).
 - 65-state snapshot matrix (before vs after split): equal after HH:MM normalisation; `verification/tv-refactor-20261218/`.
 - `tools/add_spdx_headers.py --check`: OK, 76 covered files.
-- Release status: prepared for tag `uiux17`; publication, anonymous download links and the uiux17 GitHub Actions run are to be verified after push (no uiux17 CI run ID is claimed here).
+- Release status: **PUBLISHED 2026-12-19T05:04:30Z** — tag `uiux17`, not a draft or prerelease (latest release); 8 assets = 6 uploaded + 2 auto source archives; anonymous `releases/latest/download/…` URLs were verified HTTP 200 and the full/lean downloads matched their SHA-256 values and GitHub asset digests. GitHub Actions `Tests` is green at `1ed726e`: `uiux17` branch run [50446746355](https://github.com/liu-yihong/Tern-TV/actions/runs/50446746355) and `main` run [50446744970](https://github.com/liu-yihong/Tern-TV/actions/runs/50446744970) (2026-12-19T05:04Z). These docs updates are a post-release commit on `main`; no CI run for it is claimed here.

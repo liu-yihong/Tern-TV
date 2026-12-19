@@ -1,19 +1,8 @@
-<!--
-Paste-ready GitHub Release body for tag uiux17
-(https://github.com/liu-yihong/Tern-TV/releases/tag/uiux17), prepared 2026-12-19.
-Create/publish the uiux17 release from tag uiux17 after pushing: upload the 6
-assets (full zip, lean zip, tern-tv-beta-20261218-uiux16-source.tar, SHA256SUMS,
-two zip .sha256 sidecars; GitHub adds 2 auto-generated source archives = 8
-assets in total), then paste this file as the release body. Release status is
-prepared — publication and the uiux17 GitHub Actions run are to be verified
-after push. All download links below are tag-pinned to uiux17.
--->
-
 # Tern TV beta 2026-12-19 — uiux17: renderer split (full + lean)
 
 **Build:** `uiux17` (`Tern TV 2026.12.19 (uiux17)`), supersedes uiux16.
 
-**Release status (2026-12-19): release prepared — not yet published.** Tag [`uiux17`](https://github.com/liu-yihong/Tern-TV/releases/tag/uiux17). The release has 8 assets: 6 uploaded — the full zip, lean zip, the reused source archive, `SHA256SUMS` and the two zip `.sha256` sidecars — plus GitHub's 2 auto-generated source archives. Publication, the anonymous download links and the uiux17 GitHub Actions run are to be verified after push; no uiux17 CI run ID or published status is claimed here. The zip/source bytes and hashes below are final and do not change with later repository-only documentation edits.
+**Release status: PUBLISHED 2026-12-19T05:04:30Z.** Tag [`uiux17`](https://github.com/liu-yihong/Tern-TV/releases/tag/uiux17) — not a draft or prerelease; this is the latest release. The release has 8 assets: 6 uploaded — the full zip, lean zip, the reused source archive, `SHA256SUMS` (706 B) and the two zip `.sha256` sidecars (104 B each) — plus GitHub's 2 auto-generated source archives. Anonymous `releases/latest/download/…` URLs for the full zip, lean zip, source archive and `SHA256SUMS` were verified HTTP 200; the downloaded full and lean zips matched their SHA-256 values and the GitHub asset digests. GitHub Actions `Tests` is green at commit `1ed726e`: `uiux17` branch run [50446746355](https://github.com/liu-yihong/Tern-TV/actions/runs/50446746355) and `main` run [50446744970](https://github.com/liu-yihong/Tern-TV/actions/runs/50446744970) (both success, 2026-12-19T05:04Z). These documentation updates are a post-release commit on `main`; no CI run for that docs commit is claimed here. The zip/source bytes and hashes below are final and do not change with later repository-only documentation edits.
 
 ## Downloads
 
@@ -23,7 +12,7 @@ after push. All download links below are tag-pinned to uiux17.
 | [`tern-tv-beta-20261219-uiux17-lean.zip`](https://github.com/liu-yihong/Tern-TV/releases/download/uiux17/tern-tv-beta-20261219-uiux17-lean.zip) | lean build, 99 payload files, no `gate3a-mpv`; hardware decode shows 不可用 | 3,752,144 B | `a8ff22e6a33166c801f4b7f4b31df8fa8ca4edcf1a7234e07aeb2b0fba893a58` |
 | [`tern-tv-beta-20261218-uiux16-source.tar`](https://github.com/liu-yihong/Tern-TV/releases/download/uiux17/tern-tv-beta-20261218-uiux16-source.tar) | companion source archive — identical uiux16 bytes reused under the original uiux16 filename | 281,842,225 B | `0fee7eee1634a1905d608d217188e0f9f10f5c4839d5d2004ef3ee4fae30a3d2` |
 
-[`SHA256SUMS`](https://github.com/liu-yihong/Tern-TV/releases/download/uiux17/SHA256SUMS) and the two zip `.sha256` sidecars ([full](https://github.com/liu-yihong/Tern-TV/releases/download/uiux17/tern-tv-beta-20261219-uiux17-full.zip.sha256), [lean](https://github.com/liu-yihong/Tern-TV/releases/download/uiux17/tern-tv-beta-20261219-uiux17-lean.zip.sha256)) are attached as well; `SHA256SUMS` lists the six zip entries plus the shared source archive. The source archive is the unchanged uiux16 archive bytes, reused under its original filename and attached to the uiux17 release as well as uiux16; there is no new-named source tar or source sidecar. This keeps the `releases/latest/download/tern-tv-beta-20261218-uiux16-source.tar` URL in both releases' `SOURCE.txt` resolving after uiux17 becomes latest.
+[`SHA256SUMS`](https://github.com/liu-yihong/Tern-TV/releases/download/uiux17/SHA256SUMS) (706 B) and the two zip `.sha256` sidecars ([full](https://github.com/liu-yihong/Tern-TV/releases/download/uiux17/tern-tv-beta-20261219-uiux17-full.zip.sha256), [lean](https://github.com/liu-yihong/Tern-TV/releases/download/uiux17/tern-tv-beta-20261219-uiux17-lean.zip.sha256)) (104 B each) are attached as well; `SHA256SUMS` lists the six zip entries plus the shared source archive. The source archive is the unchanged uiux16 archive bytes, reused under its original filename and attached to the uiux17 release as well as uiux16; there is no new-named source tar or source sidecar. The `releases/latest/download/tern-tv-beta-20261218-uiux16-source.tar` URL in both releases' `SOURCE.txt` resolves (anonymous HTTP 200; HEAD length 281,842,225 B).
 
 **Base:** `uiux16` (`Tern TV 2026.12.18`) — the same app code plus the renderer split; hardware bundle, runtime licence texts and third-party source inputs are unchanged. Hardware decode remains opt-in and default OFF. The repository copies are [`release/tern-tv-beta-20261219-uiux17.release-notes.md`](https://github.com/liu-yihong/Tern-TV/blob/main/release/tern-tv-beta-20261219-uiux17.release-notes.md) and [`docs/uiux17-release.md`](https://github.com/liu-yihong/Tern-TV/blob/main/docs/uiux17-release.md).
 
