@@ -372,9 +372,10 @@ function M.new(env)
   function api.on_started()
     local cb = current_build_id()
     local trial = read_file(APPS .. "/trial")
+    local trial_match = false
     if trial then
       local first = trial:match("^([^\r\n]+)")
-      if first == cb then os.remove(APPS .. "/trial") end
+      if first == cb then trial_match = true; os.remove(APPS .. "/trial") end
     end
     local rb = read_file(APPS .. "/rolled_back")
     local rolled = false
@@ -390,7 +391,11 @@ function M.new(env)
       os.remove(SU .. "/resume_once")
       if not rolled then
         local build = ro:match("build=([^\r\n]+)")
-        if (not build) or build == cb then
+        -- The previous build writes its own VERSION build id into resume_once
+        -- (uiux18 wrote ...uiux18 here).  A freshly trialled copy must honor it:
+        -- the build string is the *old* copy, not the one now running.  Without
+        -- a matching trial (a stray old file) keep the build guard.
+        if (not build) or build == cb or trial_match then
           local key = ro:match("key=([^\r\n]+)")
           local group = ro:match("group=([^\r\n]+)")
           local line = tonumber(ro:match("line=(%d+)")) or 1
