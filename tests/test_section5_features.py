@@ -15,19 +15,19 @@ from lua_harness import DEFAULT_PLAYLIST, lua_to_py  # noqa: E402
 from test_audit import AuditTestCase, FAST, plain  # noqa: E402
 from test_selfupdate_lua import app_build, app_version, su  # noqa: E402
 
-CUR_ID = "tern-tv-beta-20270102-uiux31"
-VERSION = ("build=%s\nseq=31\nversion=2027.01.02\nlabel=uiux31\n" % CUR_ID)
+CUR_ID = "tern-tv-beta-20270103-uiux32"
+VERSION = ("build=%s\nseq=32\nversion=2027.01.03\nlabel=uiux32\n" % CUR_ID)
 NOTES = ["修复旧更新残留", "新增 What's New"]
 
 
-def _update_info(notes=None, build=None, label="uiux31"):
+def _update_info(notes=None, build=None, label="uiux32"):
     if notes is None:
         notes = NOTES
     info = {
         "schema": 1,
         "build": build or CUR_ID,
-        "seq": 31,
-        "version": "2027.01.02",
+        "seq": 32,
+        "version": "2027.01.03",
         "label": label,
         "published": "2026-12-19T18:00:00Z",
         "min_seq": 18,
@@ -54,7 +54,7 @@ class TestSection5WhatsNewApi(AuditTestCase):
         h = self._boot_notes()
         wn = lua_to_py(h.eval("require('testapi').get().SelfUpdate.whats_new()"))
         self.assertEqual(str(wn["build"]), CUR_ID)
-        self.assertEqual(str(wn["label"]), "uiux31")
+        self.assertEqual(str(wn["label"]), "uiux32")
         self.assertEqual([str(x) for x in wn["notes"]], NOTES)
         h.cleanup()
         other = self._boot_notes(build="tern-tv-beta-20261228-uiux26")
@@ -68,7 +68,7 @@ class TestSection5WhatsNewApi(AuditTestCase):
         h.cleanup()
         no_notes = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
             "VERSION": VERSION,
-            ".selfupdate/update.json": json.dumps({"schema": 1, "build": CUR_ID, "label": "uiux31"}),
+            ".selfupdate/update.json": json.dumps({"schema": 1, "build": CUR_ID, "label": "uiux32"}),
         })
         self.assertIsNone(no_notes.eval("require('testapi').get().SelfUpdate.whats_new()"))
         no_notes.cleanup()
@@ -94,7 +94,7 @@ class TestSection5WhatsNewApi(AuditTestCase):
         self.assertTrue(s["dialog"])
         self.assertEqual(s["phase"], "whats_new")
         self.assertIn("更新内容", s["title"])
-        self.assertIn("uiux31", s["title"])
+        self.assertIn("uiux32", s["title"])
         self.assertEqual([str(x) for x in s["lines"]], NOTES)
         self.assertEqual([str(x) for x in s["buttons"]], ["关闭"])
         self.assertEqual(int(s["index"]), 1)

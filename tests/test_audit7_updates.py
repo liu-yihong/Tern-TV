@@ -243,8 +243,15 @@ class TestAudit7U7SlotNotes(AuditTestCase):
         })
         self.assertTrue(su(h)["dialog"])
         self.assertEqual([str(x) for x in su(h)["lines"]], SLOT_NOTES)
-        self.assertFalse(h.home_exists("WHATS_NEW.json"))
+        self.assertTrue(h.home_exists("WHATS_NEW.json"),
+                        "old-updater transition snapshots current notes into the running slot")
         self.assertTrue(h.home_exists(".selfupdate/whats_new_seen"))
+        # A newer check overwriting update.json must not erase About -> Y now.
+        h.write_home(".selfupdate/update.json",
+                     _info("tern-tv-beta-20270103-uiux32", NEWER_NOTES, label="uiux32"))
+        wn = lua_to_py(h.eval("require('testapi').get().SelfUpdate.whats_new()"))
+        self.assertEqual([str(x) for x in wn["notes"]], SLOT_NOTES)
+        self.assertTrue(bool(h.eval("require('testapi').get().SelfUpdate.show_whats_new()")))
 
 
 if __name__ == "__main__":

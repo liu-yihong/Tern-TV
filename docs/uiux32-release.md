@@ -1,0 +1,38 @@
+# uiux32 — keep What's New after an old-updater transition — release record (pre-build)
+
+**Status: uiux32 pre-build — not yet built or published; no uiux32 zips, hashes, release notes build, tag, CI run or device validation exists yet.** uiux31 remains the latest published release: [uiux31](https://github.com/liu-yihong/Tern-TV/releases/tag/uiux31) — release **489638513**, PUBLISHED **2026-12-20T02:24:58Z**, tag `uiux31` = `fa11c40`, build commit `456f066`; final hashes unchanged; **device validation PARTIAL (Task-106): update/What's New/U6/U1/U5/U2/smoke PASS; U7 FAIL on the uiux30→uiux31 old-updater transition; physical volume buttons not pressable; state restored**. uiux30 remains previous published (release 489620297; 2026-12-20T01:49:32Z; tag `uiux30` = `1a357c1`; build `b095fc1`; device ALL PASS Task-97).
+
+**Target:** `Tern TV 2027.01.03 (uiux32)` — `Config.APP_VERSION = 2027.01.03`, `APP_BUILD = uiux32`, `Config.APP_SEQ = 32`, **`min_seq` stays 18**, build id **`tern-tv-beta-20270103-uiux32`**. Config bump is in the working tree; final build commit/tag `uiux32` not created yet. **Audit:** [AUDIT-7.md](../AUDIT-7.md); [audit7-remediation.md](audit7-remediation.md); uiux31 device evidence: `verification/uiux31-update-20261220/report.md` (git-ignored). **Tests:** **664 tests, OK (22 skipped on Windows)**; SPDX check OK — **all 108 covered files**; 21 application source modules; `src/tv.lua` 2,400 lines; glyphs 974/974/6588. **No uiux32 hashes/tag/CI/device claim.**
+
+**User-facing notes (`notes_zh`, 3 lines — pre-build; also used in available dialog, What's New and About Y):**
+
+1. `退出动画更顺，关于页提示更统一。`
+2. `更新中途退出更安全，更新内容可随时回看。`
+3. `若更新时仍提示更新未完成，重启即可。`
+
+Notes follow [release-notes-style.md](release-notes-style.md) (≤3 lines, ~≤30 chars, user impact, old-updater reassurance when relevant).
+
+## What changed vs uiux31 — U7 bootstrap fix (one-transition gap)
+
+- **Device finding (uiux31, Task-106):** the real uiux30→uiux31 update was staged by **uiux30's old stage-app**, which predates uiux31's slot-notes copy. So `app/b/WHATS_NEW.json` did not exist after that update. `whats_new()` initially fell back to `.selfupdate/update.json` and showed notes, but when a **fake newer `update.json`** (uiux32 notes) replaced it, About → `查看更新内容：Y` disappeared. **U7 FAIL on the old-updater transition** — the uiux31 stage-app copy itself worked in the real stage flow.
+- **uiux32 fix (`src/selfupdate.lua`):** `on_started()` calls new `migrate_slot_whats_new()` **before** newer checks. If `Config.APP_DIR/WHATS_NEW.json` is missing and `.selfupdate/update.json` contains notes for the current build (`whats_new_from` validates build + notes), it snapshots the raw `update.json` into `APP_DIR/WHATS_NEW.json` with `Util.write_atomic` and logs `saved slot whats new for <build>`. The uiux31+ `stage-app` copy remains; the bootstrap closes the gap when the updater installing the new build is older.
+- **Tests:** `tests/test_audit7_updates.py` old-updater transition now asserts `WHATS_NEW.json` is written; after a fake newer `update.json` overwrites it, `whats_new()` still returns the slot notes and `show_whats_new()` works; 14 U7 tests OK. `tests/test_selfupdate_lua.py` / `test_section5_features.py` / `test_selfupdate_release.py` expectations updated for uiux32. **664 tests, OK (22 skipped on Windows)** — full suite verified locally; SPDX 108 covered.
+- **Scope:** U7 bootstrap fix + version bump/tests/docs only; no UIUX changes vs uiux31 (U1/U6 and U2/U5/U7 stage-copy behaviour unchanged).
+
+## Context — all AUDIT-7 U1–U7 in uiux31, device PARTIAL
+
+- **uiux31 device (Task-106) — PARTIAL:** update PASS (clean uiux30 app/a → uiux31 app/b; ready/立即重启; no false error), What's New 3 notes PASS, U6 footer PASS, U1 DOS386 visible wipe PASS (one intermediate wipe frame sampled; no flat-blue), U5 async cleanup + responsiveness PASS (128.5 MB dummy old bundle removed; logs), U2 real `.staged`/`.ready` flow PASS, smoke PASS; **U7 FAIL on uiux30→uiux31 (bootstrap gap, fixed here)**; physical volume buttons not pressable (no operator; uinput only 90→95→90; no firmware volume daemon identified); state restored; uiux31 app/b installed.
+- **uiux32 re-test planned (pending):** uiux31→uiux32 fixed-updater update; U7 with old-updater transition (`WHATS_NEW.json` present via uiux31 stage-app or uiux32 bootstrap; fake newer `update.json` must not remove About→Y → `更新内容 · uiux32`; second launch no auto notes); U1/U6/U5/U2 spot; physical volume buttons if an operator is available; state restore. Evidence path `verification/uiux32-update-20261220/` or later dated dir (git-ignored). **No uiux32 device result is claimed.**
+- **README/INSTALL caps:** README **56 lines / 4,772 B**, INSTALL **56 lines / 3,476 B** — both stay short and shipped; docs are repo-only and never ship in zips. **Do not add release logs/hashes to README or INSTALL**; history stays in CHANGELOG/docs.
+- **uiux31 remains latest published** (release 489638513; 2026-12-20T02:24:58Z; tag `uiux31` = `fa11c40`; build `456f066`; hashes unchanged; device PARTIAL as above); uiux30 previous published ALL PASS (Task-97); uiux29 previous PASS-with-caveat history; uiux28 partial; uiux27 ALL PASS. **Radio / §6 Beyond IPTV remains deferred; `radio-stations.m3u` untracked/not committed.**
+
+## Pending artifacts / publication (none claimed yet)
+
+- **No uiux32 zip/hash/SHA256SUMS/update.json/tag/CI exists yet.** Planned set is the usual **9 assets = 7 uploaded + 2 auto**: full zip, full `.sha256`, lean zip, lean `.sha256`, `SHA256SUMS`, reused old-name source archive (unchanged uiux16 bytes), and `tern-update.json` uploaded last. README (short) + INSTALL ship; `docs/` does not.
+- **Next:** build uiux32 from the final commit (docs excluded; README ≤16,384 B; INSTALL ≤60 lines), verify zips/update JSON, write final hashes here and in release notes, publication title **`Tern TV beta 2027-01-03 — uiux32: keep What's New after old-updater transition (full + lean)`**, draft release + 7 assets (update last), verify anonymous latest/download URLs/hashes, `SHA256SUMS`, source HEAD and GitHub digests, CI at the release commit, then device validation before flipping to PUBLISHED. **Prepared notes:** [tern-tv-beta-20270103-uiux32.release-notes.md](../release/tern-tv-beta-20270103-uiux32.release-notes.md); prepared body: [GITHUB_RELEASE_DESCRIPTION.md](../release/GITHUB_RELEASE_DESCRIPTION.md).
+
+## Limits / history
+
+- **uiux31 is still the latest published release** (release 489638513; PUBLISHED 2026-12-20T02:24:58Z; tag `uiux31` = `fa11c40`; build `456f066`; **device PARTIAL Task-106: update/What's New/U6/U1/U5/U2/smoke PASS; U7 FAIL on old-updater transition — fixed in uiux32 pre-build; physical volume buttons not pressable; state restored**). uiux30 previous published (ALL PASS Task-97; fixed uiux29 updater validated end-to-end; uiux29 caveat resolved going forward); uiux29 previous PASS-with-caveat history; uiux28 partial; uiux27 ALL PASS history.
+- **No uiux32 hashes/tag/release/published URL/CI/device claim.** `radio-stations.m3u` untracked; §6 radio deferred; optional issue QR not implemented; no new third-party/licence/bundle/source change; README/INSTALL are short shipped pages and must not receive release logs; docs are repo-only.
+- Audit record: [AUDIT-7.md](../AUDIT-7.md), [audit7-evidence](../audit7-evidence/), [audit7-ui-evidence.png](../audit7-ui-evidence.png); map: [audit7-remediation.md](audit7-remediation.md); uiux31 record: [uiux31-release.md](uiux31-release.md); uiux30: [uiux30-release.md](uiux30-release.md); updater: [selfupdate.md](selfupdate.md); release artifacts: [release/README.md](../release/README.md).

@@ -270,6 +270,20 @@ function M.new(env)
     return whats_new_from(read_file(SU .. "/update.json"))
   end
 
+  -- AUDIT-7 U7 bootstrap: updaters up to uiux30 do not copy WHATS_NEW.json into
+  -- the new slot.  Snapshot the matching update.json into the running copy on
+  -- first start, before a newer check can overwrite it.  (uiux31+ stage-app
+  -- already writes the slot copy; this closes the one-transition gap.)
+  local function migrate_slot_whats_new()
+    local app = tostring(Config.APP_DIR or Config.HOME):gsub("/+$", "")
+    if Util.file_exists(app .. "/WHATS_NEW.json") then return end
+    local raw = read_file(SU .. "/update.json")
+    if not whats_new_from(raw) then return end
+    if Util.write_atomic(app .. "/WHATS_NEW.json", raw) then
+      su_log("saved slot whats new for " .. tostring(Config.APP_BUILD or ""))
+    end
+  end
+
   local function whats_new_already_seen(cb)
     for l in (read_file(SU .. "/whats_new_seen") or ""):gmatch("[^\r\n]+") do
       if l:match("^%s*(.-)%s*$") == cb then return true end
@@ -541,6 +555,7 @@ function M.new(env)
   function api.on_started()
     local cb = current_build_id()
     migrate_full_source(cb)
+    migrate_slot_whats_new()
     local trial = read_file(APPS .. "/trial")
     local trial_match = false
     if trial then

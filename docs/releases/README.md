@@ -1,6 +1,6 @@
 # Tern TV — releases and history
 
-**Latest published: uiux30 — Tern TV 2027.01.01, published 2026-12-20T01:49:32Z.** See the [uiux30 release record](../uiux30-release.md), [uiux30 release notes](../../release/tern-tv-beta-20270101-uiux30.release-notes.md), and [CHANGELOG.md](../../CHANGELOG.md). **Next: [uiux31 release prepared](../uiux31-release.md) — Tern TV 2027.01.02 (AUDIT-7 remediation U1–U7); final artifacts/hashes are verified locally, but it is not yet published and no tag/CI/device claim is made; [prepared notes](../../release/tern-tv-beta-20270102-uiux31.release-notes.md).** Download builds from [GitHub Releases](https://github.com/liu-yihong/Tern-TV/releases).
+**Latest published: uiux31 — Tern TV 2027.01.02 (AUDIT-7 U1–U7), published 2026-12-20T02:24:58Z (release 489638513; tag `uiux31` = `fa11c40`); device validation PARTIAL (Task-106: update/What's New/U6/U1/U5/U2/smoke PASS; U7 FAIL on the old-updater transition; physical volume buttons not pressable; state restored).** See the [uiux31 release record](../uiux31-release.md), [uiux31 release notes](../../release/tern-tv-beta-20270102-uiux31.release-notes.md), and [CHANGELOG.md](../../CHANGELOG.md). **Up next: [uiux32 pre-build](../uiux32-release.md) — Tern TV 2027.01.03 (U7 bootstrap fix), not yet built or published; [prepared notes](../../release/tern-tv-beta-20270103-uiux32.release-notes.md).** **uiux30 is the previous published release (2027.01.01, published 2026-12-20T01:49:32Z).** Download builds from [GitHub Releases](https://github.com/liu-yihong/Tern-TV/releases).
 
 This folder keeps the long-form release history that used to fill the repo-root README:
 
@@ -11,7 +11,8 @@ This folder keeps the long-form release history that used to fill the repo-root 
 
 Newest first. Each record contains artifacts, hashes, what changed, verification and device status at that release.
 
-- **uiux31** — 2027-01-02, release prepared — awaiting publication (AUDIT-7 U1–U7; final build `456f066`; not yet published): [record](../uiux31-release.md) · [prepared notes](../../release/tern-tv-beta-20270102-uiux31.release-notes.md) · full 236 / 27,477,137 B / `aab2fba8…7aff`; lean 66 / 3,626,857 B / `e48bb297…0aec`; update 940 B / `0b449a06…ce6c`; `SHA256SUMS` 4,780 B / `2af4781b…2610`
+- **uiux32** — pre-build, target 2027-01-03 (U7 bootstrap after uiux31 device PARTIAL; not yet built or published): [record](../uiux32-release.md) · [prepared notes](../../release/tern-tv-beta-20270103-uiux32.release-notes.md)
+- **uiux31** — 2027-01-02, PUBLISHED 2026-12-20T02:24:58Z, release 489638513, tag `uiux31` = `fa11c40` (AUDIT-7 U1–U7; build commit `456f066`; **device PARTIAL Task-106 — update/What's New/U6/U1/U5/U2/smoke PASS; U7 FAIL on old-updater transition, fixed uiux32; physical volume buttons not pressable; state restored**): [record](../uiux31-release.md) · [notes](../../release/tern-tv-beta-20270102-uiux31.release-notes.md) · full 236 / 27,477,137 B / `aab2fba8…7aff`; lean 66 / 3,626,857 B / `e48bb297…0aec`; update 940 B / `0b449a06…ce6c`; `SHA256SUMS` 4,780 B / `2af4781b…2610`
 - **uiux30** — 2027-01-01, published 2026-12-20T01:49:32Z: [record](../uiux30-release.md) · [notes](../../release/tern-tv-beta-20270101-uiux30.release-notes.md)
 - **uiux29** — 2026-12-31, published 2026-12-20T01:12:30Z: [record](../uiux29-release.md) · [notes](../../release/tern-tv-beta-20261231-uiux29.release-notes.md)
 - **uiux28** — 2026-12-30, published 2026-12-20T00:50:16Z: [record](../uiux28-release.md) · [notes](../../release/tern-tv-beta-20261230-uiux28.release-notes.md)
@@ -32,8 +33,9 @@ Earlier notes (uiux16 and before) are in [release/](../../release/) and the full
 ## Related records
 
 - [docs/audit6-remediation.md](../audit6-remediation.md) — AUDIT-6 remediation map
-- [docs/uiux31-release.md](../uiux31-release.md) — uiux31 release prepared record (next release)
-- [docs/uiux30-release.md](../uiux30-release.md) — latest published release record
+- [docs/uiux32-release.md](../uiux32-release.md) — uiux32 pre-build record (next release)
+- [docs/uiux31-release.md](../uiux31-release.md) — uiux31 published release record (latest published; device PARTIAL)
+- [docs/uiux30-release.md](../uiux30-release.md) — uiux30 previous published release record
 - [docs/audit7-remediation.md](../audit7-remediation.md) — AUDIT-7 remediation map (U1–U7)
 - [release/README.md](../../release/README.md) — release artifacts and current publish state
 - [CHANGELOG.md](../../CHANGELOG.md) — all changes, newest first
