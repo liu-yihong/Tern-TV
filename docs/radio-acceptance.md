@@ -1,6 +1,6 @@
 # Tern TV — radio acceptance corpus (radio-mode follow-up)
 
-**Scope: acceptance corpus + fixtures; radio mode is now implemented for uiux33 pre-build (not yet built or published).** `radio-acceptance.m3u` is a link-only acceptance corpus that defines the radio-mode test baseline. It is not shipped in release zips and does not replace the original `radio-stations.m3u`. **No radio-mode UX/device result is claimed here:** the stream-level device probe is PASS; the app-level radio acceptance checklist in §4 is still to run against the uiux33 radio mode. See [radio-mode.md](radio-mode.md) for the implemented source convention, screen, metadata, hints/cards and list wording.
+**Scope: acceptance corpus + fixtures; radio mode is implemented in uiux33 (final artifacts built, release prepared — awaiting publication).** `radio-acceptance.m3u` is a link-only acceptance corpus that defines the radio-mode test baseline. It is not shipped in release zips and does not replace the original `radio-stations.m3u`. **No radio-mode UX/device result is claimed here:** the stream-level device probe is PASS; the app-level radio acceptance checklist in §4 is still to run against the uiux33 radio mode. See [radio-mode.md](radio-mode.md) for the implemented source convention, screen, metadata, hints/cards and list wording.
 
 **Artifacts**
 
@@ -11,10 +11,10 @@
 
 ## 1. Purpose and scope
 
-- Build a **stable acceptance corpus BEFORE app features**. Radio mode is now implemented for **uiux33 pre-build** (filename convention; [radio-mode.md](radio-mode.md)); it must accept this list, expose its groups, play every entry in the expected format, and survive normal navigation without crashing.
+- Build a **stable acceptance corpus BEFORE app features**. Radio mode is now implemented in **uiux33** (release prepared — awaiting publication; filename convention; [radio-mode.md](radio-mode.md)); it must accept this list, expose its groups, play every entry in the expected format, and survive normal navigation without crashing.
 - **Canonical input for the first pass: M3U** (extended M3U; plain TXT line lists are the other canonical/simple input grammar — see the appendix for future adapters). The corpus deliberately spans the stream formats the player must handle.
 - **Stream formats covered:** MP3; AAC-LC; AAC+ (HE-AAC); Ogg Vorbis; Opus (mono and stereo); FLAC (Ogg-FLAC and native FLAC); HLS with AAC-LC; HLS with HE-AAC (including HE-AACv2); M3U and PLS wrappers that resolve to MP3.
-- **Not in scope for this corpus:** recording, EPG, station logos, playlist import beyond M3U/TXT. Radio mode UI (listening screen, now-playing/metadata, hints, cards, list wording) is implemented in **uiux33 pre-build** — documented in [radio-mode.md](radio-mode.md); the corpus itself adds no app code. The playlist-format appendix (§6) is research for future adapters, not a first-pass requirement.
+- **Not in scope for this corpus:** recording, EPG, station logos, playlist import beyond M3U/TXT. Radio mode UI (listening screen, now-playing/metadata, hints, cards, list wording) is implemented in **uiux33** — documented in [radio-mode.md](radio-mode.md); the corpus itself adds no app code. The playlist-format appendix (§6) is research for future adapters, not a first-pass requirement.
 - **`radio-stations.m3u` is the original candidate list and remains untracked/unchanged**; the acceptance list is separate and link-only. No stream audio, station logos or third-party code is copied. The full corpus is in [radio-acceptance.json](../radio-acceptance.json) and [radio-acceptance.m3u](../radio-acceptance.m3u).
 
 ## 2. Corpus summary — 23 entries / 9 groups
@@ -91,7 +91,7 @@ Sources in the last column are the curation provenance (`radio-acceptance.json`)
 - [x] 23/23 curated entries PASS from the handheld network via curl + bundled ffprobe; 6/6 replacements PASS.
 - [x] Device probe left the app/state files unchanged; raw results and report archived (git-ignored).
 - [x] qingting failures documented and excluded; backups documented below.
-- [ ] **App radio-mode acceptance — not run yet. Radio mode is implemented in uiux33 pre-build ([radio-mode.md](radio-mode.md)); do not mark radio mode PASS from the ffprobe probe.**
+- [ ] **App radio-mode acceptance — not run yet. Radio mode is implemented in uiux33 ([radio-mode.md](radio-mode.md)); release prepared — awaiting publication; do not mark radio mode PASS from the ffprobe probe.**
 
 **Radio-mode acceptance checklist for uiux33 (implemented; device run pending):**
 
@@ -118,7 +118,7 @@ Sources in the last column are the curation provenance (`radio-acceptance.json`)
 - [ ] 验收·HLS-HE-AAC: `bbc-ws-hls`, `rtl-hls`, `henan-news-hls`
 - [ ] 验收·包装-M3U-PLS: `rthk1-m3u`, `soma-pls`
 
-**Implemented in uiux33 pre-build (see [radio-mode.md](radio-mode.md); acceptance pending):** dedicated full-screen radio listening screen with station name, ON AIR, `正在播放` and now-playing metadata; waiting fallback; radio list wording; radio hints/cards; radio `电台信息` card; five themes; `曲` glyph. **Not claimed / later:** a station logo or cover-art pipeline (none; no image fetching), lyrics, seek/live recording, separate radio history, explicit radio toggle/source type, playlist adapters beyond M3U/TXT, metadata/language beyond what the stream supplies, and a separate radio sleep/background model. Radio mode reuses the existing listen-only/sleep/volume/pause overlays. The checklist above is the minimum acceptance gate.
+**Implemented in uiux33 (see [radio-mode.md](radio-mode.md); release prepared; acceptance pending):** dedicated full-screen radio listening screen with station name, ON AIR, `正在播放` and now-playing metadata; waiting fallback; radio list wording; radio hints/cards; radio `电台信息` card; five themes; `曲` glyph. **Not claimed / later:** a station logo or cover-art pipeline (none; no image fetching), lyrics, seek/live recording, separate radio history, explicit radio toggle/source type, playlist adapters beyond M3U/TXT, metadata/language beyond what the stream supplies, and a separate radio sleep/background model. Radio mode reuses the existing listen-only/sleep/volume/pause overlays. The checklist above is the minimum acceptance gate.
 
 ## 5. Excluded candidates and backups
 
@@ -212,10 +212,10 @@ Observed shapes and cautions (from the fixtures):
 ## 8. How to use the corpus on device
 
 1. **File:** the curated list is deployed at `/storage/roms/TV/radio-acceptance.m3u` (6,666 B; sha256 `0c48c05a0b9756535d277d28f18ab0f5bf74c85930dd74f027e5238395ac07fe`; same as repo `radio-acceptance.m3u`). Verify with `sha256sum /storage/roms/TV/radio-acceptance.m3u` before testing. The original `/storage/roms/TV/radio-stations.m3u` and `radio-stations.m3u` in the repo remain untouched; do not overwrite them with this list.
-2. **Add/select it:** open Tern TV → **节目源** → **添加节目源** → local path `/storage/roms/TV/radio-acceptance.m3u` (or the on-screen equivalent) → confirm/use. In the uiux33 pre-build/radio mode, choosing this radio-named source enters the full-screen listening view (source filename contains `radio`; see [radio-mode.md](radio-mode.md)). No device/UX acceptance result is claimed yet.
+2. **Add/select it:** open Tern TV → **节目源** → **添加节目源** → local path `/storage/roms/TV/radio-acceptance.m3u` (or the on-screen equivalent) → confirm/use. In uiux33 radio mode (release prepared), choosing this radio-named source enters the full-screen listening view (source filename contains `radio`; see [radio-mode.md](radio-mode.md)). No device/UX acceptance result is claimed yet.
 3. **Check counts:** one source, **23 entries**, **9 groups** with names `验收·MP3` / `验收·AAC-LC` / `验收·AAC+` / `验收·Ogg Vorbis` / `验收·Opus` / `验收·FLAC` / `验收·HLS-AAC-LC` / `验收·HLS-HE-AAC` / `验收·包装-M3U-PLS`; channel names and Chinese labels render; order matches the list.
 4. **Test each entry:** select a group then an entry; wait for buffering; confirm audible audio and the expected format from §2 (developer: logs/diagnostics or a parallel ffprobe on the same handheld network). Tick the per-entry checklist in §4. For HLS entries allow playlist/segment fetch time; for RTHK/SomaFM wrappers confirm the resolved target plays. Record id, timestamp, result and any error; do not mark a failed URL as PASS because it passed on 2026-12-20 — streams can move.
 5. **Probe from the handheld (if reproducing):** the probe harness and raw evidence are in `verification/radio-acceptance-20261220/`: `probe_radio.py` / `probe_radio_extra.py`, `results.json` / `replacements-results.json`, `report.md`, `radio-probe-raw.tar.gz` (git-ignored). `curl` streams hit rc=28 by design after the timeout; PASS is based on real ffprobe audio (`format_name`, `codec_name`, `profile`, `sample_rate`, `channels`, `bit_rate`), not curl exit.
-6. **With uiux33 radio mode:** run §4 from a fresh launch against the radio listening screen, exercise B/back, `↑↓`/`L1/R1` 换台, `←→`/`X` 换地址 (multi-address only), volume keys, listen-only/sleep, switch away/back, and return to TV; record evidence in the change/release record. **Until that run, the only claim is: 23/23 curated stream URLs PASS the 2026-12-20 device ffprobe probe; uiux33 app radio-mode UX is implemented and unit-tested off-device, but not device/UX-accepted.**
+6. **With uiux33 radio mode:** run §4 from a fresh launch against the radio listening screen, exercise B/back, `↑↓`/`L1/R1` 换台, `←→`/`X` 换地址 (multi-address only), volume keys, listen-only/sleep, switch away/back, and return to TV; record evidence in the change/release record. **Until that run, the only claim is: 23/23 curated stream URLs PASS the 2026-12-20 device ffprobe probe; uiux33 app radio-mode UX is implemented and unit-tested off-device, release prepared but not yet published, and not device/UX-accepted.**
 
 **Related:** [radio-acceptance.json](../radio-acceptance.json) · [radio-acceptance.m3u](../radio-acceptance.m3u) · [playlist-format fixture README](../tests/fixtures/radio/README.md) · [AUDIT-7 remediation](audit7-remediation.md) (radio follow-up) · [radio-mode.md](radio-mode.md) · [uiux33-release.md](uiux33-release.md) · [CHANGELOG](../CHANGELOG.md).

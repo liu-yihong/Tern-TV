@@ -1,27 +1,27 @@
 {
   "schema": 1,
-  "build": "tern-tv-beta-20270103-uiux32",
-  "seq": 32,
-  "version": "2027.01.03",
-  "label": "uiux32",
-  "published": "2026-12-20T02:43:59Z",
+  "build": "tern-tv-beta-20270104-uiux33",
+  "seq": 33,
+  "version": "2027.01.04",
+  "label": "uiux33",
+  "published": "2026-12-20T04:45:12Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "退出动画更顺，关于页提示更统一。",
-    "更新中途退出更安全，更新内容可随时回看。",
+    "电台节目现在有专属的收听画面，显示正在播放的曲目。",
+    "电台列表用“收听/电台”等更贴切的提示，支持收藏与换台。",
     "若更新时仍提示更新未完成，重启即可。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux32/tern-tv-beta-20270103-uiux32-lean.zip",
-      "size": 3628552,
-      "sha256": "4a28826a4aac5b57355c022a4cfcf94c1b5c8e000f32a75e734793c79e1c85f4"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux33/tern-tv-beta-20270104-uiux33-lean.zip",
+      "size": 3633382,
+      "sha256": "a5cd7942b7cac8a392fa8bb364129ba8c34af25c50e85705586f9e1dfee2c4fe"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux32/tern-tv-beta-20270103-uiux32-full.zip",
-      "size": 27478820,
-      "sha256": "12be0cc7fb8f3d10a98a2d961296f505655a9ffdafcfa445bfd0686f5188479e"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux33/tern-tv-beta-20270104-uiux33-full.zip",
+      "size": 27483673,
+      "sha256": "9ac344e44456410f0dd8ef42ac29520b96cf09b489fa88636c61e1515f60ca97"
     }
   }
 }
