@@ -140,7 +140,17 @@ function M.new(env)
       local t = clean_radio_title(mt)
       local low = t:lower()
       local is_url = low:match("^[%a][%w+.-]*://") ~= nil or low:match("^//") ~= nil
-      if t ~= "" and not is_url and low ~= station:lower() then return t, true end
+      -- mpv often fills media-title with the URL's file name (play.mp3,
+      -- index.m3u8, stream.opus?...), the 8.3-ish host label or the literal
+      -- "Unknown" when a stream has no ICY title.  Never present those as a
+      -- song: only a clean "Artist - Title" may stand in for missing metadata.
+      local looks_stream = t:find("/", 1, true) ~= nil or t:find("\\", 1, true) ~= nil
+        or t:find("?", 1, true) ~= nil or t:find("#", 1, true) ~= nil
+        or t:find("&", 1, true) ~= nil or t:find("=", 1, true) ~= nil
+        or t:match("%.[%w]+$") ~= nil
+      local generic = low == "unknown" or low == "n/a" or low == "none" or low == "undefined"
+      local clean_track = t:find(" - ", 1, true) ~= nil and not looks_stream and not generic
+      if t ~= "" and not is_url and low ~= station:lower() and clean_track then return t, true end
     end
     return "等待曲目信息…", false
   end

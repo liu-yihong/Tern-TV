@@ -11,8 +11,9 @@
 # MP3 | replay-news-zh-mp3 | source: Radio Browser (country CN, codec MP3) / Radio Browser API | device: mp3 44100Hz 128000bps 2ch | 中文新闻，每 5 分钟播报
 #EXTINF:-1 group-title="验收·MP3",REPLAY NEWS 中文 · MP3
 https://replaynewszh.ice.infomaniak.ch/replaynewszh-128.mp3
-# MP3 | soma-groove-mp3 | source: SomaFM / existing radio-stations.m3u | device: mp3 44100Hz 128000bps 2ch | 音乐；既有列表中已验证
+# MP3 | soma-groove-mp3 | source: SomaFM / existing radio-stations.m3u | device: mp3 44100Hz 128000bps 2ch | 音乐；UA override TernTV/1.0 (SomaFM blocks Mozilla/5.0)
 #EXTINF:-1 group-title="验收·MP3",SomaFM Groove Salad · MP3
+#EXTVLCOPT:http-user-agent=TernTV/1.0
 http://ice1.somafm.com/groovesalad-128-mp3
 # MP3 | swr3-mp3 | source: Radio Browser top MP3 | device: mp3 48000Hz 128000bps 2ch | 德国公共广播
 #EXTINF:-1 group-title="验收·MP3",SWR3 · MP3
@@ -82,6 +83,7 @@ https://stream.hndt.com/live/xinwen/playlist.m3u8
 # M3U → MP3 | rthk1-m3u | source: RTHK FAQ / existing radio-stations.m3u | device: mp3 22050Hz 32000bps 2ch | M3U 包装（裸 URL）→ https://stm.rthk.hk/radio1；MP3 32k
 #EXTINF:-1 group-title="验收·包装-M3U-PLS",香港电台第一台 · M3U → MP3
 http://rthk.hk/live1.m3u
-# PLS → MP3 | soma-pls | source: SomaFM official PLS | device: mp3 44100Hz 128000bps 2ch | PLS 包装（4 个 MP3 镜像）→ File1 128k
+# PLS → MP3 | soma-pls | source: SomaFM official PLS | device: mp3 44100Hz 128000bps 2ch | PLS 包装（4 个 MP3 镜像）→ File1 128k；UA override TernTV/1.0
 #EXTINF:-1 group-title="验收·包装-M3U-PLS",SomaFM Groove Salad PLS · PLS → MP3
+#EXTVLCOPT:http-user-agent=TernTV/1.0
 https://somafm.com/groovesalad.pls

@@ -1,20 +1,20 @@
 # Tern TV — radio acceptance corpus (radio-mode follow-up)
 
-**Scope: acceptance corpus + fixtures; radio mode is implemented in uiux33 (final artifacts built, release prepared — awaiting publication).** `radio-acceptance.m3u` is a link-only acceptance corpus that defines the radio-mode test baseline. It is not shipped in release zips and does not replace the original `radio-stations.m3u`. **No radio-mode UX/device result is claimed here:** the stream-level device probe is PASS; the app-level radio acceptance checklist in §4 is still to run against the uiux33 radio mode. See [radio-mode.md](radio-mode.md) for the implemented source convention, screen, metadata, hints/cards and list wording.
+**Scope: acceptance corpus + fixtures; radio mode was implemented in uiux33 — PUBLISHED 2026-12-20T04:52:46Z (release 489717150; tag/main `e0bb093`; build `432d63e`) — and its device validation Task-120 is PARTIAL (21/23 play; 2 SomaFM 403; metadata fallback issue). uiux34 pre-build fixes the metadata fallback and adds SomaFM UA overrides; uiux34 device retest pending.** `radio-acceptance.m3u` is a link-only acceptance corpus that defines the radio-mode test baseline. It is not shipped in release zips and does not replace the original `radio-stations.m3u`. **No full radio-mode device PASS is claimed here:** the stream-level device probe is PASS; the app-level radio acceptance checklist in §4 was run for uiux33 with a PARTIAL result and still needs the uiux34 retest. See [radio-mode.md](radio-mode.md) for the implemented source convention, clean media-title rule, UA override, hints/cards and limits.
 
 **Artifacts**
 
-- Corpus list: [`radio-acceptance.m3u`](../radio-acceptance.m3u) — **23 entries / 9 groups**, 6,666 B, sha256 `0c48c05a0b9756535d277d28f18ab0f5bf74c85930dd74f027e5238395ac07fe` (deployed copy at `/storage/roms/TV/radio-acceptance.m3u`, same hash, 22:20 device local).
-- Corpus metadata: [`radio-acceptance.json`](../radio-acceptance.json) — expected format/source + device actual probe per entry, excluded/backups, playlist formats; 16,712 B, sha256 `07594254f56f12d26f340aa67a1dd720d2ca06b44786c21425d77372781e0948`.
+- Corpus list: [`radio-acceptance.m3u`](../radio-acceptance.m3u) — **23 entries / 9 groups**, **6,793 B, sha256 `5a2520f59d60a272dea82426d3ecb693bec2ce78b602257dbe89885c859ab25f`** (uiux34 update: SomaFM MP3 and PLS entries carry `#EXTVLCOPT:http-user-agent=TernTV/1.0`; deployed copy at `/storage/roms/TV/radio-acceptance.m3u`, same hash). The uiux33 device run used the previous 6,666 B / `0c48c05a…` list.
+- Corpus metadata: [`radio-acceptance.json`](../radio-acceptance.json) — expected format/source + device actual probe per entry, excluded/backups, playlist formats, `ua` fields for the two SomaFM entries; **16,818 B, sha256 `2465ff8ea52e0d93515139173cbfcfafed322c7b130191bb2f8e98eee9f90016`** (uiux34 update; previous 16,712 B / `07594254…`).
 - Playlist-format fixtures: [`tests/fixtures/radio/README.md`](../tests/fixtures/radio/README.md) (M3U/PLS/XSPF/JSON + CC0 AlonDrilich M3U/PLS + derived plain text; ASX and hi5/RPyRadio are reference-only, not copied).
 - Device evidence (git-ignored, on this workstation): `verification/radio-acceptance-20261220/report.md`, `results.json`, `replacements-results.json`, `candidates.json`, `replacements.json`, `hls-playlists.txt`, `wrapper-rthk1-m3u.txt`, `wrapper-soma-pls.txt`, `radio-probe-raw.tar.gz`, `radio_probe/`, `radio_extra/`, `probe_radio.py`, `probe_radio_extra.py`.
 
 ## 1. Purpose and scope
 
-- Build a **stable acceptance corpus BEFORE app features**. Radio mode is now implemented in **uiux33** (release prepared — awaiting publication; filename convention; [radio-mode.md](radio-mode.md)); it must accept this list, expose its groups, play every entry in the expected format, and survive normal navigation without crashing.
+- Build a **stable acceptance corpus BEFORE app features**. Radio mode is now implemented in **uiux33** (PUBLISHED 2026-12-20T04:52:46Z; filename convention; [radio-mode.md](radio-mode.md)); it must accept this list, expose its groups, play every entry in the expected format, and survive normal navigation without crashing. The uiux34 pre-build updates the list (SomaFM UA override) and the media-title fallback; uiux34 retest pending.
 - **Canonical input for the first pass: M3U** (extended M3U; plain TXT line lists are the other canonical/simple input grammar — see the appendix for future adapters). The corpus deliberately spans the stream formats the player must handle.
 - **Stream formats covered:** MP3; AAC-LC; AAC+ (HE-AAC); Ogg Vorbis; Opus (mono and stereo); FLAC (Ogg-FLAC and native FLAC); HLS with AAC-LC; HLS with HE-AAC (including HE-AACv2); M3U and PLS wrappers that resolve to MP3.
-- **Not in scope for this corpus:** recording, EPG, station logos, playlist import beyond M3U/TXT. Radio mode UI (listening screen, now-playing/metadata, hints, cards, list wording) is implemented in **uiux33** — documented in [radio-mode.md](radio-mode.md); the corpus itself adds no app code. The playlist-format appendix (§6) is research for future adapters, not a first-pass requirement.
+- **Not in scope for this corpus:** recording, EPG, station logos, playlist import beyond M3U/TXT. Radio mode UI (listening screen, now-playing/metadata, hints, cards, list wording) is implemented in **uiux33** — documented in [radio-mode.md](radio-mode.md); uiux34 pre-build adds the clean `Artist - Title` media-title rule and the two SomaFM UA overrides. The corpus itself adds no app code. The playlist-format appendix (§6) is research for future adapters, not a first-pass requirement.
 - **`radio-stations.m3u` is the original candidate list and remains untracked/unchanged**; the acceptance list is separate and link-only. No stream audio, station logos or third-party code is copied. The full corpus is in [radio-acceptance.json](../radio-acceptance.json) and [radio-acceptance.m3u](../radio-acceptance.m3u).
 
 ## 2. Corpus summary — 23 entries / 9 groups
@@ -50,7 +50,7 @@ Device actual is the authoritative handheld probe: ffprobe `format / codec / pro
 | id | Group | Station | Expected | Device actual (format / codec / profile · rate · ch · bitrate) | URL | Source / provenance |
 |---|---|---|---|---|---|---|
 | `replay-news-zh-mp3` | 验收·MP3 | REPLAY NEWS 中文 | MP3 | mp3 / mp3 / — · 44100 Hz · 2ch · 128,000 bps | `https://replaynewszh.ice.infomaniak.ch/replaynewszh-128.mp3` | Radio Browser (country CN, codec MP3) / Radio Browser API — replacement |
-| `soma-groove-mp3` | 验收·MP3 | SomaFM Groove Salad | MP3 | mp3 / mp3 / — · 44100 Hz · 2ch · 128,000 bps | `http://ice1.somafm.com/groovesalad-128-mp3` | SomaFM / existing radio-stations.m3u |
+| `soma-groove-mp3` | 验收·MP3 | SomaFM Groove Salad | MP3 | mp3 / mp3 / — · 44100 Hz · 2ch · 128,000 bps | `http://ice1.somafm.com/groovesalad-128-mp3` | SomaFM / existing radio-stations.m3u — **uiux34 UA `TernTV/1.0`** |
 | `swr3-mp3` | 验收·MP3 | SWR3 | MP3 | mp3 / mp3 / — · 48000 Hz · 2ch · 128,000 bps | `https://liveradio.swr.de/sw282p3/swr3/play.mp3` | Radio Browser top MP3 |
 | `fip-aac` | 验收·AAC-LC | FIP | AAC-LC | aac / aac / LC · 48000 Hz · 2ch · 194,577 bps | `https://icecast.radiofrance.fr/fip-hifi.aac?id=radiofrance` | Radio France Icecast / existing radio-stations.m3u |
 | `rp-aac320` | 验收·AAC-LC | Radio Paradise Main Mix | AAC-LC | aac / aac / LC · 44100 Hz · 2ch · 319,947 bps | `http://stream-uk1.radioparadise.com/aac-320` | Radio Browser top AAC |
@@ -71,7 +71,7 @@ Device actual is the authoritative handheld probe: ffprobe `format / codec / pro
 | `rtl-hls` | 验收·HLS-HE-AAC | RTL | HLS / HE-AACv2 | hls / aac / HE-AACv2 · 48000 Hz · 2ch · — | `https://live.m6radio.quortex.io/webM89Hc99XApzgfhXNX8ASN5/grouprtl/national/short/audio-64000/index.m3u8` | Radio Browser hls=1 |
 | `henan-news-hls` | 验收·HLS-HE-AAC | 河南新闻广播 | HLS / HE-AACv2 | hls / aac / HE-AACv2 · 44100 Hz · 2ch · 63,839 bps | `https://stream.hndt.com/live/xinwen/playlist.m3u8` | jiexiang-radio presets/china-radio.m3u |
 | `rthk1-m3u` | 验收·包装-M3U-PLS | 香港电台第一台 | M3U → MP3 | mp3 / mp3 / — · 22050 Hz · 2ch · 32,000 bps | `http://rthk.hk/live1.m3u` | RTHK FAQ / existing radio-stations.m3u |
-| `soma-pls` | 验收·包装-M3U-PLS | SomaFM Groove Salad PLS | PLS → MP3 | mp3 / mp3 / — · 44100 Hz · 2ch · 128,000 bps | `https://somafm.com/groovesalad.pls` | SomaFM official PLS |
+| `soma-pls` | 验收·包装-M3U-PLS | SomaFM Groove Salad PLS | PLS → MP3 | mp3 / mp3 / — · 44100 Hz · 2ch · 128,000 bps | `https://somafm.com/groovesalad.pls` | SomaFM official PLS — **uiux34 UA `TernTV/1.0`** |
 
 Sources in the last column are the curation provenance (`radio-acceptance.json`): Radio Browser directory entries (public-domain metadata), existing `radio-stations.m3u`, SomaFM/RTHK official pages, `AlonDrilich/radio-playlists` (CC0 data) and `jiexiang-radio` presets (format reference/link-only).
 
@@ -86,14 +86,23 @@ Sources in the last column are the curation provenance (`radio-acceptance.json`)
 
 ## 4. Acceptance criteria and checklist
 
-**Baseline already established (stream level, 2026-12-20):**
+### App radio-mode run — uiux33 PARTIAL (Task-120)
+
+**Evidence `verification/uiux33-update-20261220/report.md` (git-ignored). Overall PARTIAL — update/list/controls/TV regression PASS; 21/23 play; 2 SomaFM FAIL; metadata/waiting issue; state restored; uiux33 left in app/b.**
+
+- **PASS:** clean uiux32→uiux33 update (app/b uiux33 seq33 `432d63e`; What's New 3 notes; update.json 971 B; no app.zip; state restored); `radio-acceptance.m3u` selected → 23 channels / 9 groups, `电台 · 第 1 / 9 组`, `A 收听`, `1 个播放地址`, no TV wording; SELECT `电台信息` exactly 音频/网速/缓冲; A pause/resume; B; ↑↓; Y; VOLUME 70→75→70; guovin_full `A 播放`/`N 线路` + CCTV-1 normal video; final state restored. 21/23 entries played audio with the full radio screen; `asiafm-hd` brief EOF auto-reconnect recovered; `rp-aac320` showed real ICY tracks.
+- **FAIL (2) — SomaFM 403:** `soma-groove-mp3` and `soma-pls` got HTTP 403 from mpv because the app used default `Mozilla/5.0` (`custom_ua=false`); all 4 PLS mirrors also 403. curl/ffprobe with `TernTV/1.0` gets 200; SomaFM HLS PASS. → **uiux34 fix:** per-entry `#EXTVLCOPT:http-user-agent=TernTV/1.0` (+ JSON `ua`) for exactly these two entries.
+- **Metadata/waiting issue:** only `rp-aac320` showed real ICY titles; the other 20 showed mpv media-title junk (`replaynewszh-128.mp3`, `play.mp3`, `fip-hifi.aac?id=radiofrance`, `Unknown`, `Dance Wave!`, `index.m3u8`, `radio1`, …); `等待曲目信息…` + `电台直播` never reached. → **uiux34 fix:** media-title fallback only for clean `Artist - Title`; junk shows `等待曲目信息…` + `电台直播`.
+- **Limits:** physical buttons not re-pressed this run; multi-address/listen-only not exercised; the device ran the old 6,666 B list. **No full uiux33 radio-mode PASS; uiux34 retest pending.**
+
+**Baseline already established (stream level, 2026-12-20; all 23 URLs PASS via curl+ffprobe):**
 
 - [x] 23/23 curated entries PASS from the handheld network via curl + bundled ffprobe; 6/6 replacements PASS.
 - [x] Device probe left the app/state files unchanged; raw results and report archived (git-ignored).
 - [x] qingting failures documented and excluded; backups documented below.
-- [ ] **App radio-mode acceptance — not run yet. Radio mode is implemented in uiux33 ([radio-mode.md](radio-mode.md)); release prepared — awaiting publication; do not mark radio mode PASS from the ffprobe probe.**
+- [x] **uiux33 app run (Task-120) — PARTIAL:** 21/23 play; 2 SomaFM 403; metadata fallback issue; fixed in uiux34 pre-build, **uiux34 retest pending — do not mark radio mode PASS from the ffprobe probe or from the uiux33 partial.**
 
-**Radio-mode acceptance checklist for uiux33 (implemented; device run pending):**
+**Radio-mode acceptance checklist for uiux34 (uiux33 run partial; uiux34 retest pending):**
 
 - [ ] Add `radio-acceptance.m3u` as a source via 节目源 / 添加节目源 (or select the local path), alongside the existing source; original `radio-stations.m3u` is untouched.
 - [ ] The source appears in 节目源 with a sensible name; it contains **23 entries** and **9 groups**; no parse error/crash; Chinese names/group labels render; order matches the list; group membership matches §2.
@@ -118,7 +127,7 @@ Sources in the last column are the curation provenance (`radio-acceptance.json`)
 - [ ] 验收·HLS-HE-AAC: `bbc-ws-hls`, `rtl-hls`, `henan-news-hls`
 - [ ] 验收·包装-M3U-PLS: `rthk1-m3u`, `soma-pls`
 
-**Implemented in uiux33 (see [radio-mode.md](radio-mode.md); release prepared; acceptance pending):** dedicated full-screen radio listening screen with station name, ON AIR, `正在播放` and now-playing metadata; waiting fallback; radio list wording; radio hints/cards; radio `电台信息` card; five themes; `曲` glyph. **Not claimed / later:** a station logo or cover-art pipeline (none; no image fetching), lyrics, seek/live recording, separate radio history, explicit radio toggle/source type, playlist adapters beyond M3U/TXT, metadata/language beyond what the stream supplies, and a separate radio sleep/background model. Radio mode reuses the existing listen-only/sleep/volume/pause overlays. The checklist above is the minimum acceptance gate.
+**Implemented in uiux33 (see [radio-mode.md](radio-mode.md); PUBLISHED 2026-12-20T04:52:46Z; device validation PARTIAL Task-120; fixed in uiux34 pre-build; uiux34 retest pending):** dedicated full-screen radio listening screen with station name, ON AIR, `正在播放` and now-playing metadata; waiting fallback; radio list wording; radio hints/cards; radio `电台信息` card; five themes; `曲` glyph. **Not claimed / later:** a station logo or cover-art pipeline (none; no image fetching), lyrics, seek/live recording, separate radio history, explicit radio toggle/source type, playlist adapters beyond M3U/TXT, metadata/language beyond what the stream supplies, and a separate radio sleep/background model. Radio mode reuses the existing listen-only/sleep/volume/pause overlays. The checklist above is the minimum acceptance gate.
 
 ## 5. Excluded candidates and backups
 
@@ -211,11 +220,11 @@ Observed shapes and cautions (from the fixtures):
 
 ## 8. How to use the corpus on device
 
-1. **File:** the curated list is deployed at `/storage/roms/TV/radio-acceptance.m3u` (6,666 B; sha256 `0c48c05a0b9756535d277d28f18ab0f5bf74c85930dd74f027e5238395ac07fe`; same as repo `radio-acceptance.m3u`). Verify with `sha256sum /storage/roms/TV/radio-acceptance.m3u` before testing. The original `/storage/roms/TV/radio-stations.m3u` and `radio-stations.m3u` in the repo remain untouched; do not overwrite them with this list.
-2. **Add/select it:** open Tern TV → **节目源** → **添加节目源** → local path `/storage/roms/TV/radio-acceptance.m3u` (or the on-screen equivalent) → confirm/use. In uiux33 radio mode (release prepared), choosing this radio-named source enters the full-screen listening view (source filename contains `radio`; see [radio-mode.md](radio-mode.md)). No device/UX acceptance result is claimed yet.
+1. **File:** the curated list is deployed at `/storage/roms/TV/radio-acceptance.m3u` (**6,793 B; sha256 `5a2520f59d60a272dea82426d3ecb693bec2ce78b602257dbe89885c859ab25f`**; same as repo `radio-acceptance.m3u`; uiux33 device run used the old 6,666 B / `0c48c05a…` list). SomaFM MP3 and PLS entries carry `#EXTVLCOPT:http-user-agent=TernTV/1.0`. Verify with `sha256sum /storage/roms/TV/radio-acceptance.m3u` before testing. The original `/storage/roms/TV/radio-stations.m3u` and `radio-stations.m3u` in the repo remain untouched; do not overwrite them with this list.
+2. **Add/select it:** open Tern TV → **节目源** → **添加节目源** → local path `/storage/roms/TV/radio-acceptance.m3u` (or the on-screen equivalent) → confirm/use. In uiux34 pre-build radio mode (uiux33 PUBLISHED; device PARTIAL, uiux34 retest pending), choosing this radio-named source enters the full-screen listening view (source filename contains `radio`; see [radio-mode.md](radio-mode.md)). **No uiux34 device/UX result is claimed yet.**
 3. **Check counts:** one source, **23 entries**, **9 groups** with names `验收·MP3` / `验收·AAC-LC` / `验收·AAC+` / `验收·Ogg Vorbis` / `验收·Opus` / `验收·FLAC` / `验收·HLS-AAC-LC` / `验收·HLS-HE-AAC` / `验收·包装-M3U-PLS`; channel names and Chinese labels render; order matches the list.
 4. **Test each entry:** select a group then an entry; wait for buffering; confirm audible audio and the expected format from §2 (developer: logs/diagnostics or a parallel ffprobe on the same handheld network). Tick the per-entry checklist in §4. For HLS entries allow playlist/segment fetch time; for RTHK/SomaFM wrappers confirm the resolved target plays. Record id, timestamp, result and any error; do not mark a failed URL as PASS because it passed on 2026-12-20 — streams can move.
 5. **Probe from the handheld (if reproducing):** the probe harness and raw evidence are in `verification/radio-acceptance-20261220/`: `probe_radio.py` / `probe_radio_extra.py`, `results.json` / `replacements-results.json`, `report.md`, `radio-probe-raw.tar.gz` (git-ignored). `curl` streams hit rc=28 by design after the timeout; PASS is based on real ffprobe audio (`format_name`, `codec_name`, `profile`, `sample_rate`, `channels`, `bit_rate`), not curl exit.
-6. **With uiux33 radio mode:** run §4 from a fresh launch against the radio listening screen, exercise B/back, `↑↓`/`L1/R1` 换台, `←→`/`X` 换地址 (multi-address only), volume keys, listen-only/sleep, switch away/back, and return to TV; record evidence in the change/release record. **Until that run, the only claim is: 23/23 curated stream URLs PASS the 2026-12-20 device ffprobe probe; uiux33 app radio-mode UX is implemented and unit-tested off-device, release prepared but not yet published, and not device/UX-accepted.**
+6. **With uiux34 radio mode (retest pending):** run §4 from a fresh launch against the radio listening screen: confirm `soma-groove-mp3` and `soma-pls` play with the UA override (no 403), junk media-title entries show `等待曲目信息…` + `电台直播`, real ICY still shows `Artist - Title`; exercise B/back, `↑↓`/`L1/R1` 换台, `←→`/`X` 换地址 (multi-address only), volume keys, listen-only/sleep, switch away/back, and return to TV; record evidence in the change/release record. **Until that run, the only claim is: 23/23 curated stream URLs PASS the 2026-12-20 ffprobe probe; uiux33 app run is PARTIAL (21/23 play; 2 SomaFM 403; metadata fallback issue); uiux34 fixes are pre-build, not device-accepted.**
 
-**Related:** [radio-acceptance.json](../radio-acceptance.json) · [radio-acceptance.m3u](../radio-acceptance.m3u) · [playlist-format fixture README](../tests/fixtures/radio/README.md) · [AUDIT-7 remediation](audit7-remediation.md) (radio follow-up) · [radio-mode.md](radio-mode.md) · [uiux33-release.md](uiux33-release.md) · [CHANGELOG](../CHANGELOG.md).
+**Related:** [radio-acceptance.json](../radio-acceptance.json) · [radio-acceptance.m3u](../radio-acceptance.m3u) · [playlist-format fixture README](../tests/fixtures/radio/README.md) · [AUDIT-7 remediation](audit7-remediation.md) (radio follow-up) · [radio-mode.md](radio-mode.md) · [uiux34-release.md](uiux34-release.md) · [uiux33-release.md](uiux33-release.md) · [CHANGELOG](../CHANGELOG.md).

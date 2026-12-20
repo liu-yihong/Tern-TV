@@ -146,6 +146,12 @@ class TestRadioAcceptanceM3U(AuditTestCase):
         self.assertEqual(len(url_lines), 23)
         self.assertEqual(urls, url_lines)
 
+        # SomaFM's legacy ICE endpoints reject the app's default Mozilla/5.0 UA;
+        # the corpus carries an explicit per-entry UA override for those two.
+        ua = {c.get("name"): c.get("ua", "") for c in channels if c.get("ua")}
+        self.assertEqual(set(ua), {"SomaFM Groove Salad · MP3", "SomaFM Groove Salad PLS · PLS → MP3"})
+        self.assertTrue(all(v == "TernTV/1.0" for v in ua.values()))
+
         # Radio source naming convention (the radio-mode tests cover the state wiring).
         is_radio = h.eval("require('util').is_radio_source")
         self.assertTrue(bool(is_radio(M3U_PATH.name)), "radio-acceptance.m3u must be a radio source name")

@@ -50,7 +50,8 @@
         "ch": 2,
         "br": "128000"
       },
-      "note": "音乐；既有列表中已验证"
+      "note": "音乐；UA override TernTV/1.0（SomaFM 拒绝 Mozilla/5.0）",
+      "ua": "TernTV/1.0"
     },
     {
       "id": "swr3-mp3",
@@ -407,7 +408,8 @@
         "ch": 2,
         "br": "128000"
       },
-      "note": "PLS 包装（4 个 MP3 镜像）→ File1 128k"
+      "note": "PLS 包装（4 个 MP3 镜像）→ File1 128k；UA override TernTV/1.0",
+      "ua": "TernTV/1.0"
     }
   ],
   "excluded": [
