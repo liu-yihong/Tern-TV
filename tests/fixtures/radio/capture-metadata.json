@@ -12,8 +12,8 @@
       "captured_utc": "2026-12-20T04:15:42Z",
       "content_type": "audio/mpegurl",
       "content_disposition": "inline; filename=\"playlist.m3u\"",
-      "bytes": 425,
-      "sha256": "94c806ef1e1d679341e39ba94a825a26f55a25f7a361809ef050366fd6ad0c60",
+      "bytes": 412,
+      "sha256": "da64a6b7de05c9b2885a96bf58178fbbb391ed0816258f4f04838cedf53e16f9",
       "station_uuids": [
         "ffc0d701-f43b-4232-8be6-f7ff72add8ef",
         "9afeaf65-bb57-4d76-892d-c7a39fc6c805",
@@ -29,8 +29,8 @@
       "captured_utc": "2026-12-20T04:15:42Z",
       "content_type": "audio/x-scpls",
       "content_disposition": "inline; filename=\"playlist.pls\"",
-      "bytes": 288,
-      "sha256": "d3ffb754c7257748b815fa83398cbae79374da9d6b1dfb129b36b6713017563f",
+      "bytes": 277,
+      "sha256": "02ee4ac2c67e86f306a1edef5856ec57a80ea5eafaea16c9241450f7c5c06726",
       "station_uuids": []
     },
     {
@@ -104,8 +104,8 @@
       "kind": "copied from radio-playlists checkout",
       "source_path": ".tools/tmp/radio-playlists/garrys-mod/hk-radio_pls.txt",
       "captured_utc": "2026-12-20T04:15:42Z",
-      "bytes": 2334,
-      "sha256": "91ce54d368a0f139fcb08de447253488b64b1023e549ce518b4764ab4ca0314f",
+      "bytes": 2259,
+      "sha256": "30f75939882ac070e709b43b9a11eb6367efaf7f0efaf503bc53f51a5a0417c0",
       "note": "AlonDrilich radio-playlists garrys-mod/hk-radio_pls.txt (CC0 data; PLS Version=2); see repo LICENSE-DATA (CC0 1.0) and README build 2026-12-14"
     },
     {
