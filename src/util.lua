@@ -152,6 +152,46 @@ function M.is_radio_source(path)
   return b:find("radio", 1, true) ~= nil or b:find("电台", 1, true) ~= nil or b:find("广播", 1, true) ~= nil
 end
 
+-- AUDIT-8 V7: strict UTF-8 validation (LuaJIT has no utf8 library).  ICY
+-- StreamTitle bytes reach Lua unchanged; many Chinese shoutcast/icecast
+-- servers send GBK, which would render as mojibake in libass.  Reject lone
+-- continuation bytes, truncated sequences, overlong forms, UTF-16 surrogates
+-- (ED A0..BF) and code points above U+10FFFF (F4 90..BF).
+function M.is_valid_utf8(s)
+  if type(s) ~= "string" then return false end
+  local i, n = 1, #s
+  while i <= n do
+    local b = s:byte(i)
+    if b < 0x80 then i = i + 1
+    elseif b >= 0xC2 and b <= 0xDF then
+      local b2 = s:byte(i + 1)
+      if not b2 or b2 < 0x80 or b2 > 0xBF then return false end
+      i = i + 2
+    elseif b >= 0xE0 and b <= 0xEF then
+      local b2, b3 = s:byte(i + 1), s:byte(i + 2)
+      if not b2 or not b3 or b3 < 0x80 or b3 > 0xBF then return false end
+      if b == 0xE0 then
+        if b2 < 0xA0 or b2 > 0xBF then return false end
+      elseif b == 0xED then
+        if b2 < 0x80 or b2 > 0x9F then return false end
+      elseif b2 < 0x80 or b2 > 0xBF then return false end
+      i = i + 3
+    elseif b >= 0xF0 and b <= 0xF4 then
+      local b2, b3, b4 = s:byte(i + 1), s:byte(i + 2), s:byte(i + 3)
+      if not b2 or not b3 or not b4 or b3 < 0x80 or b3 > 0xBF or b4 < 0x80 or b4 > 0xBF then return false end
+      if b == 0xF0 then
+        if b2 < 0x90 or b2 > 0xBF then return false end
+      elseif b == 0xF4 then
+        if b2 < 0x80 or b2 > 0x8F then return false end
+      elseif b2 < 0x80 or b2 > 0xBF then return false end
+      i = i + 4
+    else
+      return false
+    end
+  end
+  return true
+end
+
 -- ASS text escaping: line breaks/tabs to spaces and ASS override/backslash
 -- characters to full-width lookalikes (UI strings must not break the overlay).
 function M.esc(s)

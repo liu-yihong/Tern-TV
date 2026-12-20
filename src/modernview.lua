@@ -366,11 +366,12 @@ local function render_modern()
   elseif state.hiddenLines then
     -- AUDIT-5 F1: restore screen, same shape as 隐藏分组.
     local hl = state.hiddenLines
-    m_title(out, "已隐藏线路", tostring(#hiddenLines) .. " 条")
+    local radio = env.is_radio and env.is_radio() or false
+    m_title(out, radio and "已隐藏地址" or "已隐藏线路", tostring(#hiddenLines) .. (radio and " 个" or " 条"))
     m_panel(out, 24, 80, 976, 618)
     local items = {}
     for i, e in ipairs(hiddenLines) do items[i] = { label = hidden_line_label(e) } end
-    if #items == 0 then U.text(out, 48, 130, "没有已隐藏的线路", 30, T.dim, 4, false)
+    if #items == 0 then U.text(out, 48, 130, radio and "没有已隐藏的地址" or "没有已隐藏的线路", 30, T.dim, 4, false)
     else hl.top = U.list(out, 24, 88, 976, 44, 12, items, hl.index, hl.top or 1, {}) end
     m_footer(out, { { "↑↓", "选择" }, { "A", "恢复" }, { "B", "返回" } })
   elseif state.settings then
@@ -463,10 +464,9 @@ local function render_modern()
         end
         if a.msg and a.msg ~= "" then U.text(out, 48, 654, U.fit(a.msg, 26, 920), 26, T.accent, 4, false) end
         local ohints = { { "A", "检查新版本" }, { "X", "重播开机动画" } }
-        if env.SelfUpdate and type(env.SelfUpdate.whats_new) == "function" then
-          local okw, wn = pcall(env.SelfUpdate.whats_new)
-          if okw and type(wn) == "table" then ohints[#ohints + 1] = { "Y", "查看更新内容" } end
-        end
+        -- AUDIT-8 hygiene: whats_new() is cached once per About open in about.lua.
+        local wn = About.whats_new and About.whats_new(env) or nil
+        if type(wn) == "table" then ohints[#ohints + 1] = { "Y", "查看更新内容" } end
         ohints[#ohints + 1] = { "L1/R1", "切换" }
         ohints[#ohints + 1] = { "B", "返回" }
         m_footer(out, ohints)
@@ -551,9 +551,10 @@ local function render_modern()
     local pr = state.picker.row
     local p = state.picker
     local lc = state.lineCheck
+    local radio = env.is_radio and env.is_radio() or false
     local title_right = picker_line_title(pr)
-    if lc and lc.row == pr and lc.busy then title_right = "测线 " .. tostring(lc.done) .. "/" .. tostring(lc.total) .. " · " .. title_right end
-    m_title(out, "线路选择 — " .. U.fit(ModernUI.display_name(pr.name or pr.key or ""), 36, 720), title_right)
+    if lc and lc.row == pr and lc.busy then title_right = (radio and "测速 " or "测线 ") .. tostring(lc.done) .. "/" .. tostring(lc.total) .. " · " .. title_right end
+    m_title(out, (radio and "播放地址 — " or "线路选择 — ") .. U.fit(ModernUI.display_name(pr.name or pr.key or ""), 36, 720), title_right)
     m_panel(out, 24, 80, 976, 618)
     local gi = goodline_index(pr)
     local fastest = LineCheck.fastest_line_index(pr)
@@ -561,14 +562,15 @@ local function render_modern()
     local items = {}
     for d, oi in ipairs(order) do
       local ch = channels[pr.lines[oi]]
-      local label = "线路 " .. tostring(oi)
+      local label = (radio and "地址 " or "线路 ") .. tostring(oi)
       local tm = LineCheck.time_text(ch and ch.url)
       if tm ~= "" then label = label .. " · " .. tm end
       if oi == fastest then label = label .. " · 最快" end
       items[d] = { label = label, value = LineCheck.url_host(ch and ch.url or ""), mark = (oi == gi) and "playing" or nil }
     end
     p.top = U.list(out, 24, 80, 976, 44, 13, items, p.index, p.top or 1, {})
-    m_footer(out, { { "↑↓", "选择" }, { "L1/R1", "翻页" }, { "Y", "测线" }, { "SELECT", "隐藏线路" }, { "A", "播放此线路" }, { "B", "返回" } })
+    if radio then m_footer(out, { { "↑↓", "选择" }, { "L1/R1", "翻页" }, { "Y", "测速" }, { "SELECT", "隐藏地址" }, { "A", "收听此地址" }, { "B", "返回" } })
+    else m_footer(out, { { "↑↓", "选择" }, { "L1/R1", "翻页" }, { "Y", "测线" }, { "SELECT", "隐藏线路" }, { "A", "播放此线路" }, { "B", "返回" } }) end
     if state.toast then m_message_box(out, state.toast) end
   elseif #allChannels == 0 then
     render_firstrun(out)
@@ -664,7 +666,7 @@ local function render_modern()
       eh[#eh + 1] = { "START", "菜单" }
       m_footer(out, eh)
     else
-      m_footer(out, { { "A", radio and "收听" or "播放" }, { "X", "线路" }, { "Y", "收藏" }, { "←→", "分组" }, { "L1/R1", "翻页" }, { "SELECT", "全部分组" }, { "START", "菜单" } })
+      m_footer(out, { { "A", radio and "收听" or "播放" }, { "X", radio and "地址" or "线路" }, { "Y", "收藏" }, { "←→", "分组" }, { "L1/R1", "翻页" }, { "SELECT", "全部分组" }, { "START", "菜单" } })
     end
   end
   ov.data = table.concat(out, "\n")

@@ -32,10 +32,10 @@ Config.SHOW = 15
 Config.BUFFER_SWITCH_SECONDS = tonumber(os.getenv("TERN_BUFFER_TIMEOUT")) or 12
 Config.BUFFER_LONG_SECONDS = tonumber(os.getenv("TERN_BUFFER_LONG_TIMEOUT")) or 60
 Config.STABLE_RESET_SECONDS = tonumber(os.getenv("TERN_STABLE_RESET_SECONDS")) or 30
-Config.APP_VERSION = "2027.01.06"
-Config.APP_BUILD = "uiux35"
+Config.APP_VERSION = "2027.01.07"
+Config.APP_BUILD = "uiux36"
 -- Numeric sequence used only for update comparisons (never compare build strings).
-Config.APP_SEQ = 35
+Config.APP_SEQ = 36
 Config.UPDATE_URL = os.getenv("TERN_UPDATE_URL") or "https://github.com/liu-yihong/Tern-TV/releases/latest/download/tern-update.json"
 Config.CACHE_VERSION = 2
 Config.BITMAP_ID = 55

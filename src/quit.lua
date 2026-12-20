@@ -269,8 +269,10 @@ function M.new(env)
   function api.dialog_line()
     local parts = {}
     local sec = api.watch_seconds()
-    if sec >= 60 then parts[#parts + 1] = '今天看了 ' .. tostring(math.floor(sec / 60)) .. ' 分钟'
-    elseif sec > 0 then parts[#parts + 1] = '今天看了不到 1 分钟' end
+    -- AUDIT-8 V5: radio is listening, not watching.
+    local radio = env.is_radio and env.is_radio() or false
+    if sec >= 60 then parts[#parts + 1] = (radio and '今天听了 ' or '今天看了 ') .. tostring(math.floor(sec / 60)) .. ' 分钟'
+    elseif sec > 0 then parts[#parts + 1] = radio and '今天听了不到 1 分钟' or '今天看了不到 1 分钟' end
     local nm = last_channel_name()
     if nm and nm ~= '' then parts[#parts + 1] = '最后：' .. nm end
     return table.concat(parts, ' · ')
@@ -278,7 +280,8 @@ function M.new(env)
 
   function api.open_dialog(reason)
     local line = api.dialog_line()
-    state.confirm = { kind = 'quit', title = '退出 Tern TV？', text = line, cancel_label = '继续看', ok_label = '退出', index = 1,
+    local radio = env.is_radio and env.is_radio() or false
+    state.confirm = { kind = 'quit', title = '退出 Tern TV？', text = line, cancel_label = radio and '继续听' or '继续看', ok_label = '退出', index = 1,
       reason = reason or 'menu', on_ok = function() api.quit_app(reason or 'menu') end }
     return state.confirm
   end

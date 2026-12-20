@@ -22,6 +22,21 @@ function M.new(env)
   local list_sources = env.list_sources
   local EDITION_LABEL = env.EDITION_LABEL
 
+-- AUDIT-8 V6: snapshot the real retro list canvas (what is on screen when the
+-- user quits).  Bitmap pixel buffers are shared/reused, so copy the 512x384
+-- BGRA frame into our own buffer for the DOS 386 goodbye wipe; modal screens
+-- do not overwrite it, so the wipe always starts from the real list.
+local function capture_list_frame(c)
+  local ok, ffi = pcall(require, "ffi")
+  if not ok or not ffi then return end
+  pcall(function()
+    local buf = env.last_list_pix
+    if not buf then buf = ffi.new("uint32_t[?]", 512 * 384); env.last_list_pix = buf end
+    ffi.copy(buf, c.pix, 512 * 384 * 4)
+    env.last_list_theme = settings.theme
+  end)
+end
+
 local function draw_bitmap_volume(c)
   if not state.volumeOsd or settings.volume_scope ~= "both" then return end
   local v = math.max(0, math.min(100, math.floor(state.volumeOsd + 0.5)))
@@ -93,6 +108,7 @@ local function draw_bitmap_list()
       elseif sp and sp.busy then c:text(4, 367, "B 取消更新", "text")
       else c:text(4, 367, "←→ 选择  A 确定", "text") end
       draw_bitmap_volume(c)
+      capture_list_frame(c)
       local pok, perr = c:present(Config.BITMAP_RAW, Config.BITMAP_ID)
       if not pok then error(perr or "present failed") end
       return
@@ -258,11 +274,13 @@ local function draw_bitmap_list()
         else hint = "←→ 分组  START 菜单" end
       else
         -- UX5: same hint set as modern, including L1/R1 翻页 and 全部分组.
-        hint = (radio and "A 收听" or "A 播放") .. " X 线路 Y 收藏 ←→ 分组 L1/R1 翻页 SELECT 全部分组 START 菜单"
+        hint = radio and "A 收听 X 地址 Y 收藏 ←→ 分组 L1/R1 翻页 SELECT 全部分组 START 菜单"
+          or "A 播放 X 线路 Y 收藏 ←→ 分组 L1/R1 翻页 SELECT 全部分组 START 菜单"
       end
       c:text(4, 367, fit(hint, 504), "text")
     end
     draw_bitmap_volume(c)
+    capture_list_frame(c)
     local pok, perr = c:present(Config.BITMAP_RAW, Config.BITMAP_ID)
     if not pok then error(perr or "present failed") end
   end, function(e) return tostring(e) .. "\n" .. debug.traceback("", 2) end)
@@ -461,9 +479,10 @@ local function draw_bitmap_modal()
     elseif state.hiddenLines then
       -- AUDIT-5 F1: restore screen, same shape as 隐藏分组.
       local hl = state.hiddenLines
-      shell("已隐藏线路", "↑↓ 选择   A 恢复   B 返回", false, tostring(#hiddenLines) .. " 条")
+      local radio = env.is_radio and env.is_radio() or false
+      shell(radio and "已隐藏地址" or "已隐藏线路", "↑↓ 选择   A 恢复   B 返回", false, tostring(#hiddenLines) .. (radio and " 个" or " 条"))
       local n = #hiddenLines
-      if n == 0 then c:text(16, 44, "没有已隐藏的线路", "dim")
+      if n == 0 then c:text(16, 44, radio and "没有已隐藏的地址" or "没有已隐藏的线路", "dim")
       else
         local top = hl.top or 1
         local last = math.min(n, top + 11)
@@ -594,10 +613,8 @@ local function draw_bitmap_modal()
           -- (same probe as modernview).  Five hints = 476 px, fits the 488 px
           -- shell content width without being trimmed.
           local ohints = { "A 检查新版本", "X 重播开机动画" }
-          if env.SelfUpdate and type(env.SelfUpdate.whats_new) == "function" then
-            local okw, wn = pcall(env.SelfUpdate.whats_new)
-            if okw and type(wn) == "table" then ohints[#ohints + 1] = "Y 查看更新内容" end
-          end
+          -- AUDIT-8 hygiene: cached once per About open (about.lua).
+          if About.whats_new and type(About.whats_new(env)) == "table" then ohints[#ohints + 1] = "Y 查看更新内容" end
           ohints[#ohints + 1] = "L1/R1 切换"
           ohints[#ohints + 1] = "B 返回"
           hint = table.concat(ohints, "   ")
@@ -710,9 +727,11 @@ local function draw_bitmap_modal()
     elseif state.picker then
       local pr = state.picker.row
       local lc = state.lineCheck
-      local phint = "↑↓ 选择  A 播放  Y 测线  SELECT 隐藏线路  B 返回  L1/R1 翻页"
-      if lc and lc.row == pr and lc.busy then phint = "测线 " .. tostring(lc.done) .. "/" .. tostring(lc.total) .. " " .. phint end
-      shell("线路选择 — " .. ModernUI.display_name(pr.name or ""), phint, true, picker_line_title(pr))
+      local radio = env.is_radio and env.is_radio() or false
+      local phint = radio and "↑↓ 选择  A 收听此地址  Y 测速  SELECT 隐藏地址  B 返回  L1/R1 翻页"
+        or "↑↓ 选择  A 播放  Y 测线  SELECT 隐藏线路  B 返回  L1/R1 翻页"
+      if lc and lc.row == pr and lc.busy then phint = (radio and "测速 " or "测线 ") .. tostring(lc.done) .. "/" .. tostring(lc.total) .. " " .. phint end
+      shell((radio and "播放地址 — " or "线路选择 — ") .. ModernUI.display_name(pr.name or ""), phint, true, picker_line_title(pr))
       local gi = goodline_index(pr)
       local fastest = LineCheck.fastest_line_index(pr)
       local order = LineCheck.line_order(pr)
@@ -729,7 +748,7 @@ local function draw_bitmap_modal()
         if sel then c:fill(10, y - 2, 492, 20, "focusBg") end
         local host = LineCheck.url_host(ch and ch.url or "")
         local tm = LineCheck.time_text(ch and ch.url)
-        local prefix = ((gi == i) and "► " or "") .. "线路 " .. tostring(i) .. (tm ~= "" and (" · " .. tm) or "") .. ((i == fastest) and " · 最快" or "")
+        local prefix = ((gi == i) and "► " or "") .. (radio and "地址 " or "线路 ") .. tostring(i) .. (tm ~= "" and (" · " .. tm) or "") .. ((i == fastest) and " · 最快" or "")
         local gap = "    "
         local text = prefix .. gap .. fit(host, math.max(40, 480 - c:width(prefix .. gap)))
         c:text(16, y, fit(text, 480), sel and "focusFg" or "text")

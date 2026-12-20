@@ -269,6 +269,17 @@ function M.new(env)
   -- channel rows, side panel and footer in the DOS palette), then wipe it
   -- top-down with black so the transition visibly closes the list.
   local function draw_dos_list(c, x)
+    -- AUDIT-8 V6: wipe the real list captured by retroview.draw_bitmap_list,
+    -- not the old hard-coded 频道 01..15 snapshot.  The fallback below is only
+    -- used when no DOS list frame was ever captured (standalone previews/tests).
+    local snap = env.last_list_pix
+    if snap and env.last_list_theme == 'dos386' then
+      local ok, ffi = pcall(require, 'ffi')
+      if ok and ffi then
+        local copied = pcall(function() ffi.copy(c.pix, snap, 512 * 384 * 4) end)
+        if copied then return end
+      end
+    end
     x = x or {}
     c:fill(0, 0, 512, 384, 'bg')
     c:fill(0, 0, 512, 52, 'panel2')

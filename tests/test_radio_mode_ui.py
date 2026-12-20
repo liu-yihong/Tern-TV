@@ -97,9 +97,9 @@ def compact(text):
     return re.sub(r"\s+", "", text)
 
 
-def stats_box_height(h):
-    """Height of the info-card outer box (x=598, y=24) in the overlay."""
-    shapes = [s for s in ass_items(h.screen) if s["shape"] and s["x0"] == 598 and s["y0"] == 24]
+def stats_box_height(h, x=598):
+    """Height of the info-card outer box at x=598 (TV) or x=24 (radio)."""
+    shapes = [s for s in ass_items(h.screen) if s["shape"] and s["x0"] == x and s["y1"] - s["y0"] > 100]
     return max(int(s["y1"] - s["y0"]) for s in shapes) if shapes else None
 
 
@@ -148,7 +148,7 @@ class TestRadioListWording(AuditTestCase):
                 texts = redraw_retro(h)
                 joined = "\n".join(texts)
                 self.assertIn("电台 · 第 1 / 9 组", joined, "%s: radio retro header prefix missing" % theme)
-                self.assertTrue(any(t.startswith("A 收听 X 线路 Y 收藏") for t in texts),
+                self.assertTrue(any(t.startswith("A 收听 X 地址 Y 收藏") for t in texts),
                                 "%s: retro footer must start A 收听: %r" % (theme, texts[-6:]))
                 self.assertFalse(any(t.startswith("A 播放") for t in texts), "%s: old A 播放 footer" % theme)
                 self.assertIn("1 个播放地址", joined)
@@ -237,9 +237,8 @@ class TestRadioPlayingModern(AuditTestCase):
         def lines():
             return plain(h.screen).splitlines()
 
-        # 1. icy-title (literal dict via harness set_prop -> userdata path)
-        h.set_prop("metadata", {"icy-title": "Artist X - Song Y"})
-        h.advance(1.05)
+        # 1. icy-title (Lua metadata table; production has no Python-repr path)
+        set_meta(h, {"icy-title": "Artist X - Song Y"})
         self.assertIn("Artist X - Song Y", lines(), "icy-title must reach the now-playing line")
         self.assertNotIn(WAITING, "\n".join(lines()))
         self.assertNotIn("电台直播", "\n".join(lines()), "waiting-only subline should hide once a track is known")
@@ -344,8 +343,9 @@ class TestRadioPlayingModern(AuditTestCase):
         for tv_only in ("画面", "视频", "丢帧", "音画同步"):
             self.assertNotIn(tv_only, text, "TV-only stats row %r leaked into radio" % tv_only)
         self.assertIn(ACCEPT_STATION, text, "the radio screen stays behind the info card")
+        self.assertIn("● ON AIR", text, "info card must not cover the ON AIR mark")
         self.assertIn(("SELECT", "隐藏"), footer_pairs(h), "with info shown SELECT must offer 隐藏")
-        height = stats_box_height(h)
+        height = stats_box_height(h, x=24)
         self.assertEqual(height, 176, "radio info box should be the shorter 176 px card, got %r" % height)
         h.cleanup()
 
@@ -383,13 +383,18 @@ class TestRadioPlayingModern(AuditTestCase):
         h.set_prop("paused-for-cache", True)
         h.advance(1.1)
         text = plain(h.screen)
-        self.assertIn("网络较慢，正在缓冲", text)
-        self.assertIn("正在等待信号恢复，60 秒后停止", text)
+        # AUDIT-8 V4: single-address radio stays in place: ● 缓冲中 + flat bars,
+        # no centered buffering card covering the station.
+        self.assertIn("● 缓冲中", text)
+        self.assertNotIn("● ON AIR", text)
+        self.assertIn("电台一", text)
+        self.assertNotIn("网络较慢，正在缓冲", text, "single-address radio buffering must not show a card")
+        self.assertNotIn("正在等待信号恢复", text)
         self.assertNotIn("线路", text)
         self.assertNotIn("换线", text)
         self.assertNotIn("换地址", text)
         self.assertNotIn("自动换到", text)
-        self.assertIn("返回列表", text)
+        self.assertIn(("B", "返回列表"), footer_pairs(h))
         h.cleanup()
 
         h = boot_radio(self, "modern", playlist=MULTI_RADIO, source_name="radio-multi.m3u")
@@ -397,6 +402,7 @@ class TestRadioPlayingModern(AuditTestCase):
         h.set_prop("paused-for-cache", True)
         h.advance(1.1)
         text = plain(h.screen)
+        self.assertIn("● 缓冲中", text)
         self.assertIn("网络较慢，正在缓冲", text)
         m = re.search(r"(\d+) 秒后自动换到地址 2", text)
         self.assertTrue(m, "multi-address radio buffering must count down to the next 地址: %r" % text[:600])
@@ -409,17 +415,19 @@ class TestRadioPlayingModern(AuditTestCase):
     def test_modern_radio_paused_warnings_message_and_volume_mute_stay_on_top(self):
         h = self._play()
         api = test_api(h)
-        # paused card over the radio screen
+        # AUDIT-8 V4: paused is in place (Ⅱ 已暂停 replaces ● ON AIR), no card.
         h.press("A")
         self.assertTrue(bool(api.state.paused))
         text = plain(h.screen)
-        self.assertIn("已暂停", text)
+        self.assertIn("Ⅱ 已暂停", text)
+        self.assertNotIn("● ON AIR", text)
         self.assertIn("继续", text)
-        self.assertIn(ACCEPT_STATION, text)
+        self.assertIn(ACCEPT_STATION, text, "paused state must not cover the station name")
         self.assertIn(("A", "继续"), footer_pairs(h), "paused radio hints must say A 继续")
         h.press("A")
         self.assertFalse(bool(api.state.paused))
         self.assertIn(("A", "暂停"), footer_pairs(h), "resumed radio hints must say A 暂停")
+        self.assertIn("● ON AIR", plain(h.screen))
         # one-minute sleep warning and listen-only warning
         api.state.sleepWarn = True
         api.draw_play_overlay()
@@ -515,7 +523,8 @@ class TestRadioPlayingRetro(AuditTestCase):
         self.assertIn(ACCEPT_STATION, text)
         self.assertIn("\\fnUnifont", h.screen)
         self.assertIn("SELECT隐藏", compact(text), "retro radio info card must offer SELECT 隐藏")
-        self.assertEqual(stats_box_height(h), 176)
+        self.assertIn("● ON AIR", text, "radio info card must not cover ON AIR in retro")
+        self.assertEqual(stats_box_height(h, x=24), 176)
         # second SELECT hides hints + info but the radio listening screen stays.
         h.press("SELECT")
         self.assertFalse(bool(api.state.stats))
@@ -561,8 +570,9 @@ class TestRadioPlayingRetro(AuditTestCase):
         api = test_api(h)
         h.press("A")
         text = plain(h.screen)
-        self.assertIn("已暂停", text)
-        self.assertIn(ACCEPT_STATION, text, "paused card must sit on top of the retro radio screen")
+        self.assertIn("Ⅱ 已暂停", text)
+        self.assertNotIn("● ON AIR", text)
+        self.assertIn(ACCEPT_STATION, text, "paused state must not cover the retro station name")
         h.press("A")
         self.assertFalse(bool(api.state.paused))
         api.Overlays.show_play_message("电台提示测试")

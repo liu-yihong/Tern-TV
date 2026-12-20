@@ -166,6 +166,30 @@ function M.watch_text(ctx)
   return "今天 " .. fmt_dur(M.watch_seconds(ctx)) .. " · 本周 " .. fmt_dur(M.watch_week_seconds(ctx))
 end
 
+-- AUDIT-8 hygiene: SelfUpdate.whats_new() reads and parses JSON files.  Cache
+-- the result once per About visit (M.open creates a fresh state.about) so the
+-- overview row and both renderers' footer do not re-read it on every redraw.
+function M.whats_new(ctx)
+  local a = state_of(ctx) and state_of(ctx).about
+  if type(a) == "table" then
+    if a._whats_new_loaded then return a._whats_new end
+    a._whats_new_loaded = true
+    local wn = nil
+    if ctx.SelfUpdate and type(ctx.SelfUpdate.whats_new) == "function" then
+      local ok, w = pcall(ctx.SelfUpdate.whats_new)
+      if ok and type(w) == "table" and type(w.notes) == "table" and #w.notes > 0 then wn = w end
+    end
+    a._whats_new = wn
+    return wn
+  end
+  -- Standalone callers without an open About state: probe directly, no cache.
+  if ctx.SelfUpdate and type(ctx.SelfUpdate.whats_new) == "function" then
+    local ok, w = pcall(ctx.SelfUpdate.whats_new)
+    if ok and type(w) == "table" and type(w.notes) == "table" and #w.notes > 0 then return w end
+  end
+  return nil
+end
+
 local function set_msg(ctx, a, msg)
   a.msg = msg
 end
@@ -196,8 +220,9 @@ function M.overview_rows(ctx, info)
   add(counts)
   if info.boot_ms then add("本次启动 " .. fmt_ms(info.boot_ms)) end
   -- §5.3 watch stats: rolling 7-day history from watch_time.txt, shown in 概览
-  -- (the 系统 运行 row keeps the same 今天 · 本周 text).
-  add("观看: " .. M.watch_text(ctx), "dim")
+  -- (the 系统 运行 row keeps the same 今天 · 本周 text).  AUDIT-8 V5: radio
+  -- listening time is 收听, not 观看.
+  add((ctx.is_radio and ctx.is_radio() and "收听: " or "观看: ") .. M.watch_text(ctx), "dim")
   local hint = "检查新版本：A"
   if ctx.SelfUpdate and type(ctx.SelfUpdate.about_hint) == "function" then
     local ok, h = pcall(ctx.SelfUpdate.about_hint); if ok and h and h ~= "" then hint = tostring(h) end
@@ -206,11 +231,7 @@ function M.overview_rows(ctx, info)
   -- AUDIT-6 §5.1: after an update (or any time the current build's notes are in
   -- .selfupdate/update.json), offer a re-show line from 概览.  Y opens the same
   -- dialog as the one-time post-update notes screen.
-  local wn = nil
-  if ctx.SelfUpdate and type(ctx.SelfUpdate.whats_new) == "function" then
-    local ok, w = pcall(ctx.SelfUpdate.whats_new)
-    if ok and type(w) == "table" and type(w.notes) == "table" and #w.notes > 0 then wn = w end
-  end
+  local wn = M.whats_new(ctx)
   if wn then add("查看更新内容：Y", "accent") end
   -- AUDIT-6 UX-Z: the 许可 tab is the licence home now; point there instead
   -- of at THIRD_PARTY.md, which is not shown in the app.

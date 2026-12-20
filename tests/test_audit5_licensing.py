@@ -98,7 +98,8 @@ class TestNoticesAndWiring(unittest.TestCase):
         self.assertIn("THIRD_PARTY.md", text)
         self.assertIn("docs/licensing.md", text)
         self.assertNotIn("## Third-party licence gaps (N16, open)", text, "stale open-gaps heading must be replaced")
-        self.assertIn("## Third-party licence notices (AUDIT-5 L)", text)
+        self.assertIn("## Third-party licence notices", text)
+        self.assertNotIn("AUDIT-5 L", text, "internal audit heading must stay out of the user README")
 
     def test_docs_licensing_records_adoption_and_remaining_gaps(self):
         p = PROJECT / "docs" / "licensing.md"

@@ -85,7 +85,7 @@ fetch)
     [ "$(sha256sum "$part" | cut -d' ' -f1)" = "$sha" ] || { rm -f "$part"; fail "sha256 mismatch"; }
     mv -f "$part" "$out" && clean_parts && echo "OK fetch $size" ;;
 stage-app)
-    zip="$2"; build="$3"; seq="$4"
+    zip="$2"; build="$3"; seq="$4"; expect_bundle="${5:-}"
     FAIL_CLEAN_BUNDLE=0
     if [ -f "$GAMEDIR/gate3a-mpv.new/.ready" ] || [ -f "$GAMEDIR/gate3a-mpv.new/.staged" ]; then FAIL_CLEAN_BUNDLE=1; fi
     # Never write into the copy that is running; use the other slot.
@@ -110,10 +110,17 @@ stage-app)
     rm -rf "$APPS/$slot"                                   # the old, not-running slot
     mv "$APPS/$slot.new" "$APPS/$slot" || fail "commit"    # commit point
     # AUDIT-7 U2: the staged bundle becomes .ready only after the app slot is
-    # committed.  A .staged tree left by an interrupted run is ignored by the
-    # stub and is removed by the next stage-bundle.
+    # committed.  AUDIT-8 V3: .staged carries the expected bundle id; promote
+    # only when the caller's expected id matches.  A stale/unknown tree (or an
+    # old caller without the 5th arg) is removed, never promoted.
     if [ -f "$GAMEDIR/gate3a-mpv.new/.staged" ]; then
-        mv -f "$GAMEDIR/gate3a-mpv.new/.staged" "$GAMEDIR/gate3a-mpv.new/.ready" 2>/dev/null || true
+        _staged_id=$(cat "$GAMEDIR/gate3a-mpv.new/.staged" 2>/dev/null)
+        if [ -n "$expect_bundle" ] && [ "$_staged_id" = "$expect_bundle" ]; then
+            mv -f "$GAMEDIR/gate3a-mpv.new/.staged" "$GAMEDIR/gate3a-mpv.new/.ready" 2>/dev/null || true
+        else
+            rm -rf "$GAMEDIR/gate3a-mpv.new"
+            rm -f "$SU_DIR/SOURCE-full.staged"
+        fi
     fi
     # AUDIT-7 U7: keep this build's What's New with the build so a later check
     # overwriting .selfupdate/update.json cannot erase About -> Y.  The running
@@ -166,7 +173,7 @@ stage-bundle)
     [ "$(sha256sum "$tmp/ports/tern-tv/gate3a-mpv/SHA256SUMS" | cut -c1-12)" = "$id" ] || fail "bundle id mismatch"
     cp "$tmp/ports/tern-tv/SOURCE.txt" "$SU_DIR/SOURCE-full.staged" || fail "SOURCE.txt"
     mv "$tmp/ports/tern-tv/gate3a-mpv" "$GAMEDIR/gate3a-mpv.new" || fail move
-    : > "$GAMEDIR/gate3a-mpv.new/.staged" || fail "staged"
+    printf '%s' "$id" > "$GAMEDIR/gate3a-mpv.new/.staged" || fail "staged"
     rm -rf "$tmp"
     # T4: the full archive is consumed now; the staged SOURCE waits for stage-app.
     rm -f "$zip"

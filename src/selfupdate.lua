@@ -110,6 +110,29 @@ function M.new(env)
       su_log("cleaned legacy update leftovers: " .. tostring(removed))
     end, log)
   end
+  -- AUDIT-8 V3: an interrupted stage-bundle can leave gate3a-mpv.new/.staged
+  -- (and its stashed SOURCE) behind.  At start no update is in flight, so drop
+  -- only that leftover tree asynchronously.  A .ready tree belongs to the stub,
+  -- and gate3a-mpv.old is handled by the trial-success cleanup above.
+  local function cleanup_leftover_staged_async()
+    local newdir = Config.HOME .. "/gate3a-mpv.new"
+    local src = SU .. "/SOURCE-full.staged"
+    if not Util.file_exists(newdir .. "/.staged") and not Util.file_exists(src) then return end
+    if Util.file_exists(newdir .. "/.ready") then return end
+    Util.run_subprocess_async({ "rm", "-rf", "--", newdir, src }, function(ok, res, err, success, status)
+      if ok then
+        os.remove(src)
+        -- On device the async rm has already removed the tree, so this guard is
+        -- false.  In the off-device harness the fake subprocess does not delete;
+        -- this makes the success path observable there too (and repairs any
+        -- filesystem where rm reported success but left .staged).
+        if Util.file_exists(newdir .. "/.staged") then remove_tree(newdir) end
+        su_log("leftover staged bundle cleanup OK: removed gate3a-mpv.new and SOURCE-full.staged")
+      else
+        su_log("leftover staged bundle cleanup failed: " .. async_error_text(res, err, status))
+      end
+    end, log)
+  end
   local function source_is_current_full(text, cb)
     if type(text) ~= "string" or text == "" or cb == "" then return false end
     if not text:find("Variant: full", 1, true) then return false end
@@ -485,7 +508,8 @@ function M.new(env)
     end
     mp.add_timeout(0.5, poll)
     local function stage_app()
-      script({ "stage-app", SU .. "/app.zip", tostring(info.build), tostring(info.seq) }, function(ok2, last2)
+      local expect_bundle = p.bundle and tostring(info.bundle_id or "") or ""
+      script({ "stage-app", SU .. "/app.zip", tostring(info.build), tostring(info.seq), expect_bundle }, function(ok2, last2)
         if seq ~= dl_seq or su.phase ~= "downloading" then return end
         if not ok2 then
           if p.bundle then cleanup_staged_bundle() end
@@ -556,6 +580,7 @@ function M.new(env)
     local cb = current_build_id()
     migrate_full_source(cb)
     migrate_slot_whats_new()
+    cleanup_leftover_staged_async()
     local trial = read_file(APPS .. "/trial")
     local trial_match = false
     if trial then

@@ -104,9 +104,19 @@ function M.new(env)
     s = s:gsub("^'(.*)'$", "%1"):gsub('^"(.*)"$', "%1")
     return (s:gsub("^%s+", ""):gsub("%s+$", ""))
   end
+  local radio_bad_utf8 = {}
+  local function radio_log_bad_utf8(station)
+    local key = tostring(station or "")
+    if radio_bad_utf8[key] then return end
+    radio_bad_utf8[key] = true
+    log("radio metadata: invalid UTF-8 ignored for station " .. key)
+  end
   local function radio_meta_candidate(raw, station)
     local t = clean_radio_title(raw)
     if t == "" then return nil end
+    -- AUDIT-8 V7: ICY titles are raw bytes.  Reject non-UTF-8 (GBK etc.) so
+    -- libass never shows mojibake; the caller logs once per station.
+    if Util and Util.is_valid_utf8 and not Util.is_valid_utf8(t) then return nil, "utf8" end
     local low = t:lower()
     local st = tostring(station or ""):lower()
     local base = st:gsub("%s+·.*$", "")
@@ -134,27 +144,14 @@ function M.new(env)
         end
       end
       meta = found["icy-title"] or found["streamtitle"] or found["title"]
-    elseif ok and m ~= nil then
-      -- Python/harness dict userdata has no Lua pairs(): try the usual keys
-      -- directly, then read its repr so any casing of the three keys works.
-      for _, k in ipairs({ "icy-title", "StreamTitle", "title", "ICY-TITLE", "Icy-Title", "streamtitle", "STREAMTITLE", "Title", "TITLE" }) do
-        local okv, v = pcall(function() return m[k] end)
-        if okv and type(v) == "string" and v ~= "" then meta = v; break end
-      end
-      if meta == nil then
-        local found = {}
-        for k, v in tostring(m):gmatch("'([^']+)'%s*:%s*'([^']*)'") do
-          local lk = tostring(k):lower()
-          if (lk == "icy-title" or lk == "streamtitle" or lk == "title") and (found[lk] == nil or found[lk] == "") then found[lk] = v end
-        end
-        meta = found["icy-title"] or found["streamtitle"] or found["title"]
-      end
     end
-    local title = radio_meta_candidate(meta, station)
+    local title, bad = radio_meta_candidate(meta, station)
+    if bad then radio_log_bad_utf8(station) end
     if title then return title, true end
     local okm, mt = pcall(mp.get_property, "media-title")
     if okm and type(mt) == "string" then
-      local t = radio_meta_candidate(mt, station)
+      local t, bad2 = radio_meta_candidate(mt, station)
+      if bad2 then radio_log_bad_utf8(station) end
       -- mpv often fills media-title with the URL's file name (play.mp3,
       -- index.m3u8, stream.opus?...), the host label or "Unknown" when a
       -- stream has no ICY title.  Only a clean "Artist - Title" may stand in
@@ -170,12 +167,31 @@ function M.new(env)
     while n > 1 and ass_text_units(uth(s, n), fs) > maxw do n = n - 1 end
     return uth(s, n)
   end
+  -- AUDIT-8 V4: level bars step once per second while audio is on air and go
+  -- flat/dim for paused or buffering; the top-right status swaps in place.
+  local RADIO_BARS = {
+    { 16, 30, 22, 42, 28, 36, 18 },
+    { 24, 18, 38, 26, 44, 22, 30 },
+    { 34, 26, 16, 38, 20, 42, 28 },
+    { 20, 40, 30, 18, 36, 26, 44 },
+  }
+  local RADIO_FLAT_BARS = { 8, 8, 8, 8, 8, 8, 8 }
+  local function radio_status()
+    if state.buffering and state.bufferingVisible then return "● 缓冲中", false end
+    if state.paused then return "Ⅱ 已暂停", false end
+    return "● ON AIR", true
+  end
+  local function radio_bars(active)
+    if not active then return RADIO_FLAT_BARS end
+    return RADIO_BARS[(math.floor(uptime_ms() / 1000) % #RADIO_BARS) + 1]
+  end
   local function draw_radio_modern(out)
     local T = U.T
+    local status, active = radio_status()
     U.rect(out, 0, 0, W, H, T.canvas)
     U.rect(out, 64, 56, 6, 40, T.accent)
     U.text(out, 84, 76, "Tern TV · 电台", 30, T.accent, 4, true)
-    U.text(out, 960, 76, "● ON AIR", 28, T.accent, 6, true)
+    U.text(out, 960, 76, status, 28, active and T.accent or T.dim, 6, true)
     U.text(out, 512, 214, "正在收听", 28, T.dim, 5, false)
     U.text(out, 512, 286, U.fit(radio_station_name(), 64, 880), 64, T.text, 5, true)
     U.rect(out, 372, 344, 280, 3, T.accent)
@@ -183,14 +199,15 @@ function M.new(env)
     U.text(out, 512, 392, "正在播放", 26, T.dim, 5, false)
     U.text(out, 512, 444, U.fit(now, 40, 880), 40, live and T.text or T.dim, 5, true)
     if not live then U.text(out, 512, 494, "电台直播", 26, T.dim, 5, false) end
-    local hs = { 16, 30, 22, 42, 28, 36, 18 }
-    for i, hh in ipairs(hs) do U.rect(out, 460 + (i - 1) * 16, 620 - hh, 8, hh, T.accent) end
+    for i, hh in ipairs(radio_bars(active)) do U.rect(out, 460 + (i - 1) * 16, 620 - hh, 8, hh, active and T.accent or T.dim) end
   end
   local function draw_radio_retro(lines, st)
+    local status, active = radio_status()
+    local status_col = active and st.accent or st.dim
     Util.chrome_rect(lines, 0, 0, W, H, st.bg)
     Util.chrome_rect(lines, 64, 56, 6, 40, st.accent)
     lines[#lines + 1] = string.format([[{\an4\pos(84,76)\fs30\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, st.accent, esc("Tern TV · 电台"))
-    lines[#lines + 1] = string.format([[{\an6\pos(960,76)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, st.accent, esc("● ON AIR"))
+    lines[#lines + 1] = string.format([[{\an6\pos(960,76)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, status_col, esc(status))
     lines[#lines + 1] = string.format([[{\an5\pos(512,214)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, st.dim, esc("正在收听"))
     lines[#lines + 1] = string.format([[{\an5\pos(512,286)\fs60\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, st.fg, esc(fit_ass_text(radio_station_name(), 60, 880)))
     Util.chrome_rect(lines, 372, 344, 280, 3, st.accent)
@@ -200,8 +217,7 @@ function M.new(env)
     if not live then
       lines[#lines + 1] = string.format([[{\an5\pos(512,494)\fs26\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, st.dim, esc("电台直播"))
     end
-    local hs = { 16, 30, 22, 42, 28, 36, 18 }
-    for i, hh in ipairs(hs) do Util.chrome_rect(lines, 460 + (i - 1) * 16, 620 - hh, 8, hh, st.accent) end
+    for i, hh in ipairs(radio_bars(active)) do Util.chrome_rect(lines, 460 + (i - 1) * 16, 620 - hh, 8, hh, status_col) end
   end
   -- Radio hint bar: the 6/7 radio items do not fit U.hints' 26 px + 22 px gap
   -- row, so radio uses a compact 24 px / 16 px row in the same 12..1012 panel.
@@ -397,7 +413,9 @@ function M.new(env)
     local d = state.statsData or {}
     local sleep_txt = env.power.sleep_remaining_text()
     local radio = is_radio()
-    local x, y, w = 598, 24, 402
+    -- AUDIT-8: the radio info card moves to the lower-left so it never covers
+    -- ● ON AIR (top-right); TV's 7-row card keeps its top-right position.
+    local x, y, w = radio and 24 or 598, radio and (sleep_txt and 480 or 518) or 24, 402
     local h = radio and (sleep_txt and 214 or 176) or (sleep_txt and 332 or 296)
     add_overlay_box(lines, x, y, w, h, st)
     lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs30\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 18, y + 24, st.font, st.fg, radio and "电台信息" or "播放信息")
@@ -446,7 +464,8 @@ function M.new(env)
     if state.stats and state.loaded and not connecting_shown and not zap_wait then
       local d = state.statsData or {}
       local sleep_txt = env.power.sleep_remaining_text()
-      local x, y, w = 598, 24, 402
+      -- AUDIT-8: radio card at lower-left, clear of ● ON AIR and the station.
+      local x, y, w = radio and 24 or 598, radio and (sleep_txt and 480 or 518) or 24, 402
       local h = radio and (sleep_txt and 214 or 176) or (sleep_txt and 332 or 296)
       U.box(out, x, y, w, h, T.panel, T.line)
       U.text(out, x + 18, y + 24, radio and "电台信息" or "播放信息", 30, T.text, 4, true)
@@ -523,6 +542,10 @@ function M.new(env)
       local count = r and #(r.lines or {}) or 0
       local nextli = ((tonumber(state.lineIdx) or 1) % math.max(1, count)) + 1
       local can = settings.auto_failover and count > 1
+      -- AUDIT-8 V4: radio keeps the station in place for single-address
+      -- buffering (● 缓冲中 + flat bars); the card only appears when it can
+      -- offer a swap to another address.
+      if (not radio) or can then
       local w, h = 620, 148
       local x, y = math.floor((1024 - w) / 2), 286
       U.box(out, x, y, w, h, T.panel, T.line)
@@ -537,8 +560,9 @@ function M.new(env)
       local hints = { { "B", "返回列表" } }
       if can then hints[#hints + 1] = { "→", radio and "现在换地址" or "现在换线" } end
       U.hints(out, x + 80, y + 118, w - 160, hints, true)
+      end
     end
-    if state.paused and not connecting_shown and not buffering_shown then
+    if state.paused and not connecting_shown and not buffering_shown and not radio then
       local w, h = 460, 112
       local x, y = math.floor((1024 - w) / 2), 286
       U.box(out, x, y, w, h, T.panel, T.line)
@@ -652,6 +676,8 @@ function M.new(env)
       local count = r and #(r.lines or {}) or 0
       local nextli = ((tonumber(state.lineIdx) or 1) % math.max(1, count)) + 1
       local can = settings.auto_failover and count > 1
+      -- AUDIT-8 V4: same in-place single-address buffering in retro.
+      if (not radio) or can then
       local detail
       if can then
         local elapsed = math.max(0, (uptime_ms() - (state.bufferStarted or uptime_ms())) / 1000)
@@ -666,8 +692,9 @@ function M.new(env)
       lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs28\b1\bord0\shad0\fn%s\c&H%s&}网络较慢，正在缓冲]], y + 34, st.font, st.fg)
       lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs24\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 78, st.font, st.accent, esc(detail))
       lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs22\b1\bord0\shad0\fn%s}%s]], y + 118, st.font, hint)
+      end
     end
-    if state.paused and not cshow and not bshow then
+    if state.paused and not cshow and not bshow and not radio then
       local w, h = 460, 112; local x = math.floor((W - w) / 2); local y = 286
       local kc = st.key or st.accent
       add_overlay_box(lines, x, y, w, h, st)

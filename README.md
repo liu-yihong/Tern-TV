@@ -3,7 +3,7 @@
 **Tern TV** is a standalone TV app for the **XIFAN NGP45HT** (RK3562 · EmuELEC 4.7 · 1024×768).
 It puts the channel list, settings and playback UI inside **one long-lived mpv process** with a Lua UI, so there is no screen handoff and no player restart when zapping.
 
-![Tern TV boot and About screens across the five themes](audit6-evidence/sheet-boot-about.png)
+![Tern TV boot and About screens across the five themes](docs/img/sheet-boot-about.png)
 
 _Five themes: modern, amber, mono, green and dos386._
 
@@ -12,6 +12,7 @@ _Five themes: modern, amber, mono, green and dos386._
 - IPTV / M3U playlists with channel groups, search, favourites, recents and resume.
 - Hardware decode on the full build (RKMPP; optional, default off), or a light lean build.
 - Remote and controller navigation, on-screen hints, and five themes.
+- Radio listening mode for audio-only playlists: a filename containing `radio`, `电台` or `广播` opens the full-screen radio view (now-playing, status/levels, station info, address wording).
 - Watch-time stats, What's New notes, and in-app updates from GitHub Releases.
 - A built-in licence/credits viewer and diagnostic export in About.
 
@@ -21,7 +22,7 @@ _Five themes: modern, amber, mono, green and dos386._
 2. Extract it into `/storage/roms` (merge `ports/` and `ports_scripts/`).
 3. Run `chmod 755 /storage/roms/ports_scripts/tern-tv.sh`.
 4. If `ports_scripts/gamelist.xml` has no `./tern-tv.sh` entry, add the block from `gamelist-entry.xml` and restart EmulationStation.
-5. Start **Ports → Tern TV**. On first run, add a playlist from the on-screen 添加节目源 prompts (download a recommended source or enter a local `.m3u` path / http(s) link).
+5. Start **Ports → Tern TV**. On first run, add a playlist from the on-screen 添加节目源 prompts (download a recommended source or enter a local `.m3u` path / http(s) link). A filename containing `radio`, `电台` or `广播` opens radio mode.
 
 Full user steps — install, full vs lean, updates, rollback, where settings live: **[deploy/INSTALL.txt](deploy/INSTALL.txt)**.
 
@@ -39,7 +40,7 @@ Tern TV is free software: you can redistribute it and/or modify it under the ter
 
 The GPL-3.0-or-later licence covers Tern TV's own code (`src/*.lua` except generated data, `deploy/*`, `tools/*`, `tests/*`); generated glyph atlases stay under SIL OFL 1.1 and `src/pinyin_data.lua` keeps its MIT notice. Third-party components, modifications and source availability are in [THIRD_PARTY.md](THIRD_PARTY.md); adoption status is in [docs/licensing.md](docs/licensing.md).
 
-## Third-party licence notices (AUDIT-5 L)
+## Third-party licence notices
 
 [THIRD_PARTY.md](THIRD_PARTY.md) documents the third-party components and ships with the release. The full build includes the hardware-decode bundle with its runtime licence texts (`LIBRARIES.tsv` and per-package `.copyright` files); the companion source archive is attached to the releases. The modified vendor gptokeyb is not shipped — the launcher uses PortMaster's or firmware gptokeyb. See [THIRD_PARTY.md](THIRD_PARTY.md) and [docs/licensing.md](docs/licensing.md) for details.
 
@@ -47,7 +48,7 @@ The GPL-3.0-or-later licence covers Tern TV's own code (`src/*.lua` except gener
 
 - **[CHANGELOG.md](CHANGELOG.md)** — all changes and release notes, newest first.
 - **[docs/releases/README.md](docs/releases/README.md)** — release-history index + archived old README/INSTALL logs.
-- **[docs/uiux35-release.md](docs/uiux35-release.md)** — uiux35 published entry; [release/README.md](release/README.md) — artifacts and publish state.
+- **[docs/uiux36-release.md](docs/uiux36-release.md)** — uiux36 pre-build entry; [release/README.md](release/README.md) — artifacts and publish state.
 - **[docs/release-notes-style.md](docs/release-notes-style.md)** — how short user-facing update notes are written.
 - **[docs/selfupdate.md](docs/selfupdate.md)** — how in-app updates work; **[docs/architecture.md](docs/architecture.md)** — design.
 - **[docs/licensing.md](docs/licensing.md)** and **[THIRD_PARTY.md](THIRD_PARTY.md)** — licences, third-party notices and source availability.

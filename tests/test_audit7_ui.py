@@ -5,6 +5,9 @@ U1 - DOS 386 goodbye: the first 250 ms is a top-down black wipe over the list
      frame that was on screen (previously 'bg' was painted on an empty blue
      canvas, so the wipe was invisible).  Tests drive src/bootseq.lua directly
      for t=0/100/200/250 and through the real quit flow for the raw frame.
+     AUDIT-8 V6: a booted app captures the real list; these U1 probes use a
+     standalone fallback BootSeq (no capture) to cover draw_dos_list, while
+     tests/test_radio_wording.py verifies the real-list capture path.
 U6 - About overview footer parity: retro themes use the same five hints in the
      same order as modern ('A 检查新版本  X 重播开机动画  Y 查看更新内容
      L1/R1 切换  B 返回', B last, Y only when What's New notes exist) and the
@@ -92,7 +95,7 @@ def screen_row_black(raw, y):
 # ============================================================ U1 DOS wipe =====
 U1_PROBE = r'''
 (function()
-  local B = require('testapi').get().BootSeq
+  local B = _FB or require('testapi').get().BootSeq
   local ffi, bit = require('ffi'), require('bit')
   local function grab(t)
     local c = B.draw_quit('dos386', { saved = true, bye = '晚安' }, t)
@@ -178,6 +181,7 @@ class TestDos386GoodbyeWipe(AuditTestCase):
 
     def test_list_shows_under_a_top_down_black_wipe_then_terminal(self):
         h = self._boot_dos()
+        h.execute("_FB = require('bootseq').new({ Bitmap = require('bitmap') })")
         out = lua_to_py(h.eval(U1_PROBE))
         t0, t100, t200, t250 = out["t0"], out["t100"], out["t200"], out["t250"]
         cut100 = int(384 * 100 / 250)   # 153
@@ -230,10 +234,11 @@ class TestDos386GoodbyeWipe(AuditTestCase):
 
     def test_bitmap_texts_show_the_list_during_the_wipe_and_terminal_from_250(self):
         h = self._boot_dos()
+        h.execute("_FB = require('bootseq').new({ Bitmap = require('bitmap') })")
 
         def texts_at(t):
             reset_bitmap_texts(h)
-            h.eval("require('testapi').get().BootSeq.draw_quit('dos386', {saved=true, bye='晚安'}, %d)" % t)
+            h.eval("_FB.draw_quit('dos386', {saved=true, bye='晚安'}, %d)" % t)
             return bitmap_texts(h)
 
         t0 = texts_at(0)

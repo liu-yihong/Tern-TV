@@ -359,7 +359,7 @@ local function picker_line_title(pr)
   local n = #((pr and pr.lines) or {})
   local total = (pr and HiddenLines.count_all(allChannels, pr.key)) or n
   if total < n then total = n end
-  local text = tostring(total) .. " 条线路"
+  local text = tostring(total) .. (state.radioMode and " 个地址" or " 条线路")
   local hidden = total - n
   if hidden > 0 then text = text .. " · 已隐藏 " .. tostring(hidden) end
   return text
@@ -582,11 +582,11 @@ local function settings_rows(tab)
     add("play_info", "播放信息", settings.play_info == "on" and "开" or "关", "播放时显示实时画面、码率和缓冲信息。")
     add("volume_scope", "音量显示", Config.VOLUME_SCOPE_NAMES[settings.volume_scope] or "仅播放", "选择只在播放时还是列表里也显示音量条。")
   else
-    add("clear_goodlines", "清除记忆线路", "执行", "下次播放会从第 1 条线路开始。", true)
+    add("clear_goodlines", state.radioMode and "清除记忆地址" or "清除记忆线路", "执行", state.radioMode and "下次播放会从第 1 个地址开始。" or "下次播放会从第 1 条线路开始。", true)
     add("view_logs", "查看运行日志", "执行", "查看应用和启动器的最近日志。", true)
     add("reset_defaults", "恢复默认设置", "执行", "收藏和播放记录会保留。", true)
     add("auto_update", "自动更新节目源", settings.auto_update and "开" or "关", "开启后最多每 6 小时自动更新全部节目源；失败保留原内容。")
-    add("hidden_lines", "已隐藏线路", tostring(#hiddenLines) .. " 条", "查看并恢复已隐藏的线路。", true)
+    add("hidden_lines", state.radioMode and "已隐藏地址" or "已隐藏线路", tostring(#hiddenLines) .. (state.radioMode and " 个" or " 条"), state.radioMode and "查看并恢复已隐藏的地址。" or "查看并恢复已隐藏的线路。", true)
     -- In-app app updates (selfupdate.lua): appended after the original five rows so
     -- existing maintenance indices/press counts stay stable.
     local update_val = (SelfUpdate and SelfUpdate.check_value) and SelfUpdate.check_value() or "检查"
@@ -796,7 +796,7 @@ local function apply_playback_options()
   local ok4, e4 = pcall(mp.set_property, "vd-lavc-skiploopfilter", settings.decode == "smooth" and "nonref" or "default")
   local ok5, e5 = pcall(mp.set_property, "af", settings.volume_level and "dynaudnorm" or "")
   local listen = state.playing and settings.listen_only
-  local ok6, e6 = pcall(mp.set_property, "vid", listen and "no" or "auto")
+  local ok6, e6 = pcall(mp.set_property, "vid", (listen or state.radioMode == true) and "no" or "auto")
   if not ok1 then log("set keepaspect failed: " .. tostring(e1)) end
   if not ok2 then log("set panscan failed: " .. tostring(e2)) end
   if not ok3 then log("set hls-bitrate failed: " .. tostring(e3)) end
@@ -1192,12 +1192,12 @@ local function switch_line(dir)
   local r = state.playRow
   if not r then return end
   local count = #r.lines
-  if count <= 1 then Overlays.toast("这个频道只有 1 条线路"); return end
+  if count <= 1 then Overlays.toast(state.radioMode and "这个电台只有 1 个地址" or "这个频道只有 1 条线路"); return end
   dir = dir or 1
   local li = ((state.lineIdx - 1 + dir) % count) + 1
   state.tried = { [li] = true }
   play_line(r, li)
-  Overlays.show_play_message("线路 " .. tostring(li) .. "/" .. tostring(count))
+  Overlays.show_play_message((state.radioMode and "地址 " or "线路 ") .. tostring(li) .. "/" .. tostring(count))
 end
 
 local function zap(dir)
@@ -1285,13 +1285,13 @@ local function ask_hide_picker_line(p)
   if not ch then return end
   local name = ModernUI.display_name(p.row.name or p.row.key or "")
   local host = LineCheck.url_host(ch.url)
-  local text = host .. " · 以后不再显示，也不会自动换到这条线路。可在 设置 → 维护 → 已隐藏线路 恢复。"
+  local text = host .. (state.radioMode and " · 以后不再显示，也不会自动换到这条地址。可在 设置 → 维护 → 已隐藏地址 恢复。" or " · 以后不再显示，也不会自动换到这条线路。可在 设置 → 维护 → 已隐藏线路 恢复。")
   if #p.row.lines <= 1 then
-    text = text .. " 这是最后一条线路，隐藏后 " .. name .. " 会从列表中消失。"
+    text = text .. (state.radioMode and " 这是最后一条地址，隐藏后 " or " 这是最后一条线路，隐藏后 ") .. name .. " 会从列表中消失。"
   end
   local key, url = p.row.key, ch.url
   local group = (p.sourceRow and p.sourceRow.group) or p.row.group
-  state.confirm = { title = "隐藏 " .. name .. " 的线路 " .. tostring(li) .. "？", text = text,
+  state.confirm = { title = "隐藏 " .. name .. (state.radioMode and " 的地址 " or " 的线路 ") .. tostring(li) .. "？", text = text,
     cancel_label = "取消", ok_label = "隐藏", index = 1, on_ok = function()
       local entry = HiddenLines.add(hiddenLines, key, url)
       if entry then
@@ -1318,7 +1318,7 @@ local function ask_hide_picker_line(p)
       if base and settings.row_mode == "line" and lib.logicalRow then logical = lib.logicalRow(allRows, base) or base end
       if not logical or #logical.lines == 0 then
         state.picker = nil
-        Overlays.toast("已隐藏线路 " .. tostring(li) .. "，还剩 0 条")
+        Overlays.toast((state.radioMode and "已隐藏地址 " or "已隐藏线路 ") .. tostring(li) .. (state.radioMode and "，还剩 0 个" or "，还剩 0 条"))
         return
       end
       local newLi
@@ -1336,7 +1336,7 @@ local function ask_hide_picker_line(p)
       local show = (settings.theme == "modern") and 13 or 12
       local newTop = math.max(1, math.min(newIndex - math.floor(show / 2), math.max(1, count - show + 1)))
       state.picker = { row = logical, sourceRow = base, index = newIndex, top = newTop }
-      Overlays.toast("已隐藏线路 " .. tostring(li) .. "，还剩 " .. tostring(count) .. " 条")
+      Overlays.toast((state.radioMode and "已隐藏地址 " or "已隐藏线路 ") .. tostring(li) .. "，还剩 " .. tostring(count) .. (state.radioMode and " 个" or " 条"))
     end }
   render()
 end
@@ -1500,8 +1500,8 @@ local function settings_key(k)
       if #names == 0 then state.settingsMsg = "没有可选分组"; render()
       else state.groups = { index = 1, top = 1, list = names }; render() end
     elseif row.id == "clear_goodlines" then
-      state.confirm = { title = "清除所有记忆线路？", text = "下次播放会从第 1 条线路开始。", cancel_label = "保留", ok_label = "清除", index = 1, on_ok = function()
-        goodlines = {}; save_goodlines(); state.settingsMsg = "已清除记忆线路"; log("goodlines cleared")
+      state.confirm = { title = state.radioMode and "清除所有记忆地址？" or "清除所有记忆线路？", text = state.radioMode and "下次播放会从第 1 个地址开始。" or "下次播放会从第 1 条线路开始。", cancel_label = "保留", ok_label = "清除", index = 1, on_ok = function()
+        goodlines = {}; save_goodlines(); state.settingsMsg = state.radioMode and "已清除记忆地址" or "已清除记忆线路"; log("goodlines cleared")
       end }
       render()
     elseif row.id == "view_logs" then
@@ -1558,7 +1558,7 @@ local function hidden_lines_key(k)
     HiddenLines.save(Config.HIDDEN_LINES_PATH, hiddenLines, Util)
     log("restored hidden line: " .. tostring(entry.key) .. " " .. Util.redact_url(entry.url))
     rebuild_after_hidden_change()
-    state.settingsMsg = "已恢复线路：" .. label
+    state.settingsMsg = (state.radioMode and "已恢复地址：" or "已恢复线路：") .. label
     n = #hiddenLines
     if n == 0 then hl.index = 1; hl.top = 1
     else
