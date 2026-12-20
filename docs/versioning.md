@@ -1,4 +1,4 @@
-# Versioning — flight numbers in practice (first flight 26.12.20)
+# Versioning — flight numbers in practice (26.12.20 first flight; 26.12.20b second flight, cut/built pre-publication) **Current flight: `26.12.20b`** — cut/built **2026-12-20T19:59:15Z**, seq **26122002**, build `tern-tv-26.12.20b` (commit `d472f65`); **pre-publication — no tag/GitHub/live/CI/device PASS claimed yet** (cut record below; previous published flight is 26.12.20).
 
 **Implemented 2026-12-20.** The scheme in [VERSIONING.md](../reports/VERSIONING.md) is live in the tools and display code, and the first flight **`26.12.20`** was **cut, built and PUBLISHED 2026-12-20T08:20:34Z** — release **489830051**, tag/main **`v26.12.20` = `7557cf2`** (build commit `e59d472`). `release/cuts.txt` records the cut. **Device validation Task-142 is PASS (2026-12-20; actual baseline restored; limits noted below — no open failures).** This page records the implementation, usage and the first flight.
 
@@ -50,6 +50,39 @@ The first line is the one-time transition note (26.12.20 looks older than 2027.0
 - **Spot radio/TV PASS:** radio-acceptance 23 channels/9 groups; **RP-AAC320** real ICY **`Parra for Cuva - Luhya`**; **SomaFM MP3 + PLS** full radio screen + waiting, `TernTV/1.0` UA (PLS 1100 ms); radio `vid="no"`; TV guovin_full 1584 channels → CCTV-1 video (1280×720 H.264, `vid="auto"`); `play_info=on` shows the TV overlay per actual baseline.
 - **Final state PASS — actual baseline restored:** **actual pre-task state differed from the Task-136 snapshot:** settings **`932791e6…`**, source **`/storage/roms/TV/radio-stations.m3u`** (`f2556189…`), **`play_info=on`**, `watch 2026-12-20 seconds=28` + `history=2026-12-19=3590`, recents **`3660f2f6…`**, resume **`f5e8ba6f…`**. The run backed up/restored this **actual** state (backup sha **`35d5a24b…59fc`**) — not the old `8bdcec…`/`iptv4_2`/3590 snapshot; all five `sha256sum -c` checks OK; theme dos386, vol 70. Final: app/a uiux36, **app/b 26.12.20 seq26122001 commit e59d472**, base uiux18; update.json/WHATS_NEW 981 B `733ba31c…`; marker `tern-tv-26.12.20`; no app.zip; SOURCE app/b full; trial/bad/rolled/resume/gate3a-mpv.old absent; gate3a-mpv `e02791f8…` / 15 files; `radio-acceptance.m3u` 6,793 B `5a2520f5…`; `radio-stations.m3u` `f2556189…`; WAV hashes unchanged; ES active, brightness 204, no Tern/mpv/gptokeyb; no repo/git edits.
 - **Limits / notes:** actual pre-task baseline was not the task-text snapshot; restored actual per report (a Task-136-snapshot restore would be a separate decision); About latest literal is `已是最新版本 · 26.12.20`; diagnostics version/seq/build/commit is in the exported diagnostics file (line 34) — the on-screen 系统 tab lists hardware/software fields + export hint; boot animation/DOS boot line was skipped for capture (start log verified); actual baseline restored, not the stale snapshot. **No open failures.**
+
+## 26.12.20b — second flight of 2026-12-20 (cut record; pre-publication)
+
+**Status: cut and built — pre-publication. No `v26.12.20b` tag, GitHub release, live asset URL, release CI run or device/UX validation is claimed yet.** Device validation pending — no 26.12.20b PASS. **26.12.20 remains the previous published flight** (release 489830051; tag/main `v26.12.20` = `7557cf2`; build `e59d472`; Task-142 device PASS; actual baseline restored).
+
+| Item | Value |
+|---|---|
+| Version / label | **`26.12.20b`** — the first lettered flight (second of 2026-12-20) |
+| `seq` / build id / build commit | **`26122002`** / **`tern-tv-26.12.20b`** / **`d472f65`** |
+| Cut / update `published` | **2026-12-20T19:59:15Z** (cut/build time; no GitHub publication yet) |
+| `release/cuts.txt` | `26.12.20`, `26.12.20b` |
+| Bundle / `min_seq` | `e02791f8e6bf` / **18** |
+| Manifest `created_utc` | `2026-12-20T19:59:09Z` |
+| Full zip | `tern-tv-26.12.20b-full.zip` — **27,496,208 B**, **237 payload / 239 entries**, sha256 `bebe348812b984841b70479307d228133aec65bb594a438d6044ab3ec6503612` |
+| Lean zip | `tern-tv-26.12.20b-lean.zip` — **3,645,935 B**, **67 payload / 69 entries**, sha256 `072253e1ed07317a844b7bc3e2c2de3ec167224f14d34f2a7e516c4a922e147d` |
+| Update JSON | `tern-update.json` — **979 B**, sha256 `97d4ef951b2f4e3f3f062c372744e8f5f58e2e1f7d7cd0f1d9b3d31f528aeb82`; seq 26122002, version/label 26.12.20b, min_seq 18, bundle `e02791f8e6bf`, `published=2026-12-20T19:59:15Z` |
+| Sidecars | 93 B each: full `ba88a11ffc1fadd668038166359390d92c9462624d01d429d4eed52f43b81a03`; lean `ea66a7b40fe28da3bf4d337b67c74a265b4e457f09d53c9a8e90cba885466f99` |
+| VERSION / payload | `build=tern-tv-26.12.20b seq=26122002 version=26.12.20b label=26.12.20b commit=d472f65`; 0 `docs/` entries; README 5,018 B / 57 lines; INSTALL 3,476 B / 56 lines ship |
+| `SHA256SUMS` | **6,771 B**, sha256 `349443ce5ce915cc7a9d5c20ac2fc22b18d3fe2eaa330001f93d0d26b3eeb250`; **70 lines**, **21 `tern-update.json` lines ending `97d4ef95`** (appended 26.12.20b full/lean/update; 67 lines before) |
+| Tag / title / asset URLs | **pending** `v26.12.20b` / `Tern TV 26.12.20b` / `https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20b/tern-tv-26.12.20b-{full,lean}.zip` and `…/v26.12.20b/tern-update.json` |
+| Target release set | **7 uploaded assets** (full, full sidecar, lean, lean sidecar, `SHA256SUMS`, reused source archive 281,842,225 B / `0fee7eee…a3d2`, `tern-update.json`) — no auto source archives |
+
+**Exact cut/notes:** this is the first **lettered** flight: `26.12.20b`, seq 26122002, same date; it does not re-cut or rename `26.12.20` (seq 26122001). `release/cuts.txt` now has both. `--verify` OK for full (237 payload), lean (67 payload), and update JSON (`tern-tv-26.12.20b seq 26122002`).
+
+**Exact `notes_zh`:**
+
+1. `播放返回列表约 1 秒后自动整理内存，长时间使用更省资源。`
+2. `未开启硬件解码时，播放也使用更省内存的线程设置。`
+3. `从 uiux28 或更早版本更新时若提示“更新未完成”，重启即可。`
+
+The third line is the **scoped** old-updater warning (uiux28-and-older; min_seq 18 still lets them update). Do not repeat the first flight's one-time 26.12.20-vs-2027.01.07 transition line. See [release-notes-style.md](release-notes-style.md) and [CHANGELOG](../CHANGELOG.md).
+
+**What changed:** P0 **guarded `malloc_trim(0)`** — new `src/memtrim.lua` (module #22): 1 s one-shot after `finish_stop` and terminal `fail_list`, generation guard so a newer stop supersedes stale timers, live-state check (no trim while playing/connecting/stopping), `TERN_MEM_TRIM=0` kill switch, lazy FFI/pcall no-op with `heap trim: ok freed=N` / `heap trim: unavailable`, no Lua GC/env tuning/UI work; not on zap/failover. P1 **software-decoder thread cap** — `deploy/tern-tv.sh` adds `--vd-lavc-threads=3` only on the stock/lean (`USE_HW=0`) branch, reset to empty on the hardware `rkmpp-copy` branch, recomputed per launch attempt, with `TERN_MPV_EXTRA` placed after it to override. See [memory-efficiency.md](memory-efficiency.md) for implementation, evidence and the pending device acceptance plan. Tests: `test_memtrim.py` **25**, `test_memtrim_launcher.py` **10** (4 bash probes skip on Windows; passed Linux CI run **50672784033** on `d472f65`), `test_audit4_r2.py` updated; **pre-cut full suite 809 OK / 30 skipped**, **post-cut expected 810 / 30 skipped** (post-cut full suite; version expectations updated). **SPDX local 119** (tool OK; includes 22 untracked `github-build/` scripts); **glyphs unchanged 978/978/6585**; 22 application modules; `src/tv.lua` 2,400 lines; no new third-party/licence/hardware bundle/source archive.
 
 ## The scheme at a glance
 
@@ -112,7 +145,7 @@ The full label↔version map is in [CHANGELOG.md](../CHANGELOG.md) (`## Old → 
 
 ## Limits / publication state
 
-- **Published facts:** release **489830051**, PUBLISHED **2026-12-20T08:20:34Z**, not draft/prerelease, latest; live title `Tern TV 26.12.20`; tag/main `v26.12.20` = `7557cf2`; build `e59d472`; CI green at `7557cf2` (tag 50601227332, main 50601058734); **7 uploaded assets** (no auto source archives), all sizes/digests verified live. `published=2026-12-20T08:14:01Z` in `tern-update.json` is the cut/build timestamp; GitHub publication is 08:20:34Z. **Device validation Task-142 is PASS (update, What's New/About/diagnostics, rollback dialog, start log/second launch, radio/TV spots; actual baseline restored) — limits noted in the Task-142 section; no open failures.**
+- **26.12.20b is cut/built — pre-publication; no v26.12.20b tag/release/live URL/CI/device claim; device validation pending.** **26.12.20 published facts:** release **489830051**, PUBLISHED **2026-12-20T08:20:34Z**, not draft/prerelease, latest; live title `Tern TV 26.12.20`; tag/main `v26.12.20` = `7557cf2`; build `e59d472`; CI green at `7557cf2` (tag 50601227332, main 50601058734); **7 uploaded assets** (no auto source archives), all sizes/digests verified live. `published=2026-12-20T08:14:01Z` in `tern-update.json` is the cut/build timestamp; GitHub publication is 08:20:34Z. **Device validation Task-142 is PASS (update, What's New/About/diagnostics, rollback dialog, start log/second launch, radio/TV spots; actual baseline restored) — limits noted in the Task-142 section; no open failures.**
 - `release/cuts.txt` is append-only history; never delete a cut to reuse a version. `--allow-published` is for re-verification only; it does not erase the duplicate-tag rule for new versions.
 - The same-day letter scheme has at most 26 flights; `--cut` refuses after `z`. A version cut but not published still consumes its version. Publication date >1 day from version date is a warning only (rule 5).
 - Old releases/notes/README logs remain historical and keep their old labels; no retroactive rename. Audits, guides, evidence and `radio-stations.m3u` now live under [reports/](../reports/README.md) and are committed documentation; `reports/` and `docs/` are never shipped in release zips.

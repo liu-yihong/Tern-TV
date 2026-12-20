@@ -2,6 +2,8 @@
 
 **Implemented, 2026-12-20.** First flight **`26.12.20`** was cut, built and **PUBLISHED 2026-12-20T08:20:34Z** — release **489830051**, tag `v26.12.20` = main `7557cf2` (final build commit `e59d472`), CI green at `7557cf2` (tag run 50601227332, main run 50601058734); **7 uploaded assets** (the live API has no auto source archives); device validation Task-142 PASS (actual baseline restored; limits noted in [docs/versioning.md](../docs/versioning.md)).  Implementation, usage and first-flight record: [docs/versioning.md](../docs/versioning.md). Previous state was `2027.01.07 (uiux36)`, `seq 36`, published 2026-12-20; the first flight is newer than it (`26122001 > 36`) and looks older by design — see §5.
 
+**Second flight — `26.12.20b` (first lettered flight):** cut/built **2026-12-20T19:59:15Z**, seq **26122002**, build `tern-tv-26.12.20b`, build commit `d472f65`; `release/cuts.txt` = `26.12.20`, `26.12.20b`; content P0 guarded heap trim + P1 SW-only thread cap ([docs/memory-efficiency.md](../docs/memory-efficiency.md)); **pre-publication — no `v26.12.20b` tag/GitHub release/live URL/device PASS claimed yet**. Cut record: [docs/versioning.md](../docs/versioning.md).
+
 ## 1. What's wrong today
 
 Each release carries three names, and none of them says when it came out:

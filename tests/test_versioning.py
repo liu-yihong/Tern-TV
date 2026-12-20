@@ -165,13 +165,14 @@ class TestCutCli(unittest.TestCase):
         if had_cuts:
             self.assertEqual(cuts_path.read_bytes(), old_cuts)
 
-        # taken (git tags + cuts) determines the next letter
+        # taken (git tags + cuts) determines the next letter.  The real cuts.txt
+        # now has 26.12.20 and 26.12.20b, so a v<day> tag alone still gives c.
         with mock.patch.object(BR, "git_tags", return_value=["v" + day]), \
                 mock.patch.object(BR, "CUTS_PATH", cuts_path), \
                 contextlib.redirect_stdout(io.StringIO()) as buf:
             rc = BR.main(["--cut", "--dry-run"])
         self.assertEqual(rc, 0)
-        self.assertIn("DRY-RUN cut: version " + day + "b", buf.getvalue())
+        self.assertIn("DRY-RUN cut: version " + day + "c", buf.getvalue())
         self.assertEqual((PROJECT / "src" / "config.lua").read_bytes(), config_before)
 
     def test_cut_rejects_explicit_build_id_and_verify_combinations(self):
@@ -325,7 +326,13 @@ class TestFlightVerify(unittest.TestCase):
             self.assertEqual(rc, 0, out)
 
     def test_seq_must_beat_latest_published_tag(self):
-        tags = ["uiux36", "v" + self.version + "b"]
+        # Use the next flight after the current one (e.g. 26.12.20c for current
+        # 26.12.20b) as the published tag whose seq must not be beaten.
+        base = BR.flight_date(self.version).strftime("%y.%m.%d")
+        nxt = BR.next_flight({base, self.version},
+                             now=datetime.combine(BR.flight_date(self.version),
+                                                  datetime.min.time(), tzinfo=timezone.utc))
+        tags = ["uiux36", "v" + nxt]
         with mock.patch.object(BR, "git_tags", return_value=tags):
             rc, out = _quiet(BR.verify_release, self.lean, config=self.ident)
             self.assertNotEqual(rc, 0)

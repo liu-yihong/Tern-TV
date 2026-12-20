@@ -15,9 +15,9 @@ from lua_harness import DEFAULT_PLAYLIST, lua_to_py  # noqa: E402
 from test_audit import AuditTestCase, FAST, plain  # noqa: E402
 from test_selfupdate_lua import app_build, app_version, su  # noqa: E402
 
-CUR_ID = "tern-tv-26.12.20"
-CUR_VERSION = "26.12.20"
-VERSION = ("build=%s\nseq=26122001\nversion=%s\nlabel=%s\ncommit=abc1234\n" % (CUR_ID, CUR_VERSION, CUR_VERSION))
+CUR_ID = "tern-tv-26.12.20b"
+CUR_VERSION = "26.12.20b"
+VERSION = ("build=%s\nseq=26122002\nversion=%s\nlabel=%s\ncommit=abc1234\n" % (CUR_ID, CUR_VERSION, CUR_VERSION))
 NOTES = ["修复旧更新残留", "新增 What's New"]
 
 
@@ -27,7 +27,7 @@ def _update_info(notes=None, build=None, label=CUR_VERSION):
     info = {
         "schema": 1,
         "build": build or CUR_ID,
-        "seq": 26122001,
+        "seq": 26122002,
         "version": CUR_VERSION,
         "label": label,
         "published": "2026-12-20T00:00:00Z",
@@ -58,7 +58,7 @@ class TestSection5WhatsNewApi(AuditTestCase):
         self.assertEqual(str(wn["label"]), CUR_VERSION)
         self.assertEqual([str(x) for x in wn["notes"]], NOTES)
         h.cleanup()
-        other = self._boot_notes(build="tern-tv-26.12.19")
+        other = self._boot_notes(build="tern-tv-26.12.20")  # previous flight's notes must not be claimed
         self.assertIsNone(other.eval("require('testapi').get().SelfUpdate.whats_new()"),
                           "another build's notes must not be claimed")
         other.cleanup()

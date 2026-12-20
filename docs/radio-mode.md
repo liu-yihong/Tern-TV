@@ -4,6 +4,8 @@
 
 Radio mode is a presentation for **audio-only sources**. It does not add a new stream protocol or a separate application: it uses the same source loading and mpv playback, but when the source is a radio list the UI switches to radio wording, radio hints/cards and a full-screen listening screen. The original `radio-stations.m3u` remains untracked/unchanged; the curated `radio-acceptance.m3u` (23 entries / 9 groups) is the acceptance corpus.
 
+**Current flight:** **26.12.20b cut/built — PRE-PUBLICATION** (2026-12-20T19:59:15Z; seq 26122002; build `tern-tv-26.12.20b`, commit `d472f65`; P0/P1 memory efficiency only — no radio behavior change; [memory-efficiency.md](memory-efficiency.md)); no `v26.12.20b` tag/release/live/CI/device claim, device pending. 26.12.20 remains the previous published flight (Task-142 PASS; actual baseline restored).
+
 **Release status:** **26.12.20 first flight is PUBLISHED 2026-12-20T08:20:34Z (release 489830051; tag/main `v26.12.20` = `7557cf2`); 7 uploaded assets; CI green at `7557cf2`; device validation Task-142 PASS — update/What's New/About/diagnostics/rollback/start log/radio/TV spots PASS; actual baseline restored; limits noted; no open failures** ([versioning.md](versioning.md)). The uiux36 content below is the historical published record (uiux36 previous published; Task-136 PASS with limits).
 
 ## 1. Entering radio mode — filename convention
