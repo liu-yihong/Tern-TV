@@ -259,6 +259,16 @@ class TestRadioPlayingModern(AuditTestCase):
         set_meta(h, {"TITLE": "Upper Title Song"})
         self.assertIn("Upper Title Song", lines())
 
+        # 4b. metadata values get the same junk guard: title= often mirrors
+        # the station name or "Unknown"/a file name; never show those as a song.
+        for junk in ("Unknown", "N/A", "REPLAY NEWS 中文",
+                     "replaynewszh-128.mp3", "http://example.test/live.mp3"):
+            set_meta(h, {"title": junk})
+            text = "\n".join(lines())
+            self.assertIn(WAITING, text, "junk metadata title must fall back to waiting: %r" % junk)
+            self.assertIn("电台直播", text)
+            self.assertNotIn("http://example.test/live.mp3", text)
+
         # 5. media-title fallback only for a clean "Artist - Title" (not the
         # station name, URL, filename, query-ish string, "Unknown", etc.)
         set_meta(h, {})
@@ -279,6 +289,17 @@ class TestRadioPlayingModern(AuditTestCase):
         text = "\n".join(lines())
         self.assertIn(WAITING, text, "media-title equal to the station name must not be used as the track")
         self.assertEqual(text.count(ACCEPT_STATION), 1, "station name must appear only as the station title")
+        # 6. Station-specific junk observed on device: Dance Wave!'s metadata
+        # title= is the station's own base name.  It must not be shown as a song.
+        h2 = self.boot(m3u([("Dance Wave! · Ogg Vorbis", "验收·Ogg Vorbis", "http://example.test/d.ogg")]),
+                       settings=FAST, source_name="radio-dance.m3u")
+        play(h2)
+        h2.set_prop("metadata", h2._to_lua({"title": "Dance Wave!"}))
+        h2.advance(1.05)
+        text2 = plain(h2.screen)
+        self.assertIn(WAITING, text2, "metadata title equal to the station base name must be ignored")
+        self.assertIn("电台直播", text2)
+        h2.cleanup()
         h.cleanup()
 
     def test_modern_metadata_updates_on_the_one_hz_redraw(self):

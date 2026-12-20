@@ -104,6 +104,23 @@ function M.new(env)
     s = s:gsub("^'(.*)'$", "%1"):gsub('^"(.*)"$', "%1")
     return (s:gsub("^%s+", ""):gsub("%s+$", ""))
   end
+  local function radio_meta_candidate(raw, station)
+    local t = clean_radio_title(raw)
+    if t == "" then return nil end
+    local low = t:lower()
+    local st = tostring(station or ""):lower()
+    local base = st:gsub("%s+·.*$", "")
+    -- Metadata can also carry junk: mpv title= often mirrors the station name
+    -- or "Unknown", and some URLs surface as file-name titles.  Apply the same
+    -- guard to metadata values, not just media-title.
+    if low == st or low == base then return nil end
+    if low == "unknown" or low == "n/a" or low == "none" or low == "undefined" then return nil end
+    if low:match("^[%a][%w+.-]*://") ~= nil or low:match("^//") ~= nil then return nil end
+    if t:match("%.[%w]+$") ~= nil then return nil end
+    if t:find("?", 1, true) ~= nil or t:find("#", 1, true) ~= nil
+      or t:find("=", 1, true) ~= nil or t:find("&", 1, true) ~= nil then return nil end
+    return t
+  end
   local function radio_now_playing()
     local station = radio_station_name()
     local meta
@@ -133,24 +150,16 @@ function M.new(env)
         meta = found["icy-title"] or found["streamtitle"] or found["title"]
       end
     end
-    local title = clean_radio_title(meta)
-    if title ~= "" then return title, true end
+    local title = radio_meta_candidate(meta, station)
+    if title then return title, true end
     local okm, mt = pcall(mp.get_property, "media-title")
     if okm and type(mt) == "string" then
-      local t = clean_radio_title(mt)
-      local low = t:lower()
-      local is_url = low:match("^[%a][%w+.-]*://") ~= nil or low:match("^//") ~= nil
+      local t = radio_meta_candidate(mt, station)
       -- mpv often fills media-title with the URL's file name (play.mp3,
-      -- index.m3u8, stream.opus?...), the 8.3-ish host label or the literal
-      -- "Unknown" when a stream has no ICY title.  Never present those as a
-      -- song: only a clean "Artist - Title" may stand in for missing metadata.
-      local looks_stream = t:find("/", 1, true) ~= nil or t:find("\\", 1, true) ~= nil
-        or t:find("?", 1, true) ~= nil or t:find("#", 1, true) ~= nil
-        or t:find("&", 1, true) ~= nil or t:find("=", 1, true) ~= nil
-        or t:match("%.[%w]+$") ~= nil
-      local generic = low == "unknown" or low == "n/a" or low == "none" or low == "undefined"
-      local clean_track = t:find(" - ", 1, true) ~= nil and not looks_stream and not generic
-      if t ~= "" and not is_url and low ~= station:lower() and clean_track then return t, true end
+      -- index.m3u8, stream.opus?...), the host label or "Unknown" when a
+      -- stream has no ICY title.  Only a clean "Artist - Title" may stand in
+      -- for missing metadata.
+      if t and t:find(" - ", 1, true) ~= nil then return t, true end
     end
     return "等待曲目信息…", false
   end
