@@ -9,7 +9,7 @@ These files are small **playlist-format captures** for future radio-source adapt
 - **Captured:** 2026-12-20T04:15:42Z (Radio Browser and AlonDrilich copies); ASX/hi5 reference checks at 04:15–04:16Z. All times UTC.
 - **User-Agent:** `TernTV-radio-research/0.1 (local acceptance research)`.
 - **Radio Browser mirror:** `https://de1.api.radio-browser.info` (at capture `/json/servers` listed `de1` and `fi1`; do not hard-code one mirror).
-- **Machine-readable source of truth:** [`capture-metadata.json`](capture-metadata.json) (6,219 B) — per-file URL/source path, method, HTTP status/content-type, capture time, bytes, SHA-256, station UUIDs, and the two reference-only entries not stored here.
+- **Machine-readable source of truth:** [`capture-metadata.json`](capture-metadata.json) (6,084 B) — per-file URL/source path, method, HTTP status/content-type, capture time, bytes, SHA-256, station UUIDs, and the two reference-only entries not stored here.
 - **Hash check:** the nine copied playlist files in this directory all match the SHA-256/bytes in `capture-metadata.json` (checked when this README was written).
 
 ## Files in this directory
@@ -24,7 +24,7 @@ These files are small **playlist-format captures** for future radio-source adapt
 | [`alondrilich-cn.m3u`](alondrilich-cn.m3u) | 67,367 | `ce05cc12cb4a7396947079496d9c761dcfe26f528dc18c1978f535f50c0812fc` | AlonDrilich `countries/cn.m3u` — extended M3U, 300 entries | `.tools/tmp/radio-playlists/countries/cn.m3u`; repo main `eedd3c4` (2026-12-14) | **CC0 1.0 data**; code MIT — data only copied |
 | [`alondrilich-hk-radio_pls.txt`](alondrilich-hk-radio_pls.txt) | 2,334 | `91ce54d368a0f139fcb08de447253488b64b1023e549ce518b4764ab4ca0314f` | AlonDrilich `garrys-mod/hk-radio_pls.txt` — PLS (24 entries; `Version=2`, `LengthN=-1`) | `.tools/tmp/radio-playlists/garrys-mod/hk-radio_pls.txt`; repo main `eedd3c4` (2026-12-14) | **CC0 1.0 data**; code MIT — data only copied |
 | [`plain-text-radio-browser-limit3.txt`](plain-text-radio-browser-limit3.txt) | 532 | `d1b675ab8440421b6d6c267ff9b752ba74c89bc842dd95ee3c8ac261da4b9ffd` | **Derived** plain-text fixture: 2 × `name,url` (no space) + 1 bare URL + `#` comments; same 3 public-domain stations as the JSON export | Derived from `radio-browser-json-limit3.json`; not a verbatim external capture | Radio Browser public-domain data; proposed acceptance fixture |
-| [`capture-metadata.json`](capture-metadata.json) | 6,219 | `8d9c8ab71eff3ebeae877233ce51e4fab5a5a86414fc85198558e67feecd6510` | Machine-readable capture log (URLs, status, content types, timestamps, bytes, SHA-256, UUIDs; includes 2 reference-only entries) | This capture session | Metadata only |
+| [`capture-metadata.json`](capture-metadata.json) | 6,084 | `08b99690dab8800639b623c2ecb21acac35eb1918d784034791183cd815110c2` | Machine-readable capture log (URLs, status, content types, timestamps, bytes, SHA-256, UUIDs; includes 2 reference-only entries) | This capture session | Metadata only |
 
 ### Format details useful to an adapter
 
