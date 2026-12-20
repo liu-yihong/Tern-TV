@@ -5,31 +5,39 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261230-uiux28-full.zip and ...-lean.zip (uiux28 pre-build example; uiux27 is the latest published build). The build id is
+  e.g. tern-tv-beta-20261230-uiux28-full.zip and ...-lean.zip (uiux28 release prepared example; uiux27 is the latest published build). The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX28 PRE-BUILD (2026-12-30; not yet built or published): target version
-  2026.12.30 / uiux28 / seq 28, min_seq 18, build id tern-tv-beta-20261230-uiux28
-  (config bump in working tree). Content: modern log scroll fix (U.window only
-  clamps positive focus; modern log focus=0 keeps top; UP/DOWN/L1/R1; retro
-  unchanged); VOLUME_UP/VOLUME_DOWN in Config.ALL_KEYS (21 keys) forced
-  bindings, routed globally to Volume.volume_key (same chord-aware +5/-5 path
-  as R2/L2; no unbound warnings in log); §5.1 What's New (notes_zh dialog after
-  update, once per build via .selfupdate/whats_new_seen; plain toast when no
-  notes; About 查看更新内容：Y re-show; resume deferred until notes closed);
-  §5.3 7-day watch stats (watch_time.txt history=YYYY-MM-DD=seconds prior 0..6
-  days ascending, prune 7 dates, old-date migration, midnight split; About
+  UIUX28 RELEASE PREPARED — awaiting publication (2026-12-30; not yet
+  published; no uiux28 CI/device claim): version 2026.12.30 / uiux28 / seq 28,
+  min_seq 18, final build commit 82999e3, build id tern-tv-beta-20261230-uiux28,
+  target tag uiux28 (not created yet). Content: modern log scroll fix (U.window
+  clamps positive focus only; modern log focus=0 keeps top; UP/DOWN/L1/R1;
+  retro unchanged); VOLUME_UP/VOLUME_DOWN in Config.ALL_KEYS (21 keys) forced
+  bindings, routed globally to Volume.volume_key (chord-aware +5/-5 as R2/L2;
+  no unbound warnings in log); §5.1 What's New (notes_zh dialog after update,
+  once per build via .selfupdate/whats_new_seen; plain toast when no notes;
+  About 查看更新内容：Y re-show; resume deferred until notes closed); §5.3 7-day
+  watch stats (watch_time.txt history=YYYY-MM-DD=seconds prior 0..6 days
+  ascending, prune 7 dates, old-date migration, midnight split; About
   观看: 今天 … · 本周 …). 622 tests OK (18 skipped) = 584 + 38 new; 21 modules;
   tv.lua 2,400; SPDX check OK all 103 covered files; glyphs 974/974/6588.
-  No uiux28 hashes/zips/notes/GITHUB body/tag/CI/device claim; uiux27 remains
-  latest published with device validation ALL PASS (Task-80). §5.2/§5.4 not
-  requested/not implemented; §6 radio deferred (radio-stations.m3u untracked);
-  no other §5 beyond §5.1/§5.3 + earlier UX-Z toast. See README What changed in
-  uiux28, docs/audit6-remediation.md, docs/selfupdate.md and CHANGELOG.md.
-
+  Final full (298 payload files, 27,835,753 B, sha256 d82b74b5…708e) and lean
+  (128 files, 3,985,441 B, sha256 84e2a9d0…b220) zips, tern-update.json (919 B,
+  sha256 f8ab428d…3eaf) and SHA256SUMS (3,906 B, sha256 5aa3527d…4a94; 40
+  lines, eleven tern-update lines, current f8ab428d) are in release/ and
+  verified locally (--verify / --verify-update-json OK; VERSION commit=82999e3;
+  manifest 2026-12-20T00:47:27Z). Release set 9 assets = 7 uploaded + 2 auto;
+  tern-update.json last. No uiux28 tag/release/published URL/CI/device PASS
+  claimed. uiux27 remains latest published with device validation ALL PASS
+  (Task-80); uiux26 historical partial. §5.2/§5.4 not requested/not implemented;
+  §6 radio deferred (radio-stations.m3u untracked); no other §5 beyond §5.1/
+  §5.3 + earlier UX-Z toast. See README What changed in uiux28,
+  docs/uiux28-release.md, docs/audit6-remediation.md, docs/selfupdate.md and
+  CHANGELOG.md.
 
   UIUX27 PUBLISHED 2026-12-19T22:18:06Z (2026-12-29; release 489497627; tag
   uiux27 = be0aa25; build commit 05fe3f8; not draft/prerelease; latest; 9

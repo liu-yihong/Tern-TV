@@ -1,26 +1,26 @@
 {
   "schema": 1,
-  "build": "tern-tv-beta-20261229-uiux27",
-  "seq": 27,
-  "version": "2026.12.29",
-  "label": "uiux27",
-  "published": "2026-12-19T22:15:07Z",
+  "build": "tern-tv-beta-20261230-uiux28",
+  "seq": 28,
+  "version": "2026.12.30",
+  "label": "uiux28",
+  "published": "2026-12-20T00:47:34Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "修复从旧版本更新后的遗留：启动时清理旧更新压缩包与分片，并为完整版同步新版 SOURCE.txt（T4/T5）。",
-    "升级到 uiux27。"
+    "修复现代主题日志页无法滚动，并支持 VOLUME_UP/VOLUME_DOWN 硬件音量键；新增更新后查看更新内容、7 天观看统计。",
+    "升级到 uiux28。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux27/tern-tv-beta-20261229-uiux27-lean.zip",
-      "size": 3963003,
-      "sha256": "29954b0a0e1436f45bcb81dbc8cdea4538bc040973dcb6444ad0417711d8c065"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux28/tern-tv-beta-20261230-uiux28-lean.zip",
+      "size": 3985441,
+      "sha256": "84e2a9d0b3aef22648aa15e2e227b03dfc176a98c06e3c443ef5cafdf557b220"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux27/tern-tv-beta-20261229-uiux27-full.zip",
-      "size": 27813308,
-      "sha256": "9d2b108d4edae10e9a04c44953ffcf76bfe06858db43926ebdc5ecad5b70771a"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux28/tern-tv-beta-20261230-uiux28-full.zip",
+      "size": 27835753,
+      "sha256": "d82b74b54aa782c6613165e9be94d113d956b7e56bb24bfb85a571acf2e9708e"
     }
   }
 }
