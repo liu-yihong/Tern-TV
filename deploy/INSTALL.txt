@@ -5,38 +5,51 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261230-uiux28-full.zip and ...-lean.zip (uiux29 release prepared example; uiux28 is the latest published build). The build id is
+  e.g. tern-tv-beta-20261230-uiux28-full.zip and ...-lean.zip (uiux29 published example; uiux28 is the latest published build). The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX29 RELEASE PREPARED — awaiting publication (2026-12-31; not yet
-  published; no uiux29 CI/device claim): version 2026.12.31 / uiux29 / seq 29,
-  min_seq 18, final build commit 3a052e0, build id tern-tv-beta-20261231-uiux29,
-  target tag uiux29 (not created yet). Content: update staging false-error fix
-  — deploy/selfupdate.sh nested sha256sum hash stub compare (no cmp; old chain
-  passed stray ] → cmp: invalid --ignore-initial value ']'); src/selfupdate.lua
-  script() success from last stdout OK line, stderr only error detail;
-  committed stage-app with benign stderr warning reaches ready; real failure
-  still error; 3 new tests test_uiux29_update_fix.py. 625 tests OK (18 skipped)
-  = 622 + 3; 21 modules; tv.lua 2,400; SPDX check OK all 104 covered files;
-  glyphs 974/974/6588. Final full (299 payload files, 27,851,264 B, sha256
-  faad6bc3…f248) and lean (129 files, 4,000,941 B, sha256 24395051…e8e4) zips,
-  tern-update.json (894 B, sha256 9cf5a84b…ab66) and SHA256SUMS (4,198 B,
-  sha256 4a6598ee…c3f6; 43 lines, twelve tern-update lines, current 9cf5a84b)
-  are in release/ and verified locally (--verify / --verify-update-json OK;
-  VERSION commit=3a052e0; manifest 2026-12-20T01:10:08Z). Release set 9 assets =
-  7 uploaded + 2 auto; tern-update.json last. No uiux29 tag/release/published
-  URL/CI/device PASS claimed. uiux28 remains latest published with unchanged
-  hashes (device partial: feature checks PASS; update-UI anomaly fixed here);
-  uiux27 ALL PASS history unchanged; uiux26 historical partial. CAVEAT:
-  uiux28→uiux29 is still staged by the old uiux28 updater, so a false 更新未完成
-  may still appear even though staging commits; next launch applies uiux29;
-  fixed code prevents the false error on later updates. §5.2/§5.4 not
-  requested/not implemented; §6 radio deferred (radio-stations.m3u untracked);
-  no other §5 beyond §5.1/§5.3 + earlier UX-Z toast. See README What changed in
-  uiux29, docs/uiux29-release.md, docs/selfupdate.md and CHANGELOG.md.
+  UIUX29 PUBLISHED 2026-12-20T01:12:30Z (2026-12-31; release 489600798; tag
+  uiux29 = 8f5d383; build commit 3a052e0; not draft/prerelease; latest; 9
+  assets = 7 uploaded + 2 auto): version 2026.12.31 / uiux29 / seq 29, min_seq
+  18, build id tern-tv-beta-20261231-uiux29. Content: update staging false-error
+  fix — deploy/selfupdate.sh nested sha256sum hash stub compare (no cmp; old
+  chain passed stray ] → cmp: invalid --ignore-initial value ']');
+  src/selfupdate.lua script() success from last stdout OK line, stderr only
+  error detail; committed stage-app with benign stderr warning reaches ready;
+  real failure still error; 3 new tests test_uiux29_update_fix.py. 625 tests OK
+  (18 skipped) = 622 + 3; 21 modules; tv.lua 2,400; SPDX check OK all 104
+  covered files; glyphs 974/974/6588. Final full (299 payload files, 27,851,264
+  B, sha256 faad6bc3…f248) and lean (129 files, 4,000,941 B, sha256
+  24395051…e8e4) zips, tern-update.json (894 B, sha256 9cf5a84b…ab66) and
+  SHA256SUMS (4,198 B, sha256 4a6598ee…c3f6; 43 lines, twelve tern-update
+  lines, current 9cf5a84b) are in release/ and verified locally (--verify /
+  --verify-update-json OK; VERSION commit=3a052e0; manifest
+  2026-12-20T01:10:08Z). Anonymous latest/download URLs/hashes, SHA256SUMS,
+  source HEAD and GitHub asset digests verified; CI green at 8f5d383: uiux29 run
+  50563582236, main run 50563580257 (both success 2026-12-20T01:12Z). Release
+  set 9 assets = 7 uploaded + 2 auto; tern-update.json last. Device validation
+  (Task-92) is PASS-with-caveat: staging/recovery PASS (old uiux28 updater still
+  shows false 更新未完成 / cmp error; staging committed; recovery relaunch ->
+  started uiux29 notes); What's New/About Y/second-launch/watch/modern log/VOLUME
+  keys smoke PASS; fixed updater files (selfupdate.sh a1408590…, selfupdate.lua
+  45474dc2… match uiux29 zip) + sandbox PASS (rc0 stdout OK 44 B, stderr 0 B,
+  stub 05d8f52a→96e2a6a4, zip consumed); final state restored. Normal 立即重启
+  from old uiux28 updater not exercised; fixed updater validated by files +
+  sandbox + tests; future updates fixed; no unqualified uiux29 device PASS.
+  uiux28 is the previous published release with unchanged hashes (device
+  partial: feature checks PASS; update-UI anomaly fixed here); uiux27 ALL PASS
+  history unchanged; uiux26 historical partial. CAVEAT: uiux28→uiux29 is still
+  staged by the old uiux28 updater, so a false 更新未完成 may still appear even
+  though staging commits; next launch applies uiux29; fixed code prevents the
+  false error on later updates. Live title note: corrected manually to exact
+  title after publish-script apostrophe mismatch; body updated from GITHUB
+  description. §5.2/§5.4 not requested/not implemented; §6 radio deferred
+  (radio-stations.m3u untracked); no other §5 beyond §5.1/§5.3 + earlier UX-Z
+  toast. See README What changed in uiux29, docs/uiux29-release.md,
+  docs/selfupdate.md and CHANGELOG.md.
 
   UIUX28 PUBLISHED 2026-12-20T00:50:16Z (2026-12-30; release 489588807; tag
   uiux28 = 7339e91; build commit 82999e3; not draft/prerelease; latest; 9
