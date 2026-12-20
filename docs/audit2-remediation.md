@@ -1,6 +1,6 @@
 # Tern TV — AUDIT-2 remediation map
 
-**Audit:** [AUDIT-2.md](../AUDIT-2.md) — 2026-12-18; audited git `e137750`, build `tern-tv-beta-20261217-uiux5`.
+**Audit:** [AUDIT-2.md](../reports/AUDIT-2.md) — 2026-12-18; audited git `e137750`, build `tern-tv-beta-20261217-uiux5`.
 **Remediation build:** `tern-tv-beta-20261217-uiux6` (Tern TV `2026.12.17 (uiux6)`).  
 **Follow-up:** [followup-20261218-uiux7.md](followup-20261218-uiux7.md) (`tern-tv-beta-20261218-uiux7`) adds 8 tests (suite now **160**) and fixes three user-reported items: settings-tab underline clearance, clarified stop log, configurable splash with loading detail. The AUDIT-2 findings below are unchanged by that follow-up.
 

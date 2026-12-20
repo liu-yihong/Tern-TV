@@ -42,4 +42,4 @@ Evidence: `verification/uiux21-update-20261219/report.md`, `02-update.txt`, `03-
 
 ## Limits (unchanged)
 
-Update JSON is not signed; no mirrors; no lean→full hardware-bundle download; no hot reload; update is GitHub-Releases-only; `published` is informational; notes show at most the first three lines. Hardware decode remains opt-in and default OFF. Design guide: [LAUNCH-ABOUT-MUTE.md](../LAUNCH-ABOUT-MUTE.md); release record: [docs/uiux21-release.md](../docs/uiux21-release.md).
+Update JSON is not signed; no mirrors; no lean→full hardware-bundle download; no hot reload; update is GitHub-Releases-only; `published` is informational; notes show at most the first three lines. Hardware decode remains opt-in and default OFF. Design guide: [LAUNCH-ABOUT-MUTE.md](../reports/LAUNCH-ABOUT-MUTE.md); release record: [docs/uiux21-release.md](../docs/uiux21-release.md).

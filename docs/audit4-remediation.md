@@ -1,6 +1,6 @@
 # Tern TV — AUDIT-4 remediation map
 
-**Audit:** [AUDIT-4.md](../AUDIT-4.md) — 2026-12-18; audited git `49e03b4`, build `tern-tv-beta-20261218-uiux14`.
+**Audit:** [AUDIT-4.md](../reports/AUDIT-4.md) — 2026-12-18; audited git `49e03b4`, build `tern-tv-beta-20261218-uiux14`.
 **Remediation build:** `tern-tv-beta-20261218-uiux15` (Tern TV `2026.12.18 (uiux15)`).
 
 - **Fixed, off-device verified (291 tests, 1 skipped):** R1, R2, R3, UX-K–UX-S.

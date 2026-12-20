@@ -1,6 +1,6 @@
 # Tern TV — Phase 16: audit remediation (2026-12-17)
 
-**Status: implementation complete; device pass recorded 2026-12-17.** This pass works through the external audit in [AUDIT.md](../AUDIT.md). Every finding has a code/doc disposition in [audit-remediation.md](audit-remediation.md); items that need the NGP45HT or a wider legal/release review are called out there rather than claimed as device-verified. The UI/UX follow-up was implemented in full ([ui-ux-remediation.md](ui-ux-remediation.md)) and exercised on the NGP45HT ([device-uiux-20261217.md](device-uiux-20261217.md)). The second audit of that build is tracked in [audit2-remediation.md](audit2-remediation.md).
+**Status: implementation complete; device pass recorded 2026-12-17.** This pass works through the external audit in [AUDIT.md](../reports/AUDIT.md). Every finding has a code/doc disposition in [audit-remediation.md](audit-remediation.md); items that need the NGP45HT or a wider legal/release review are called out there rather than claimed as device-verified. The UI/UX follow-up was implemented in full ([ui-ux-remediation.md](ui-ux-remediation.md)) and exercised on the NGP45HT ([device-uiux-20261217.md](device-uiux-20261217.md)). The second audit of that build is tracked in [audit2-remediation.md](audit2-remediation.md).
 
 ## What changed
 

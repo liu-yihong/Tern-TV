@@ -8,7 +8,7 @@ _First flight: date-based versions (full + lean)._
 
 ## What this is — flight numbers
 
-This is the first release under [VERSIONING.md](../VERSIONING.md): the version is the **UTC date the release was cut**, not an invented counter. `26.12.20` is the first flight of 20 Dec 2026; a second release the same day is `26.12.20b`, then `c`…; next day is `26.12.21`. See [docs/versioning.md](../docs/versioning.md) for the full scheme, `--cut`/`--verify` usage, first-flight record and limits.
+This is the first release under [VERSIONING.md](../reports/VERSIONING.md): the version is the **UTC date the release was cut**, not an invented counter. `26.12.20` is the first flight of 20 Dec 2026; a second release the same day is `26.12.20b`, then `c`…; next day is `26.12.21`. See [docs/versioning.md](../docs/versioning.md) for the full scheme, `--cut`/`--verify` usage, first-flight record and limits.
 
 **`26.12.20` is NEWER than `2027.01.07 (uiux36)` even though it looks older.** The updater compares `seq` only: **26122001 > 36**; `min_seq` stays 18, so uiux18–36 devices offer the update normally. Old devices show `label` from the manifest (= `26.12.20`); old tags `uiux16`…`uiux36` are untouched. The old→new map is in [CHANGELOG.md](../CHANGELOG.md).
 

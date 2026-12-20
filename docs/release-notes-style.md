@@ -2,7 +2,7 @@
 
 These notes are the short Chinese lines in `tern-update.json` → `notes_zh`. The same lines are shown in the app's **available** dialog (before download), in **What's New** after the update, and from **About → 查看更新内容：Y**; reuse them in release notes. Write for the person deciding whether to update, not for the commit log.
 
-Versions are **flight numbers** now: `26.12.20` (first flight of 20 Dec 2026), `26.12.20b` (second that day), `26.12.21` (next day). Use the flight number everywhere users see a version — **not `uiuxNN`** (that is a historical label; old records and rollback labels keep it). The scheme and first-flight record are in [VERSIONING.md](../VERSIONING.md) and [docs/versioning.md](versioning.md).
+Versions are **flight numbers** now: `26.12.20` (first flight of 20 Dec 2026), `26.12.20b` (second that day), `26.12.21` (next day). Use the flight number everywhere users see a version — **not `uiuxNN`** (that is a historical label; old records and rollback labels keep it). The scheme and first-flight record are in [VERSIONING.md](../reports/VERSIONING.md) and [docs/versioning.md](versioning.md).
 
 ## Rules
 

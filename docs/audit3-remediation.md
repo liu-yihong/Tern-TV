@@ -1,6 +1,6 @@
 # Tern TV — AUDIT-3 remediation map
 
-**Audit:** [AUDIT-3.md](../AUDIT-3.md) — 2026-12-18; audited git `5ce267d`, build `tern-tv-beta-20261218-uiux12`.
+**Audit:** [AUDIT-3.md](../reports/AUDIT-3.md) — 2026-12-18; audited git `5ce267d`, build `tern-tv-beta-20261218-uiux12`.
 **Remediation build:** `tern-tv-beta-20261218-uiux14` (Tern TV `2026.12.18 (uiux14)`).
 **P3** was fixed just before this pass by `uiux13`: the `gate3a-mpv` bundle was rebuilt against LuaJIT 2.1 tip (`LuaJIT 2.1.1795877850`) — see [uiux13-luajit-rebuild.md](uiux13-luajit-rebuild.md).
 

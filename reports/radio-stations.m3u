@@ -1,0 +1,39 @@
+#EXTM3U
+# Tern TV — suggested internet radio stations (audit V6, 2026-12-19)
+#
+# Use: copy this file to /storage/roms/TV/ and pick "radio-stations.m3u" under
+# 节目源. Every entry is audio only; 只听模式 (listen-only) and the sleep timer
+# suit radio well. Addresses come from each broadcaster's own published links or
+# well-documented public lists (see AUDIT-6.md §6.1). Not yet played on the
+# handheld: run the check in AUDIT-6.md §8 and remove any entry that fails.
+#
+# Codecs: MP3, AAC, FLAC. All decode in software in both mpv builds (no new
+# decoder needed). RTHK entries are playlist links (.m3u) that mpv resolves to
+# the stream itself.
+
+#EXTINF:-1 group-title="中文电台",香港电台第一台 · 新闻（粤语）
+http://rthk.hk/live1.m3u
+#EXTINF:-1 group-title="中文电台",香港电台第二台 · 流行（粤语）
+http://rthk.hk/live2.m3u
+#EXTINF:-1 group-title="中文电台",香港电台第四台 · 古典音乐
+http://rthk.hk/live4.m3u
+
+#EXTINF:-1 group-title="新闻",BBC World Service · English
+http://as-hls-ww-live.akamaized.net/pool_87948813/live/ww/bbc_world_service/bbc_world_service.isml/bbc_world_service-audio%3d96000.norewind.m3u8
+
+#EXTINF:-1 group-title="音乐",SomaFM Groove Salad · 轻电子（AAC 128k）
+https://hls.somafm.com/hls/groovesalad/128k/program.m3u8
+#EXTINF:-1 group-title="音乐",SomaFM Drone Zone · 氛围
+http://ice1.somafm.com/dronezone-128-mp3
+#EXTINF:-1 group-title="音乐",SomaFM Indie Pop Rocks · 独立流行
+http://ice1.somafm.com/indiepop-128-mp3
+#EXTINF:-1 group-title="音乐",Radio Paradise · 综合（MP3 128k）
+https://stream.radioparadise.com/mp3-128
+#EXTINF:-1 group-title="音乐",Radio Paradise Mellow · 无损 FLAC（约 1 Mbit/s）
+http://stream.radioparadise.com/mellow-flac
+#EXTINF:-1 group-title="音乐",FIP · 法国（AAC 192k）
+https://icecast.radiofrance.fr/fip-hifi.aac?id=radiofrance
+#EXTINF:-1 group-title="音乐",FIP Jazz · 爵士
+https://icecast.radiofrance.fr/fipjazz-hifi.aac?id=radiofrance
+#EXTINF:-1 group-title="音乐",France Musique · 古典
+https://icecast.radiofrance.fr/francemusique-hifi.aac?id=radiofrance

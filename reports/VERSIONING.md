@@ -1,6 +1,6 @@
 # Tern TV — "flight numbers": date-based versions
 
-**Implemented, 2026-12-20.** First flight **`26.12.20`** was cut, built and **PUBLISHED 2026-12-20T08:20:34Z** — release **489830051**, tag `v26.12.20` = main `7557cf2` (final build commit `e59d472`), CI green at `7557cf2` (tag run 50601227332, main run 50601058734); **7 uploaded assets** (the live API has no auto source archives); device validation Task-142 PASS (actual baseline restored; limits noted in [docs/versioning.md](docs/versioning.md)).  Implementation, usage and first-flight record: [docs/versioning.md](docs/versioning.md). Previous state was `2027.01.07 (uiux36)`, `seq 36`, published 2026-12-20; the first flight is newer than it (`26122001 > 36`) and looks older by design — see §5.
+**Implemented, 2026-12-20.** First flight **`26.12.20`** was cut, built and **PUBLISHED 2026-12-20T08:20:34Z** — release **489830051**, tag `v26.12.20` = main `7557cf2` (final build commit `e59d472`), CI green at `7557cf2` (tag run 50601227332, main run 50601058734); **7 uploaded assets** (the live API has no auto source archives); device validation Task-142 PASS (actual baseline restored; limits noted in [docs/versioning.md](../docs/versioning.md)).  Implementation, usage and first-flight record: [docs/versioning.md](../docs/versioning.md). Previous state was `2027.01.07 (uiux36)`, `seq 36`, published 2026-12-20; the first flight is newer than it (`26122001 > 36`) and looks older by design — see §5.
 
 ## 1. What's wrong today
 
@@ -104,7 +104,7 @@ About: `"发布于 " .. f.date .. (f.flight > 1 and (" · 当天第 " .. f.fligh
 The first flight-numbered release, **`26.12.20`**, was cut on 2026-12-20, so it looks **older** than `2027.01.07` even though it is newer. Updates are unaffected, because `26122001 > 36`. Only the label could confuse someone. Three small things cover it:
 
 1. **Its update note says so.** The first-flight note is `版本号改为发布日期（年.月.日），26.12.20 比 2027.01.07 更新。` Old uiux18–36 devices show `label` from the manifest in their "new version" dialog, so `label` = `version` = `26.12.20` and they already show the new name.
-2. **Map old versions in one place.** The table is in [CHANGELOG.md](CHANGELOG.md) (`uiux36 = 2027.01.07 = published 2026-12-20`, …). A rollback target or slot from the old scheme still shows its old label, which is fine and matches the CHANGELOG.
+2. **Map old versions in one place.** The table is in [CHANGELOG.md](../CHANGELOG.md) (`uiux36 = 2027.01.07 = published 2026-12-20`, …). A rollback target or slot from the old scheme still shows its old label, which is fine and matches the CHANGELOG.
 3. **Leave old tags alone.** `uiux18`…`uiux36` stay as they are. The first new tag is `v26.12.20`; later tags are `v26.12.20b`, … `v26.12.21`…
 
 ## 6. Names everywhere else
@@ -170,7 +170,7 @@ def next_flight(taken: set[str], now: datetime | None = None) -> str:
 | Stub with slot a = `36`, slot b = `26122101` | runs slot b |
 | `flight_info("2027.01.07")` | `nil` (old version: About shows it without the date line) |
 
-## 9. Change list — implemented 2026-12-20 (see [docs/versioning.md](docs/versioning.md))
+## 9. Change list — implemented 2026-12-20 (see [docs/versioning.md](../docs/versioning.md))
 
 1. `tools/build_release.py`: `flight_seq`, `next_flight`, `--cut`, `release/cuts.txt`, new build-id and zip names, `--verify` checks.
 2. `src/config.lua`: the two fields above, written by the tool.

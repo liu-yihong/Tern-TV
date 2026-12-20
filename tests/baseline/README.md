@@ -2,7 +2,7 @@
 
 These four files are the Tern TV Lua modules **as shipped in
 `tern-tv-beta-20261217.zip` (the Gate 4 release)** — before the fixes from the
-first audit ([AUDIT.md](../../AUDIT.md), Phase 16) and before the UI/UX
+first audit ([AUDIT.md](../../reports/AUDIT.md), Phase 16) and before the UI/UX
 revision. `tests/run_baseline.py` swaps them in for
 `src/{tv,data,library,bitmap}.lua` in a throwaway tree
 (`tests/.tmp/baseline_src`) and runs `tests/test_audit.py` against it, showing

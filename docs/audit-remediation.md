@@ -1,6 +1,6 @@
 # Tern TV — audit remediation map
 
-This maps every finding in [AUDIT.md](../AUDIT.md) to what was changed and how it is verified. **Device** evidence is the NGP45HT pass recorded in [device-uiux-20261217.md](device-uiux-20261217.md) (2026-12-17, including the follow-up pass and the user's physical checks); the README's [Device checks](../README.md#device-checks-completed-2026-12-17) section summarises it. Anything still open is called out explicitly. Findings raised by the second audit of the UI/UX build are tracked separately in [audit2-remediation.md](audit2-remediation.md), not in this table.
+This maps every finding in [AUDIT.md](../reports/AUDIT.md) to what was changed and how it is verified. **Device** evidence is the NGP45HT pass recorded in [device-uiux-20261217.md](device-uiux-20261217.md) (2026-12-17, including the follow-up pass and the user's physical checks); the README's [Device checks](../README.md#device-checks-completed-2026-12-17) section summarises it. Anything still open is called out explicitly. Findings raised by the second audit of the UI/UX build are tracked separately in [audit2-remediation.md](audit2-remediation.md), not in this table.
 
 ## Functional findings
 

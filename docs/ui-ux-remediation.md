@@ -1,6 +1,6 @@
 # Tern TV — UI/UX revision (UI-UX.md implementation)
 
-**Scope:** implements [UI-UX.md](../UI-UX.md) (which replaces audit U1–U13 and adds U14–U17). It builds on the audit remediation in [audit-remediation.md](audit-remediation.md) and [phase-16.md](phase-16.md). The revision shipped in `tern-tv-beta-20261217-uiux5` and was exercised on the NGP45HT on 2026-12-17 — see [device-uiux-20261217.md](device-uiux-20261217.md); the user's physical pass covered the remaining UI-UX §9 checks (real controller, readability, HDMI margins, first-time button map, Wi-Fi-off stall). Findings raised by the second audit of that build are tracked in [audit2-remediation.md](audit2-remediation.md).
+**Scope:** implements [UI-UX.md](../reports/UI-UX.md) (which replaces audit U1–U13 and adds U14–U17). It builds on the audit remediation in [audit-remediation.md](audit-remediation.md) and [phase-16.md](phase-16.md). The revision shipped in `tern-tv-beta-20261217-uiux5` and was exercised on the NGP45HT on 2026-12-17 — see [device-uiux-20261217.md](device-uiux-20261217.md); the user's physical pass covered the remaining UI-UX §9 checks (real controller, readability, HDMI margins, first-time button map, Wi-Fi-off stall). Findings raised by the second audit of that build are tracked in [audit2-remediation.md](audit2-remediation.md).
 
 ## Design system
 
