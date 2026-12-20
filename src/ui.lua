@@ -72,9 +72,14 @@ end
 function U.box(out, x, y, w, h, fill, line)
   U.rect(out, x, y, w, h, line); U.rect(out, x + 2, y + 2, w - 4, h - 4, fill)
 end
--- first visible row so that the focused row is always on screen
+-- first visible row so that the focused row is always on screen.  A focus of
+-- 0/nil/negative means "no selected row" (the modern log viewer): keep top and
+-- only clamp it against the list length so UP/DOWN/L1/R1 paging is not reset.
 function U.window(focus, top, count, show)
-  if focus < top then top = focus elseif focus > top + show - 1 then top = focus - show + 1 end
+  top = top or 1
+  if type(focus) == "number" and focus > 0 then
+    if focus < top then top = focus elseif focus > top + show - 1 then top = focus - show + 1 end
+  end
   return math.max(1, math.min(top, math.max(1, count - show + 1)))
 end
 -- every list in the app: items = { { label, value, mark = "playing" } }

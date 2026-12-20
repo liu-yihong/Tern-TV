@@ -156,8 +156,8 @@ class TestAudit6T4Cleanup(AuditTestCase):
 
 class TestAudit6BootMigration(AuditTestCase):
     """uiux25 -> new transitions: boot-time T4 leftovers + T5 SOURCE repair."""
-    CUR = "tern-tv-beta-20261229-uiux27"
-    VERSION = "build=%s\nseq=27\nversion=2026.12.29\nlabel=uiux27\n" % CUR
+    CUR = "tern-tv-beta-20261230-uiux28"
+    VERSION = "build=%s\nseq=28\nversion=2026.12.30\nlabel=uiux28\n" % CUR
     OLD_SOURCE = "Build: tern-tv-beta-20261220-uiux18   Variant: full\nold base text\n"
 
     def _full(self, build=None, variant="full"):

@@ -1806,7 +1806,6 @@ local function source_add_submit()
   end, log)
 end
 
-
 local function source_add_key(k)
   local ad = state.sourceAdd
   if not ad then return end
@@ -2036,9 +2035,10 @@ local function key_handler(k)
   local analog = ({ i = "UP", k = "DOWN", j = "LEFT", m = "RIGHT" })[k]
   if analog and state.playing then return end
   -- Sleep-dark wake (AUDIT-3 P4), the one-minute warning extend (AUDIT-4 R1)
-  -- and the listen-only first-press-only wake (AUDIT-4 UX-K) live in power.lua;
-  -- they consume the key they handle.
+  -- and listen-only wake (AUDIT-4 UX-K) live in power.lua.  Hardware volume
+  -- VOLUME_UP/DOWN = R2/L2 via Volume.volume_key in every screen, before dispatch.
   if Power.ambient_key(k) then return end
+  if k == "VOLUME_UP" or k == "VOLUME_DOWN" then Volume.volume_key(k == "VOLUME_UP" and "b" or "v"); return end
   if analog then k = analog end
   if state.splash then state.splash = false; render(); maybe_auto_start(); return end
   if state.auto_start then state.auto_start = false end

@@ -309,8 +309,8 @@ class TestAboutModule(unittest.TestCase):
                    has_license = text ~= nil and text:find('GPL LICENSE LINE ONE', 1, true) ~= nil }
         """, ctx))
         self.assertEqual(out["checks"], 1)
-        self.assertEqual(out["w1"], "今日观看 50 分")
-        self.assertEqual(out["w2"], "今日观看 1 小时 1 分")
+        self.assertEqual(out["w1"], "今天 50 分 · 本周 50 分")
+        self.assertEqual(out["w2"], "今天 1 小时 1 分 · 本周 1 小时 1 分")
         self.assertEqual(out["leanrows"], 8)  # no SOURCE.txt notice line
         self.assertTrue(out["has_license"])
 

@@ -32,10 +32,10 @@ Config.SHOW = 15
 Config.BUFFER_SWITCH_SECONDS = tonumber(os.getenv("TERN_BUFFER_TIMEOUT")) or 12
 Config.BUFFER_LONG_SECONDS = tonumber(os.getenv("TERN_BUFFER_LONG_TIMEOUT")) or 60
 Config.STABLE_RESET_SECONDS = tonumber(os.getenv("TERN_STABLE_RESET_SECONDS")) or 30
-Config.APP_VERSION = "2026.12.29"
-Config.APP_BUILD = "uiux27"
+Config.APP_VERSION = "2026.12.30"
+Config.APP_BUILD = "uiux28"
 -- Numeric sequence used only for update comparisons (never compare build strings).
-Config.APP_SEQ = 27
+Config.APP_SEQ = 28
 Config.UPDATE_URL = os.getenv("TERN_UPDATE_URL") or "https://github.com/liu-yihong/Tern-TV/releases/latest/download/tern-update.json"
 Config.CACHE_VERSION = 2
 Config.BITMAP_ID = 55
@@ -152,6 +152,8 @@ Config.CODEC_ALIASES = {
 
 -- Launcher log month abbreviations and the global key bindings registered at boot.
 Config.LOG_MONTHS = { Jan = 1, Feb = 2, Mar = 3, Apr = 4, May = 5, Jun = 6, Jul = 7, Aug = 8, Sep = 9, Oct = 10, Nov = 11, Dec = 12 }
-Config.ALL_KEYS = { "UP", "DOWN", "LEFT", "RIGHT", "ENTER", "c", "x", "f", "p", "q", "l", "r", "v", "b", "z", "i", "j", "k", "m" }
+-- VOLUME_UP/VOLUME_DOWN are the firmware hardware volume keys.  They are bound
+-- like the other keys and handled in tv.lua before screen dispatch, as R2/L2.
+Config.ALL_KEYS = { "UP", "DOWN", "LEFT", "RIGHT", "ENTER", "c", "x", "f", "p", "q", "l", "r", "v", "b", "z", "i", "j", "k", "m", "VOLUME_UP", "VOLUME_DOWN" }
 
 return Config

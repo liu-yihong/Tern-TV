@@ -216,6 +216,51 @@ function M.new(env)
     return "检查"
   end
 
+  -- AUDIT-6 §5.1: the notes_zh from the release's tern-update.json are what
+  -- the user just updated to.  Only the current build's own notes qualify;
+  -- the dedicated dialog shows the same first three lines as the available
+  -- dialog (the rest remain in the release notes / GitHub).
+  function api.whats_new()
+    local raw = read_file(SU .. "/update.json")
+    if not raw or raw == "" then return nil end
+    local ok, info = pcall(function() return utils.parse_json(raw) end)
+    if not ok or type(info) ~= "table" then return nil end
+    if tostring(info.build or "") ~= tostring(current_build_id()) then return nil end
+    local src = info.notes_zh
+    if type(src) ~= "table" then return nil end
+    local notes = {}
+    for i = 1, math.min(3, #src) do
+      local s = tostring(src[i] or "")
+      if s ~= "" then notes[#notes + 1] = s end
+    end
+    if #notes == 0 then return nil end
+    local label = tostring(info.label or "")
+    if label == "" then label = tostring(Config.APP_BUILD or "") end
+    return { build = tostring(info.build), label = label, notes = notes }
+  end
+
+  local function whats_new_already_seen(cb)
+    for l in (read_file(SU .. "/whats_new_seen") or ""):gmatch("[^\r\n]+") do
+      if l:match("^%s*(.-)%s*$") == cb then return true end
+    end
+    return false
+  end
+
+  -- About -> overview / the Y shortcut calls this to re-open the notes at any
+  -- time.  It deliberately ignores whats_new_seen; that marker only stops the
+  -- automatic one-time dialog after an update restart.
+  function api.show_whats_new()
+    local wn = api.whats_new()
+    if not wn then return false end
+    local label = wn.label ~= "" and wn.label or tostring(Config.APP_BUILD or "")
+    local title = "更新内容 · " .. label
+    dialog_fields(title, wn.notes, { "关闭" }, 1)
+    su.phase = "whats_new"
+    su.msg = title
+    render()
+    return true
+  end
+
   function api.pending_restart()
     return Util.file_exists(SU .. "/resume_once")
   end
@@ -513,10 +558,38 @@ function M.new(env)
           local key = ro:match("key=([^\r\n]+)")
           local group = ro:match("group=([^\r\n]+)")
           local line = tonumber(ro:match("line=(%d+)")) or 1
-          local played = false
-          if key and env.play_by_key then played = env.play_by_key(key, line, group) end
-          toast("已更新到 Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ")")
-          su_log("started updated build " .. Config.APP_BUILD .. (played and " resumed" or ""))
+          local update_title = "已更新到 Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ")"
+          local wn = api.whats_new()
+          local show_notes = wn ~= nil and not whats_new_already_seen(cb)
+          if show_notes then
+            -- §5.1: one-time notes dialog replaces the plain update toast.  The
+            -- title is the update message; the lines are the release notes.
+            dialog_fields(update_title, wn.notes, { "关闭" }, 1)
+            su.phase = "whats_new"
+            su.msg = update_title
+            write_su("whats_new_seen", cb .. "\n")
+            if key and env.play_by_key then
+              -- Keep the dialog visible first: play_by_key sets state.playing and
+              -- the renderer would then draw only the playback overlay.  Resume
+              -- the saved channel once A/B has closed the notes dialog.
+              local rkey, rgroup, rline = key, group, line
+              local function resume_after_notes()
+                if su.dialog and su.phase == "whats_new" then mp.add_timeout(0.1, resume_after_notes); return end
+                local played = env.play_by_key(rkey, rline, rgroup)
+                su_log("started updated build " .. Config.APP_BUILD .. (played and " resumed after notes" or ""))
+              end
+              mp.add_timeout(0.1, resume_after_notes)
+              su_log("started updated build " .. Config.APP_BUILD .. " (notes; resume pending)")
+            else
+              su_log("started updated build " .. Config.APP_BUILD .. " (notes)")
+            end
+            render()
+          else
+            local played = false
+            if key and env.play_by_key then played = env.play_by_key(key, line, group) end
+            toast(update_title)
+            su_log("started updated build " .. Config.APP_BUILD .. (played and " resumed" or ""))
+          end
         end
       end
     end

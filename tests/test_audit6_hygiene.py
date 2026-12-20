@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """AUDIT-6 hygiene: watch-time midnight split + boot sound/cache + statvfs.
 
-Covers the three hygiene items whose code is outside the main UI tests:
-  * src/quit.lua watch-time split at local midnight (injected clocks);
+Covers AUDIT-6 hygiene items plus §5.3 watch stats:
+  * src/quit.lua watch-time midnight split and 7-day watch history (injected clocks);
   * bootsound capture=false for detached players and old-GEN wav pruning;
   * bootinfo statvfs FFI hook / df fallback precedence.
 """
 from __future__ import annotations
 
+import datetime
 import json
 import shutil
 import sys
@@ -28,7 +29,7 @@ if str(HERE) not in sys.path:
 from lupa.luajit21 import LuaRuntime  # noqa: E402
 
 from lua_harness import DEFAULT_PLAYLIST, lua_to_py, test_api  # noqa: E402
-from test_audit import AuditTestCase, FAST  # noqa: E402
+from test_audit import AuditTestCase, FAST, plain  # noqa: E402
 from test_uiux21_boot import boot_settings  # noqa: E402
 
 TMP = HERE / ".tmp"
@@ -62,6 +63,17 @@ local function at(t, d, s)
   now = t; if d then day = d end; if s then secs = s end
 end
 '''
+
+
+def watch_run(tmp, body, initial=None, today=None):
+    """Run a quit.lua watch snippet against a fresh temp HOME."""
+    if initial is not None:
+        (Path(tmp) / "watch_time.txt").write_text(initial, encoding="utf-8")
+    prelude = WATCH_PRELUDE.replace("HOME_PATH", json.dumps(Path(tmp).as_posix()))
+    if today:
+        prelude = prelude.replace("'2026-12-19'", "'" + today + "'")
+    lua = runtime()
+    return lua_to_py(lua.execute(prelude + "\n" + body))
 
 
 class TestWatchMidnightSplit(unittest.TestCase):
@@ -322,6 +334,197 @@ return { free = i.storage_free_b, total = i.storage_total_b, cdef = st.cdef, new
         self.assertIsNone(out.get("total"))
         self.assertEqual(out["cdef"], 0)
         self.assertEqual(out["newc"], 0)
+
+
+# ===================================================== §5.3 watch stats (7 days) ===
+class TestWatchStatsHistory(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TMP / ("hygiene-stats-" + uuid.uuid4().hex[:8])
+        self.tmp.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def _run(self, body, initial=None, today=None):
+        return watch_run(self.tmp, body, initial=initial, today=today)
+
+    def test_legacy_date_seconds_file_loads_and_saves_backward_compatible(self):
+        out = self._run(r'''
+local a = q.watch_seconds()
+local w = q.watch_week_seconds()
+q.watch_add(30)
+return { a = a, w = w, saved = saved[#saved], n = #saved }
+''', initial='date=2026-12-19\nseconds=120\n')
+        self.assertEqual(out["a"], 120)
+        self.assertEqual(out["w"], 120)
+        self.assertEqual(out["n"], 1)
+        self.assertEqual(out["saved"].splitlines(), ["date=2026-12-19", "seconds=150"])
+        self.assertNotIn("history=", out["saved"])
+
+    def test_old_date_on_load_moves_seconds_to_history_and_starts_today_zero(self):
+        out = self._run(r'''
+local a = q.watch_seconds()
+local w = q.watch_week_seconds()
+local init_save = saved[1] or ''
+q.watch_add(30)
+return { a = a, w = w, init_save = init_save, final = saved[#saved], n = #saved }
+''', initial='date=2026-12-18\nseconds=600\n')
+        self.assertEqual(out["a"], 0, "a previous-day file starts today at zero")
+        self.assertEqual(out["w"], 600, "yesterday's 600 s is in the rolling week")
+        self.assertEqual(out["n"], 2)
+        self.assertEqual(out["init_save"].splitlines(), [
+            "date=2026-12-19", "seconds=0", "history=2026-12-18=600"])
+        self.assertEqual(out["final"].splitlines(), [
+            "date=2026-12-19", "seconds=30", "history=2026-12-18=600"])
+
+    def test_rolling_window_boundary_and_prune_of_old_or_future_history(self):
+        initial = ("date=2026-12-19\nseconds=10\n"
+                   "history=2026-12-13=100\n"   # today-6: in window
+                   "history=2026-12-12=500\n"   # today-7: out
+                   "history=2026-12-20=999\n")  # future: out
+        out = self._run(r'''
+local w = q.watch_week_seconds()
+q.watch_add(1)
+return { w = w, saved = saved[#saved], n = #saved }
+''', initial=initial)
+        self.assertEqual(out["w"], 110, "today 10 + only the today-6 entry 100")
+        self.assertEqual(out["saved"].splitlines(), [
+            "date=2026-12-19", "seconds=11", "history=2026-12-13=100"])
+
+    def test_save_prunes_history_to_six_prior_days_plus_today(self):
+        today = datetime.date(2026, 12, 19)
+        prior = [(today - datetime.timedelta(days=n)).strftime("%Y-%m-%d") for n in range(1, 9)]
+        initial = "date=2026-12-19\nseconds=100\n" + "".join(
+            "history=%s=100\n" % d for d in prior)
+        out = self._run(r'''
+local w0 = q.watch_week_seconds()
+q.watch_add(1)
+local w1 = q.watch_week_seconds()
+return { w0 = w0, w1 = w1, saved = saved[#saved], n = #saved }
+''', initial=initial)
+        self.assertEqual(out["n"], 1)
+        self.assertEqual(out["w0"], 700, "today 100 + six prior days of 100")
+        self.assertEqual(out["w1"], 701)
+        lines = out["saved"].splitlines()
+        hist = [l for l in lines if l.startswith("history=")]
+        self.assertEqual(len(hist), 6, "save keeps today + 6 prior dates (7 dates)")
+        self.assertEqual(hist, ["history=%s=100" % d for d in sorted(prior[:6])])
+        self.assertEqual(lines[0], "date=2026-12-19")
+        self.assertEqual(lines[1], "seconds=101")
+        for dropped in prior[6:]:
+            self.assertNotIn(dropped, out["saved"])
+
+    def test_midnight_split_adds_pre_midnight_seconds_to_history(self):
+        out = self._run(r'''
+q.watch_start()                       -- 23:58:20, boundary in 100 s, old day already 50 s
+at(200000, '2026-12-20', 100)         -- 100 s pre-midnight + 100 s post-midnight
+local w = q.watch_week_seconds()
+local t = q.watch_seconds()
+q.watch_stop()
+return { w = w, t = t, saved = saved[#saved] }
+''', initial='date=2026-12-19\nseconds=50\n')
+        self.assertEqual(out["t"], 100, "today is the post-midnight remainder only")
+        self.assertEqual(out["w"], 250, "100 today + old day 50 + pre-midnight 100")
+        self.assertEqual(out["saved"].splitlines(), [
+            "date=2026-12-20", "seconds=100", "history=2026-12-19=150"])
+
+    def test_multi_midnight_session_records_full_days_in_history(self):
+        out = self._run(r'''
+at(0, '2026-12-19', 22*3600)          -- 22:00:00, boundary in 7200 s
+q.watch_start()
+at(93700000, '2026-12-21', 100)      -- 7200 s + 86400 s + 100 s
+local w = q.watch_week_seconds()
+q.watch_stop()
+return { w = w, saved = saved[#saved] }
+''')
+        self.assertEqual(out["w"], 93700, "all elapsed time is inside the 7-day window")
+        self.assertEqual(out["saved"].splitlines(), [
+            "date=2026-12-21", "seconds=100",
+            "history=2026-12-19=7200", "history=2026-12-20=86400"])
+
+    def test_watch_week_seconds_includes_live_started_seconds_and_saves_history(self):
+        initial = ("date=2026-12-19\nseconds=300\n"
+                   "history=2026-12-18=600\n"
+                   "history=2026-12-13=100\n")
+        out = self._run(r'''
+at(0, '2026-12-19', 12*3600)
+local before = q.watch_week_seconds()
+q.watch_start()
+at(30000, nil, nil)                  -- 30 s of live playback
+local mid_w = q.watch_week_seconds()
+local mid_t = q.watch_seconds()
+at(45000, nil, nil)                  -- 15 s more
+local after = q.watch_week_seconds()
+q.watch_stop()
+return { before = before, mid_w = mid_w, mid_t = mid_t, after = after, saved = saved[#saved] }
+''', initial=initial)
+        self.assertEqual(out["before"], 1000)
+        self.assertEqual(out["mid_w"], 1030, "live 30 s included in the week total")
+        self.assertEqual(out["mid_t"], 330)
+        self.assertEqual(out["after"], 1045)
+        self.assertEqual(out["saved"].splitlines(), [
+            "date=2026-12-19", "seconds=345",
+            "history=2026-12-13=100", "history=2026-12-18=600"])
+
+    def test_rolling_window_across_a_year_boundary(self):
+        initial = ("date=2026-01-02\nseconds=0\n"
+                   "history=2025-12-27=600\n"   # today-6: included
+                   "history=2025-12-26=500\n")  # today-7: excluded
+        out = self._run(r'''
+local w = q.watch_week_seconds()
+q.watch_add(10)
+return { w = w, saved = saved[#saved] }
+''', initial=initial, today='2026-01-02')
+        self.assertEqual(out["w"], 600)
+        self.assertEqual(out["saved"].splitlines(), [
+            "date=2026-01-02", "seconds=10", "history=2025-12-27=600"])
+
+
+class TestWatchStatsAboutText(unittest.TestCase):
+    def test_watch_text_today_and_week_with_fallbacks(self):
+        lua = runtime()
+        out = lua_to_py(lua.execute(r'''
+local A = require('about')
+local ctx = { state = { watchSeconds = 3000 }, settings = { theme = 'modern' },
+  Config = { HOME = '/nonexistent-watch-home', W = 1024, H = 768 } }
+local o = {}
+o.fallback = A.watch_text(ctx)
+o.fallback_week = A.watch_week_seconds(ctx)
+ctx.Quit = { watch_seconds = function() return 3660 end,
+  watch_week_seconds = function() return 18000 end }
+o.week_text = A.watch_text(ctx)
+o.week = A.watch_week_seconds(ctx)
+ctx.Quit = { watch_seconds = function() return 60 end,
+  watch_week_seconds = function() error('week boom') end }
+o.error_text = A.watch_text(ctx)
+return o
+'''))
+        self.assertEqual(out["fallback"], "今天 50 分 · 本周 50 分",
+                         "without a week API the week falls back to today")
+        self.assertEqual(out["fallback_week"], 3000)
+        self.assertEqual(out["week_text"], "今天 1 小时 1 分 · 本周 5 小时 0 分")
+        self.assertEqual(out["week"], 18000)
+        self.assertEqual(out["error_text"], "今天 1 分 · 本周 1 分",
+                         "a failing week API falls back to today's time")
+
+
+class TestWatchStatsAboutUI(AuditTestCase):
+    def test_overview_run_row_shows_today_and_rolling_week(self):
+        today = datetime.date.today()
+        today_s = today.strftime("%Y-%m-%d")
+        yday_s = (today - datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+        h = self.boot(DEFAULT_PLAYLIST, settings=FAST, env={"TERN_TODAY": today_s},
+                      home_files={"watch_time.txt":
+                                  "date=%s\nseconds=300\nhistory=%s=600\n" % (today_s, yday_s)})
+        self.addCleanup(h.cleanup)
+        self.assertEqual(test_api(h).Quit.watch_seconds(), 300)
+        self.assertEqual(test_api(h).Quit.watch_week_seconds(), 900)
+        h.press("START"); h.press("DOWN", 4); h.press("A")  # About
+        text = plain(h.screen)
+        self.assertIn("今天 5 分 · 本周 15 分", text, "watch stats are shown in 概览")
+        self.assertIn("观看", text)
+        h.press("R1")  # 系统 tab keeps the 运行 row too
+        text = plain(h.screen)
+        self.assertIn("今天 5 分 · 本周 15 分", text)
+        self.assertIn("运行", text)
 
 
 if __name__ == "__main__":

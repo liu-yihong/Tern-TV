@@ -102,7 +102,7 @@ return {
         self.assertEqual(out["h"], 768)
         self.assertEqual(out["theme_count"], 5)
         self.assertEqual(out["mono"], "经典黑白")
-        self.assertEqual(out["keys"], 19)
+        self.assertEqual(out["keys"], 21)  # uiux28: + VOLUME_UP/VOLUME_DOWN hardware keys
         self.assertEqual(out["sleep"], "30 分钟")
         self.assertEqual(out["uth"], "ab…")
         self.assertEqual(out["basename"], "guovin2")

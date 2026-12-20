@@ -462,7 +462,14 @@ local function render_modern()
           Mascot.ass(out, settings.theme, f, 976 - mw, 356 - mh, 4)
         end
         if a.msg and a.msg ~= "" then U.text(out, 48, 654, U.fit(a.msg, 26, 920), 26, T.accent, 4, false) end
-        m_footer(out, { { "A", "检查新版本" }, { "X", "重播开机动画" }, { "L1/R1", "切换" }, { "B", "返回" } })
+        local ohints = { { "A", "检查新版本" }, { "X", "重播开机动画" } }
+        if env.SelfUpdate and type(env.SelfUpdate.whats_new) == "function" then
+          local okw, wn = pcall(env.SelfUpdate.whats_new)
+          if okw and type(wn) == "table" then ohints[#ohints + 1] = { "Y", "查看更新内容" } end
+        end
+        ohints[#ohints + 1] = { "L1/R1", "切换" }
+        ohints[#ohints + 1] = { "B", "返回" }
+        m_footer(out, ohints)
       elseif tab == "system" then
         local show, n = 12, #rows
         a.scroll = math.max(1, math.min(a.scroll or 1, math.max(1, n - show + 1)))

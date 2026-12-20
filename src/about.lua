@@ -146,14 +146,24 @@ function M.watch_seconds(ctx)
     local raw = f:read("*a") or ""; f:close()
     local d = raw:match("date=([^\r\n]+)")
     local v = tonumber(raw:match("seconds=(%d+)"))
-    local today = os.date("%Y-%m-%d")
+    local today = os.getenv("TERN_TODAY") or os.date("%Y-%m-%d")
     if v and (not d or d == today) then return v end
   end
   return s or 0
 end
 
+function M.watch_week_seconds(ctx)
+  if ctx and ctx.Quit and type(ctx.Quit.watch_week_seconds) == "function" then
+    local ok, v = pcall(ctx.Quit.watch_week_seconds)
+    if ok and tonumber(v) then return tonumber(v) end
+  end
+  -- Older Quit modules do not have the weekly API: show today's time twice
+  -- rather than hiding the week figure.
+  return M.watch_seconds(ctx)
+end
+
 function M.watch_text(ctx)
-  return "今日观看 " .. fmt_dur(M.watch_seconds(ctx))
+  return "今天 " .. fmt_dur(M.watch_seconds(ctx)) .. " · 本周 " .. fmt_dur(M.watch_week_seconds(ctx))
 end
 
 local function set_msg(ctx, a, msg)
@@ -185,11 +195,23 @@ function M.overview_rows(ctx, info)
   if info.groups then counts = counts .. " · 分组 " .. tostring(info.groups) .. " 组" end
   add(counts)
   if info.boot_ms then add("本次启动 " .. fmt_ms(info.boot_ms)) end
+  -- §5.3 watch stats: rolling 7-day history from watch_time.txt, shown in 概览
+  -- (the 系统 运行 row keeps the same 今天 · 本周 text).
+  add("观看: " .. M.watch_text(ctx), "dim")
   local hint = "检查新版本：A"
   if ctx.SelfUpdate and type(ctx.SelfUpdate.about_hint) == "function" then
     local ok, h = pcall(ctx.SelfUpdate.about_hint); if ok and h and h ~= "" then hint = tostring(h) end
   end
   add(hint, "accent")
+  -- AUDIT-6 §5.1: after an update (or any time the current build's notes are in
+  -- .selfupdate/update.json), offer a re-show line from 概览.  Y opens the same
+  -- dialog as the one-time post-update notes screen.
+  local wn = nil
+  if ctx.SelfUpdate and type(ctx.SelfUpdate.whats_new) == "function" then
+    local ok, w = pcall(ctx.SelfUpdate.whats_new)
+    if ok and type(w) == "table" and type(w.notes) == "table" and #w.notes > 0 then wn = w end
+  end
+  if wn then add("查看更新内容：Y", "accent") end
   -- AUDIT-6 UX-Z: the 许可 tab is the licence home now; point there instead
   -- of at THIRD_PARTY.md, which is not shown in the app.
   add("许可：GPL-3.0-or-later · 见“许可”", "dim")
@@ -589,7 +611,11 @@ function M.key(ctx, k)
     return done()
   end
   if k == "f" or k == "y" then
-    if tab == "system" then
+    if tab == "overview" then
+      if ctx.SelfUpdate and type(ctx.SelfUpdate.show_whats_new) == "function" then
+        pcall(ctx.SelfUpdate.show_whats_new)
+      end
+    elseif tab == "system" then
       local path, err = M.export_diagnostics(ctx, { info = M.info(ctx) })
       if path then
         -- One-line screen space is narrow: show the filename in the message and

@@ -5,6 +5,31 @@ local M = {}
 
 local WATCH_FILE = 'watch_time.txt'
 local GOODBYE_MS = 1000
+local WATCH_DAYS = 7
+
+-- Days since 1970-01-01 for a YYYY-MM-DD day string.  Pure civil date math so
+-- the rolling 7-day window never depends on the host timezone or DST.
+local function date_days(d)
+  local y, m, dd = tostring(d or ''):match('^(%d%d%d%d)-(%d%d)-(%d%d)$')
+  if not y then return nil end
+  y, m, dd = tonumber(y), tonumber(m), tonumber(dd)
+  if not y or m < 1 or m > 12 or dd < 1 or dd > 31 then return nil end
+  local a = math.floor((14 - m) / 12)
+  local yy = y + 4800 - a
+  local mm = m + 12 * a - 3
+  return dd + math.floor((153 * mm + 2) / 5) + 365 * yy
+    + math.floor(yy / 4) - math.floor(yy / 100) + math.floor(yy / 400) - 32045
+end
+
+-- Date arithmetic for a multi-midnight session (YYYY-MM-DD + n days).  Noon
+-- avoids local DST transitions; returns nil for an invalid input date.
+local function date_add(d, n)
+  local y, m, dd = tostring(d or ''):match('^(%d%d%d%d)-(%d%d)-(%d%d)$')
+  if not y then return nil end
+  local t = os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12, min = 0, sec = 0 })
+  if not t then return nil end
+  return os.date('%Y-%m-%d', t + (tonumber(n) or 0) * 86400)
+end
 
 function M.new(env)
   env = env or {}
@@ -13,6 +38,7 @@ function M.new(env)
   local api = {}
   local watch_day = ''
   local watch_sec = 0
+  local watch_hist = {}       -- prior days: date -> seconds (never today)
   local watch_started = nil
   local watch_boundary = nil  -- uptime ms of the next local midnight for the active segment
 
@@ -45,20 +71,52 @@ function M.new(env)
   local function watch_path() return tostring(Config.HOME) .. '/' .. WATCH_FILE end
   local function read_watch()
     local f = io.open(watch_path(), 'r')
-    if not f then return '', 0 end
+    if not f then return '', 0, {} end
     local raw = f:read('*a') or ''; f:close()
     local d = raw:match('date=([^\r\n]+)') or ''
     local s = tonumber(raw:match('seconds=(%d+)')) or 0
-    return d, s
+    local hist = {}
+    for line in (raw .. '\n'):gmatch('([^\r\n]*)\n') do
+      line = line:gsub('^%s+', ''):gsub('%s+$', '')
+      local hd, hs = line:match('^history=(%d%d%d%d%-%d%d%-%d%d)=(%d+)$')
+      if hd and date_days(hd) then hist[hd] = (hist[hd] or 0) + (tonumber(hs) or 0) end
+    end
+    return d, s, hist
   end
+
+  local function prune_history(td)
+    td = td or date_days(today())
+    if not td then return end
+    for d in pairs(watch_hist) do
+      local sd = date_days(d)
+      if not sd or sd >= td or td - sd > WATCH_DAYS - 1 then watch_hist[d] = nil end
+    end
+  end
+
   local function save_watch()
     if not Util or not Util.write_atomic then return false end
-    return Util.write_atomic(watch_path(), 'date=' .. tostring(watch_day) .. '\nseconds=' .. tostring(math.floor(watch_sec)) .. '\n')
+    prune_history()
+    local lines = { 'date=' .. tostring(watch_day), 'seconds=' .. tostring(math.floor(watch_sec)) }
+    local td = date_days(today())
+    if td then
+      local dates = {}
+      for d, sec in pairs(watch_hist) do
+        local sd = date_days(d)
+        if sd and sd < td and td - sd <= WATCH_DAYS - 1 and sec > 0 then dates[#dates + 1] = d end
+      end
+      table.sort(dates)
+      for _, d in ipairs(dates) do
+        lines[#lines + 1] = 'history=' .. d .. '=' .. tostring(math.floor(watch_hist[d]))
+      end
+    end
+    return Util.write_atomic(watch_path(), table.concat(lines, '\n') .. '\n')
   end
   local function roll_day()
     local d = today()
     if watch_day == d then return end
     local now = Util.uptime_ms()
+    local old_day = watch_day
+    local old_total = watch_sec
     local carried = 0
     if watch_started then
       local elapsed = math.max(0, (now - watch_started) / 1000)
@@ -67,16 +125,34 @@ function M.new(env)
         -- TV day.  The part before the boundary belongs to the old day; the
         -- rest is today's and is retained (the old roll_day dropped it all).
         local pre = math.min(elapsed, (watch_boundary - watch_started) / 1000)
+        old_total = old_total + pre
         carried = math.max(0, elapsed - pre)
       else
         -- No usable boundary (e.g. a test TERN_TODAY date flip without a
         -- matching clock): keep the running session instead of losing it.
         carried = elapsed
       end
-      if carried >= 86400 then carried = carried % 86400 end
+      if carried >= 86400 then
+        -- A session can span more than one midnight.  Credit each fully
+        -- elapsed day to its date and keep only today's remainder on the clock.
+        local extra = math.floor(carried / 86400)
+        carried = carried % 86400
+        if old_day ~= '' and date_days(old_day) then
+          for i = 1, math.min(extra, WATCH_DAYS) do
+            local hd = date_add(old_day, i)
+            if hd then watch_hist[hd] = (watch_hist[hd] or 0) + 86400 end
+          end
+        end
+      end
+    end
+    -- §5.3: move the finished day's total (existing seconds + pre-midnight
+    -- part) into the 7-day history before switching to the new day.
+    if old_day ~= '' and old_total > 0 and date_days(old_day) then
+      watch_hist[old_day] = (watch_hist[old_day] or 0) + old_total
     end
     watch_day = d
     watch_sec = carried
+    prune_history(date_days(d))
     if watch_started then
       watch_started = now
       arm_boundary(now)
@@ -87,10 +163,38 @@ function M.new(env)
     state.watchSeconds = math.floor(watch_sec)
   end
 
-  watch_day, watch_sec = read_watch()
-  if watch_day ~= today() then watch_day = today(); watch_sec = 0 end
+  local loaded_day, loaded_sec, loaded_hist = read_watch()
+  watch_hist = loaded_hist or {}
+  local td = today()
+  local td_serial = date_days(td)
+  prune_history(td_serial)
+  local migrated = false
+  if loaded_day ~= '' and loaded_day ~= td then
+    -- §5.3: a file from a previous day moves its old day's seconds into the
+    -- rolling history (if still inside the 7-day window) and today starts at 0.
+    if loaded_sec > 0 and date_days(loaded_day) and td_serial then
+      local diff = td_serial - date_days(loaded_day)
+      if diff >= 1 and diff <= WATCH_DAYS - 1 then
+        watch_hist[loaded_day] = (watch_hist[loaded_day] or 0) + loaded_sec
+      end
+    end
+    watch_day, watch_sec = td, 0
+    migrated = true
+  elseif loaded_day == td then
+    watch_day, watch_sec = loaded_day, loaded_sec
+  else
+    watch_day, watch_sec = td, 0
+  end
+  prune_history(td_serial)
   state.watchSeconds = math.floor(watch_sec)
   state.watchStarted = nil
+  if migrated then save_watch() end
+
+  local function today_live()
+    local s = watch_sec
+    if watch_started then s = s + math.max(0, (Util.uptime_ms() - watch_started) / 1000) end
+    return s
+  end
 
   function api.watch_start()
     roll_day()
@@ -121,9 +225,21 @@ function M.new(env)
   end
   function api.watch_seconds()
     roll_day()
-    local s = watch_sec
-    if watch_started then s = s + math.max(0, (Util.uptime_ms() - watch_started) / 1000) end
-    return s
+    return today_live()
+  end
+
+  -- §5.3: today's live seconds + the previous six calendar days (rolling week).
+  function api.watch_week_seconds()
+    roll_day()
+    local total = today_live()
+    local tds = date_days(watch_day) or date_days(today())
+    if tds then
+      for d, sec in pairs(watch_hist) do
+        local sd = date_days(d)
+        if sd and sd < tds and tds - sd <= WATCH_DAYS - 1 then total = total + sec end
+      end
+    end
+    return total
   end
 
   function api.signoff(h)
