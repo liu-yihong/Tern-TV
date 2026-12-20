@@ -1,0 +1,584 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Independent AUDIT-9 acceptance tests: W1 real radio titles, W3 20 px hints,
+and W4 START screen-off on the radio screen.
+
+Black-box harness tests derived from reports/AUDIT-9.md (not from the
+implementation or the ui-auditor regression tests).  They drive the real
+src/*.lua through the offline mpv harness.
+
+Run:  python tests/test_audit9_acceptance.py -v
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+import unittest
+import uuid
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+from lua_harness import DEFAULT_PLAYLIST, lua_to_py, test_api  # noqa: E402
+from test_audit import AuditTestCase, FAST, ass_lines, m3u, plain  # noqa: E402
+from test_audit2_low import BITMAP_RECORDER  # noqa: E402
+
+ROOT = HERE.parent
+ACCEPTANCE = (ROOT / "radio-acceptance.m3u").read_text(encoding="utf-8")
+RADIO_SOURCE = "radio-acceptance.m3u"
+ACCEPT_STATION = "REPLAY NEWS 中文 · MP3"
+WAITING = "等待曲目信息…"
+LIVE = "电台直播"
+LISTEN_WARN = "只听模式 · 屏幕将在 3 秒后关闭 · B 停止"
+RETRO = ("dos386", "amber", "green", "mono")
+
+# All 14 real titles from AUDIT-9.md W1 (lines 67-82).
+REAL_TITLES = (
+    "周杰伦 - 晴天",
+    "Daft Punk - Harder, Better, Faster, Stronger",
+    "Prince - 1999",
+    "Queen - Bohemian Rhapsody (Live)",
+    "Simon & Garfunkel - The Boxer",
+    "Earth, Wind & Fire - September",
+    "R&B Mix - Usher",
+    "Pixies - Where Is My Mind?",
+    "U2 - #1 Hits",
+    "Chopin - Nocturne Op.9 No.2",
+    "Mozart - Piano Sonata K.331",
+    "Bach - Cello Suite No.1",
+    "Rondo Veneziano - Vol.3",
+    "Artist feat. Someone - Song ft.X",
+)
+
+# Junk which must stay hidden as metadata (AUDIT-9 W1 lines 103-107).
+JUNK_METADATA = (
+    "play.mp3",
+    "index.m3u8",
+    ";listen.mp3",
+    "stream.opus?sid=1",
+    "http://x/y",
+    "Unknown",
+    ACCEPT_STATION,
+)
+
+MULTI_RADIO = m3u([
+    ("电台一", "电台分组", ["http://example.test/r1.mp3", "http://example.test/r2.mp3"]),
+    ("电台二", "电台分组", "http://example.test/r3.mp3"),
+])
+TV_TWO = m3u([
+    ("Alpha", "测试", "http://example.test/tv-a/1.m3u8"),
+    ("Beta", "测试", "http://example.test/tv-b/1.m3u8"),
+])
+
+
+def boot_radio(case, theme="modern", **kw):
+    settings = dict(FAST, theme=theme)
+    settings.update(kw.pop("settings", {}))
+    if theme != "modern":
+        kw.setdefault("preload_script", BITMAP_RECORDER)
+    return case.boot(ACCEPTANCE, settings=settings, source_name=RADIO_SOURCE, **kw)
+
+
+def boot_multi_radio(case, theme="modern", **kw):
+    settings = dict(FAST, theme=theme)
+    settings.update(kw.pop("settings", {}))
+    if theme != "modern":
+        kw.setdefault("preload_script", BITMAP_RECORDER)
+    return case.boot(MULTI_RADIO, settings=settings, source_name="radio-multi.m3u", **kw)
+
+
+def play(h, advance=0.2):
+    h.press("A")
+    h.finish_load()
+    h.advance(advance)
+
+
+def now_playing_line(text):
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if "正在播放" not in lines:
+        return None
+    i = lines.index("正在播放")
+    return lines[i + 1] if i + 1 < len(lines) else None
+
+
+def footer_pairs(h):
+    """(key, value) pairs of the modern bottom hint row (y >= 700)."""
+    items = [l["text"] for l in ass_lines(h.screen) if l.get("pos") and l["pos"][1] >= 700]
+    return [(items[i], items[i + 1]) for i in range(0, len(items) - 1, 2)]
+
+
+def compact(text):
+    return "".join(text.split())
+
+
+def retro_hint_line(h):
+    lines = [l for l in ass_lines(h.screen)
+             if "换台" in l["text"] and l.get("pos") and l["pos"][1] >= 700]
+    return lines[-1] if lines else None
+
+
+def _raw_meta(h, key, raw):
+    h.execute("__H.set_property('metadata', { [%s] = string.char(%s) })"
+              % (json.dumps(key), ",".join(str(b) for b in raw)))
+
+
+class Audit9Case(AuditTestCase):
+    def _assert_waiting(self, h, where=""):
+        text = plain(h.screen)
+        self.assertIn(WAITING, text, "waiting title missing %s" % where)
+        self.assertIn(LIVE, text, "电台直播 missing %s" % where)
+        self.assertEqual(now_playing_line(text), WAITING,
+                         "now-playing line must stay on waiting %s: %r" % (where, now_playing_line(text)))
+        self.assertNotIn("\ufffd", text)
+
+    def _assert_shown(self, h, title, where=""):
+        text = plain(h.screen)
+        now = now_playing_line(text)
+        if title not in text:
+            # The large now-playing line is fitted to the screen; a long retro
+            # title may be visibly truncated with a trailing ellipsis.
+            shown = (now or "").rstrip("…").rstrip()
+            self.assertTrue(now and now.endswith("…") and title.startswith(shown) and shown == title[:len(shown)],
+                            "real title hidden %s: %r (now %r)" % (where, title, now))
+        self.assertNotEqual(now, WAITING,
+                            "real title must replace the waiting line %s: %r" % (where, now))
+        self.assertNotIn(WAITING, text)
+        self.assertNotIn(LIVE, text)
+
+
+# ================================================================== W1 titles ==
+class TestAudit9W1RealTitles(Audit9Case):
+    def test_all_14_real_titles_show_in_modern_and_retro(self):
+        for theme in ("modern", "amber"):
+            with self.subTest(theme=theme):
+                h = boot_radio(self, theme)
+                try:
+                    play(h)
+                    for title in REAL_TITLES:
+                        with self.subTest(theme=theme, title=title):
+                            h.set_prop("metadata", h._to_lua({"icy-title": title}))
+                            h.advance(1.05)
+                            self._assert_shown(h, title, "icy-title/%s" % theme)
+                finally:
+                    h.cleanup()
+
+    def test_real_titles_through_title_and_StreamTitle_keys(self):
+        h = boot_radio(self, "modern")
+        try:
+            play(h)
+            # Every title as the generic title key.
+            for title in REAL_TITLES:
+                with self.subTest(key="title", title=title):
+                    h.set_prop("metadata", h._to_lua({"title": title}))
+                    h.advance(1.05)
+                    self._assert_shown(h, title, "title key")
+            # Special punctuation titles via the StreamTitle='...'; wrapper.
+            for title in REAL_TITLES[4:]:
+                with self.subTest(key="StreamTitle", title=title):
+                    h.set_prop("metadata", h._to_lua({"StreamTitle": "StreamTitle='" + title + "';"}))
+                    h.advance(1.05)
+                    self._assert_shown(h, title, "StreamTitle key")
+        finally:
+            h.cleanup()
+
+    def test_junk_metadata_is_still_hidden_for_every_key(self):
+        for theme in ("modern", "amber"):
+            with self.subTest(theme=theme):
+                h = boot_radio(self, theme)
+                try:
+                    play(h)
+                    for key in ("icy-title", "StreamTitle", "title"):
+                        for junk in JUNK_METADATA:
+                            with self.subTest(theme=theme, key=key, junk=junk):
+                                h.set_prop("metadata", h._to_lua({key: junk}))
+                                h.advance(1.05)
+                                self._assert_waiting(h, "%s/%s" % (key, junk))
+                                text = plain(h.screen)
+                                if junk == ACCEPT_STATION:
+                                    self.assertEqual(text.count(ACCEPT_STATION), 1,
+                                                     "station name may appear only as the station title")
+                                else:
+                                    self.assertNotIn(junk, text)
+                    # Invalid UTF-8 metadata must fall back to waiting too.
+                    h.set_prop("metadata", h._to_lua({}))
+                    _raw_meta(h, "icy-title", b"\xc4\xe3\xba\xc3")
+                    h.advance(1.05)
+                    self._assert_waiting(h, "invalid-utf8")
+                finally:
+                    h.cleanup()
+
+    def test_media_title_strict_fallback(self):
+        h = boot_radio(self, "modern")
+        try:
+            play(h)
+            h.set_prop("metadata", h._to_lua({}))
+            for junk in ("aac-320", "opus", "play.mp3", "index.m3u8", "stream.opus?sid=1"):
+                with self.subTest(junk=junk):
+                    h.set_prop("media-title", junk)
+                    h.advance(1.05)
+                    self._assert_waiting(h, "media-title %s" % junk)
+                    self.assertNotIn(junk, plain(h.screen))
+            h.set_prop("media-title", "Fallback Artist - Song")
+            h.advance(1.05)
+            self._assert_shown(h, "Fallback Artist - Song", "clean media-title fallback")
+        finally:
+            h.cleanup()
+
+
+# ================================================================== W3 hints ====
+class TestAudit9W3Hints(Audit9Case):
+    def test_modern_radio_hints_have_start_screen_off_and_short_volume(self):
+        h = boot_radio(self, "modern")
+        try:
+            play(h)
+            pairs = footer_pairs(h)
+            text = plain(h.screen)
+            self.assertIn(("START", "熄屏"), pairs,
+                          "modern radio hints must offer START 熄屏: %r" % (pairs,))
+            self.assertIn(("L2/R2", "音量"), pairs,
+                          "radio L2/R2 hint must be just 音量: %r" % (pairs,))
+            self.assertNotIn("同按 静音", text, "radio must not carry the TV mute-chord hint")
+            last = lua_to_py(h.eval("require('ui').last_hints")) or {}
+            self.assertEqual(int(last.get("shown", 0)), int(last.get("requested", 0)),
+                             "all modern radio hints must be shown: %r" % (last,))
+            self.assertEqual(len(pairs), int(last.get("requested", 0)))
+            self.assertEqual(len(pairs), 7, "single-address radio should have 7 hints: %r" % (pairs,))
+            self.assertLessEqual(float(last.get("needed", 0)), float(last.get("width", 0)))
+        finally:
+            h.cleanup()
+
+    def test_modern_multi_address_radio_shows_all_8_hints(self):
+        h = boot_multi_radio(self, "modern")
+        try:
+            play(h)
+            pairs = footer_pairs(h)
+            text = plain(h.screen)
+            self.assertIn(("START", "熄屏"), pairs)
+            self.assertIn(("L2/R2", "音量"), pairs)
+            self.assertIn(("←→ X", "换地址"), pairs)
+            self.assertNotIn("同按 静音", text)
+            last = lua_to_py(h.eval("require('ui').last_hints")) or {}
+            self.assertEqual(int(last.get("shown", 0)), int(last.get("requested", 0)),
+                             "all multi-address radio hints must be shown: %r" % (last,))
+            self.assertEqual(len(pairs), int(last.get("requested", 0)))
+            self.assertEqual(len(pairs), 8, "multi-address radio should have 8 hints: %r" % (pairs,))
+            self.assertLessEqual(float(last.get("needed", 0)), float(last.get("width", 0)))
+        finally:
+            h.cleanup()
+
+    def test_retro_radio_hint_row_is_20px_with_all_hints(self):
+        for theme in RETRO:
+            with self.subTest(theme=theme):
+                h = boot_radio(self, theme)
+                try:
+                    play(h)
+                    line = retro_hint_line(h)
+                    self.assertIsNotNone(line, "%s: retro radio hint row missing" % theme)
+                    self.assertIn(r"\fs20", line["raw"],
+                                  "%s: retro radio hint row must be 20 px (was 18): %r" % (theme, line["raw"]))
+                    self.assertNotIn(r"\fs18", line["raw"])
+                    c = compact(plain(h.screen))
+                    for hint in ("↑↓L1/R1换台", "START熄屏", "A暂停", "Y收藏",
+                                 "B返回列表", "SELECT信息", "L2/R2音量"):
+                        self.assertIn(hint, c, "%s: retro radio hint %r missing: %r" % (theme, hint, c[-300:]))
+                    self.assertNotIn("同按静音", c, "%s: radio must not carry the TV mute-chord hint" % theme)
+                    self.assertNotIn("换地址", c, "%s: single-address radio must not show 换地址" % theme)
+                    last = lua_to_py(h.eval("require('ui').last_hints")) or {}
+                    self.assertEqual(int(last.get("shown", 0)), int(last.get("requested", 0)),
+                                     "%s: retro radio must show every hint: %r" % (theme, last))
+                    self.assertEqual(int(last.get("requested", 0)), 7,
+                                     "%s: single-address retro radio should request 7 hints: %r" % (theme, last))
+                    self.assertLessEqual(float(last.get("needed", 0)), float(last.get("width", 0)),
+                                         "%s: retro radio hints must fit: %r" % (theme, last))
+                finally:
+                    h.cleanup()
+
+    def test_tv_hints_keep_mute_chord_and_20px(self):
+        h = self.boot(DEFAULT_PLAYLIST, settings=dict(FAST))
+        try:
+            play(h)
+            pairs = footer_pairs(h)
+            self.assertIn(("L2/R2", "音量 · 同按 静音"), pairs, "TV modern must keep 同按 静音")
+            self.assertNotIn(("START", "熄屏"), pairs)
+            self.assertNotIn("熄屏", plain(h.screen))
+        finally:
+            h.cleanup()
+        h = self.boot(DEFAULT_PLAYLIST, settings=dict(FAST, theme="amber"),
+                      preload_script=BITMAP_RECORDER)
+        try:
+            play(h)
+            line = retro_hint_line(h)
+            self.assertIsNotNone(line, "TV retro hint row missing")
+            self.assertIn(r"\fs20", line["raw"], "TV retro hint row must stay 20 px: %r" % (line["raw"],))
+            c = compact(plain(h.screen))
+            self.assertIn("同按静音", c)
+            self.assertIn("L2/R2音量·同按静音", c)
+            self.assertNotIn("熄屏", c)
+        finally:
+            h.cleanup()
+
+
+# ============================================================ W4 screen-off ====
+class TestAudit9W4StartScreenOff(Audit9Case):
+    def _backlight(self, value="204\n", max_value="255\n"):
+        d = HERE / ".tmp" / ("audit9-accept-" + uuid.uuid4().hex[:10])
+        d.mkdir(parents=True, exist_ok=True)
+        self.addCleanup(shutil.rmtree, d, True)
+        bl = d / "brightness"
+        bl.write_text(value, encoding="utf-8")
+        mx = d / "max_brightness"
+        mx.write_text(max_value, encoding="utf-8")
+        env = {"TERN_BACKLIGHT_PATH": bl.as_posix(),
+               "TERN_BACKLIGHT_MAX_PATH": mx.as_posix()}
+        return bl, env
+
+    @staticmethod
+    def bright(bl):
+        return bl.read_text(encoding="utf-8").strip()
+
+    @staticmethod
+    def saved(h):
+        p = h.home / ".backlight_saved"
+        return p.read_text(encoding="utf-8").strip() if p.exists() else None
+
+    @staticmethod
+    def radio_dark(h):
+        return bool(h.eval("require('testapi').get().state.radioDark"))
+
+    def _start_radio(self, theme="modern", settings=None):
+        bl, env = self._backlight()
+        h = boot_radio(self, theme, settings=settings or {}, env=env)
+        play(h)
+        return h, bl
+
+    def test_start_warns_then_blanks_screen_and_any_key_wakes_dim_peek(self):
+        h, bl = self._start_radio()
+        try:
+            self.assertFalse(self.radio_dark(h))
+            self.assertIn(("START", "熄屏"), footer_pairs(h))
+            h.press("START")
+            h.advance(0.1)
+            text = plain(h.screen)
+            self.assertNotIn(LISTEN_WARN, text, "radio screen-off must use the radio warning, not 只听模式")
+            self.assertIn("熄屏 · 屏幕将在 3 秒后关闭", text)
+            self.assertIn("B 停止", text)
+            self.assertEqual(self.bright(bl), "204", "warning period must keep the full backlight")
+            self.assertIsNone(self.saved(h), "no saved marker before the screen is blanked")
+            self.assertTrue(self.radio_dark(h), "START must enter the radio-dark state")
+            h.advance(2.7)
+            self.assertIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            self.assertEqual(self.bright(bl), "204", "still inside the 3 s warning window")
+            h.advance(0.3)
+            self.assertEqual(self.bright(bl), "0", "after 3 s the radio screen must blank")
+            self.assertEqual(self.saved(h), "204")
+            self.assertNotIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            self.assertTrue(bool(h.eval("require('testapi').get().state.listenDark")))
+            # Any key while dark wakes to the dim 5 s peek and is consumed.
+            h.press("R2")
+            self.assertEqual(self.bright(bl), "61", "any key wake uses the 30% dim peek (204 -> 61)")
+            self.assertEqual(self.saved(h), "204", "peek keeps the saved full-brightness marker")
+            self.assertEqual(h.get_prop("volume"), 80, "the wake key is consumed, not handled normally")
+            self.assertIn(ACCEPT_STATION, plain(h.screen), "wake shows the radio screen")
+            self.assertTrue(bool(h.eval("require('testapi').get().state.listenPeek")))
+            self.assertTrue(self.radio_dark(h), "radio-dark state stays active through the peek")
+            # The next key during the peek acts normally (R2 = volume +5).
+            h.press("R2")
+            self.assertEqual(h.get_prop("volume"), 85)
+            self.assertTrue(h.volume_screen, "the acted-on key shows the volume OSD")
+            h.advance(4.8)
+            self.assertEqual(self.bright(bl), "61", "the dim peek lasts 5 s")
+            h.advance(0.3)
+            self.assertEqual(self.bright(bl), "0", "after the peek the radio screen blanks again")
+            self.assertEqual(self.saved(h), "204")
+            self.assertFalse(bool(h.eval("require('testapi').get().state.listenPeek")))
+            self.assertTrue(bool(h.eval("require('testapi').get().state.listenDark")))
+            self.assertTrue(self.radio_dark(h))
+        finally:
+            h.cleanup()
+
+    def test_b_while_dark_stops_immediately_and_restores_full_brightness(self):
+        h, bl = self._start_radio()
+        try:
+            h.press("START")
+            h.advance(3.1)
+            self.assertEqual(self.bright(bl), "0")
+            self.assertEqual(self.saved(h), "204")
+            h.press("B")
+            h.advance(0.2)
+            self.assertEqual(h.stop_count, 1, "B while dark must stop immediately")
+            self.assertFalse(bool(h.eval("require('testapi').get().state.playing")))
+            self.assertEqual(self.bright(bl), "204", "stop restores the full brightness, not the peek")
+            self.assertIsNone(self.saved(h), "full restore consumes the saved marker")
+            self.assertFalse(self.radio_dark(h), "radio-dark state must be cleared on stop")
+            self.assertIn("全部分组", plain(h.screen))
+            self.assertNotIn("熄屏", plain(h.screen))
+            h.advance(5)
+            self.assertEqual(self.bright(bl), "204")
+        finally:
+            h.cleanup()
+
+    def test_repeated_start_in_pending_is_noop_and_peek_start_is_consumed(self):
+        h, bl = self._start_radio()
+        try:
+            h.press("START")
+            h.advance(0.1)
+            self.assertIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            # A second START in the 3 s warning must not re-enter/restart it.
+            h.press("START")
+            h.advance(2.7)
+            self.assertIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            self.assertEqual(self.bright(bl), "204")
+            h.advance(0.3)
+            self.assertEqual(self.bright(bl), "0", "second START must not restart the 3 s timer")
+            # While dark, the first key (START) is the normal any-key wake to the
+            # dim 5 s peek, not a new radio-off warning.
+            h.press("START")
+            self.assertEqual(self.bright(bl), "61")
+            self.assertNotIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            self.assertTrue(bool(h.eval("require('testapi').get().state.listenPeek")))
+            self.assertTrue(self.radio_dark(h))
+            # START during the peek is consumed: it does not warn or switch
+            # station.  (Re-darking immediately is an accepted design choice;
+            # the prior no-op design would let the 5 s timer blank it instead.)
+            h.press("START")
+            self.assertIn(self.bright(bl), ("61", "0"))
+            self.assertNotIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            h.advance(5.1)
+            self.assertEqual(self.bright(bl), "0", "after the consumed START the screen must end dark")
+            self.assertTrue(self.radio_dark(h))
+        finally:
+            h.cleanup()
+
+    def test_b_during_warning_cancels_the_radio_screen_off(self):
+        h, bl = self._start_radio()
+        try:
+            h.press("START")
+            h.advance(0.5)
+            self.assertIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            h.press("B")
+            h.advance(0.2)
+            self.assertEqual(h.stop_count, 1)
+            self.assertEqual(self.bright(bl), "204")
+            self.assertIsNone(self.saved(h))
+            self.assertFalse(self.radio_dark(h))
+            h.advance(4.0)
+            self.assertEqual(self.bright(bl), "204", "cancelled 3 s radio-off timer must not blank the screen")
+            self.assertIsNone(self.saved(h))
+        finally:
+            h.cleanup()
+
+    def test_start_in_radio_does_not_call_previous_and_zap_clears_radio_dark(self):
+        h, bl = self._start_radio()
+        try:
+            h.press("DOWN")
+            h.advance(0.45)
+            h.finish_load()
+            h.advance(0.2)
+            before_key = str(h.eval("require('testapi').get().state.playRow.key"))
+            before_url = h.last_load
+            self.assertNotIn("START 上一台", plain(h.screen),
+                             "radio must not advertise the TV previous-channel chip")
+            h.press("START")
+            h.advance(0.1)
+            self.assertEqual(str(h.eval("require('testapi').get().state.playRow.key")), before_key,
+                             "radio START must not call play_previous/switch stations")
+            self.assertEqual(h.last_load, before_url)
+            self.assertIn("熄屏", plain(h.screen))
+            h.advance(3.0)
+            self.assertEqual(self.bright(bl), "0")
+            self.assertTrue(self.radio_dark(h))
+            # First key while dark only wakes the dim peek; it must not zap.
+            h.press("DOWN")
+            self.assertEqual(self.bright(bl), "61")
+            self.assertEqual(str(h.eval("require('testapi').get().state.playRow.key")), before_key)
+            self.assertEqual(h.last_load, before_url)
+            # The next key during the peek acts normally: zap to the next station;
+            # the radio-dark state must be cleared and the screen restored.
+            h.press("DOWN")
+            h.advance(0.45)
+            h.finish_load()
+            h.advance(0.2)
+            self.assertNotEqual(h.last_load, before_url, "second DOWN should zap")
+            self.assertFalse(self.radio_dark(h), "zap must clear state.radioDark")
+            self.assertFalse(bool(h.eval("require('testapi').get().state.listenDark")))
+            self.assertEqual(self.bright(bl), "204")
+            self.assertIsNone(self.saved(h))
+        finally:
+            h.cleanup()
+
+    def test_tv_start_is_previous_channel_and_tv_hints_unchanged(self):
+        bl, env = self._backlight()
+        h = self.boot(TV_TWO, settings=dict(FAST), env=env)
+        try:
+            play(h, advance=0.1)
+            a_url = h.last_load
+            h.press("DOWN")
+            h.advance(0.45)
+            h.finish_load()
+            h.advance(0.1)
+            b_url = h.last_load
+            self.assertNotEqual(a_url, b_url)
+            pairs = footer_pairs(h)
+            self.assertIn(("L2/R2", "音量 · 同按 静音"), pairs)
+            self.assertNotIn(("START", "熄屏"), pairs)
+            self.assertNotIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            h.press("START")
+            self.assertEqual(h.last_load, a_url, "TV START must still go to the previous channel")
+            self.assertFalse(self.radio_dark(h))
+            self.assertEqual(self.bright(bl), "204", "TV START must not enter the radio screen-off state")
+            h.advance(3.1)
+            self.assertEqual(self.bright(bl), "204")
+            self.assertIsNone(self.saved(h))
+        finally:
+            h.cleanup()
+
+    def test_radio_pause_resume_and_hints_still_work(self):
+        h = boot_radio(self, "modern")
+        try:
+            play(h)
+            self.assertIn(("START", "熄屏"), footer_pairs(h))
+            h.press("A")
+            text = plain(h.screen)
+            self.assertIn("Ⅱ 已暂停", text)
+            self.assertNotIn("● ON AIR", text)
+            h.press("A")
+            text = plain(h.screen)
+            self.assertIn("● ON AIR", text)
+            self.assertNotIn("Ⅱ 已暂停", text)
+        finally:
+            h.cleanup()
+
+    def test_radio_listen_only_warning_and_peek_are_unchanged(self):
+        bl, env = self._backlight()
+        h = boot_radio(self, "modern", settings={"listen_only": "1"}, env=env)
+        try:
+            h.press("A")
+            h.finish_load()
+            h.advance(0.1)
+            text = plain(h.screen)
+            self.assertIn(LISTEN_WARN, text, "listen-only must keep its original warning")
+            self.assertNotIn("熄屏 · 屏幕将在 3 秒后关闭", text)
+            self.assertFalse(self.radio_dark(h))
+            h.advance(2.7)
+            self.assertIn(LISTEN_WARN, plain(h.screen))
+            self.assertEqual(self.bright(bl), "204")
+            h.advance(0.3)
+            self.assertEqual(self.bright(bl), "0")
+            self.assertEqual(self.saved(h), "204")
+            self.assertFalse(self.radio_dark(h))
+            h.press("R2")
+            self.assertEqual(self.bright(bl), "61")
+            self.assertEqual(h.get_prop("volume"), 80, "listen-only wake key is still consumed")
+            h.press("B")
+            h.advance(0.2)
+            self.assertEqual(h.stop_count, 1)
+            self.assertEqual(self.bright(bl), "204")
+            self.assertIsNone(self.saved(h))
+        finally:
+            h.cleanup()
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

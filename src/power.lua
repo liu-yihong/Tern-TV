@@ -12,6 +12,14 @@ function M.new(env)
   local Config, Util, log = env.Config, env.Util, env.log
   local api = {}
 
+  -- AUDIT-9 W4: listen-only and the one-shot radio START screen-off share the
+  -- same warning/dark/dim-peek state machine.  state.radioDark is the radio
+  -- flag (armed by START, cleared by listen_leave / stop / restore); listen-only
+  -- keeps working from settings.listen_only exactly as before.
+  local function screen_off_enabled()
+    return settings.listen_only or state.radioDark == true
+  end
+
   -- ---------------------------------------------------------------- backlight
   -- Listen-only mode saves the exact backlight brightness at load and restores
   -- that value when playback stops (or on shutdown).
@@ -120,6 +128,9 @@ function M.new(env)
   end
 
   function api.set_backlight_off(off)
+    -- A full restore (stop, quit, shutdown, leaving screen-off) also ends any
+    -- radio screen-off session; blanking (off=true, incl. peek-end) keeps it.
+    if not off then state.radioDark = false end
     if not backlight_original then return end
     if off and not api.backlight_off then
       -- AUDIT-5 UX-U: ending a dim peek just blanks again.  The marker written
@@ -191,7 +202,7 @@ function M.new(env)
   --   state.listenPeek     the screen is temporarily awake (5 s)
   --   state.sleepDark      after a sleep-timer stop the list stays dark until a key
   function api.listen_wake()
-    if not (state.playing and settings.listen_only) then return end
+    if not (state.playing and screen_off_enabled()) then return end
     state.listenSeq = state.listenSeq + 1
     local seq = state.listenSeq
     state.listenPending = false
@@ -206,9 +217,9 @@ function M.new(env)
     mp.add_timeout(5.0, function()
       if state.listenSeq ~= seq or not state.listenPeek then return end
       if not state.playing or state.stopping then return end
-      if not settings.listen_only then
-        -- AUDIT-5 UX-U: listen-only was left during the peek: that is a full
-        -- restore, not a return to the dark state.
+      if not screen_off_enabled() then
+        -- AUDIT-5 UX-U: listen-only/screen-off was left during the peek: that is
+        -- a full restore, not a return to the dark state.
         state.listenPeek = false; state.listenDark = false
         api.set_backlight_off(false)
         env.overlays.draw_play_overlay()
@@ -234,7 +245,7 @@ function M.new(env)
     mp.add_timeout(3.0, function()
       if state.listenSeq ~= seq or not state.listenPending then return end
       state.listenPending = false
-      if not state.playing or state.stopping or not settings.listen_only then return end
+      if not state.playing or state.stopping or not screen_off_enabled() then return end
       state.listenDark = true
       api.set_backlight_off(true)
       log("listen-only: screen off after 3 s warning")
@@ -245,8 +256,34 @@ function M.new(env)
   function api.listen_leave()
     state.listenSeq = state.listenSeq + 1
     state.listenPending = false; state.listenDark = false; state.listenPeek = false
+    state.radioDark = false
     -- AUDIT-4 UX-L: leaving listen-only ends any sleep volume fade.
     api.sleep_restore_volume()
+  end
+
+  -- AUDIT-9 W4: START on the radio screen.  One-shot per playback: the first
+  -- press arms the same 3 s warning -> dark -> 5 s dim peek cycle as listen-only.
+  -- START while pending/dark is a consumed no-op (never play_previous, never a
+  -- second warning/timer).  A dark screen's first key is the normal 5 s wake in
+  -- ambient_key; START during that dim peek immediately re-blacks the screen
+  -- (seq++/peek->dark, backlight 0) without another 3 s warning.  listen-only
+  -- already owns its own warning/peek, so START there is a consumed no-op.
+  function api.radio_screen_off()
+    if not (state.playing and state.radioMode) then return false end
+    if state.listenPending or state.listenDark then return true end
+    if state.radioDark and state.listenPeek and not settings.listen_only then
+      state.listenSeq = state.listenSeq + 1
+      state.listenPeek = false
+      state.listenDark = true
+      api.set_backlight_off(true)
+      log("radio screen-off: re-dark during peek")
+      env.overlays.draw_play_overlay()
+      return true
+    end
+    if settings.listen_only or state.radioDark then return true end
+    state.radioDark = true
+    api.listen_enter()
+    return true
   end
 
   -- ---------------------------------------------------------------- sleep timer
@@ -339,7 +376,7 @@ function M.new(env)
       if settings.sleep_end == "exit" then
         log("sleep timer fired: exiting Tern TV")
         state.listenSeq = state.listenSeq + 1
-        state.listenPending = false; state.listenDark = false; state.listenPeek = false
+        state.listenPending = false; state.listenDark = false; state.listenPeek = false; state.radioDark = false
         if env.quit_app then env.quit_app("sleep") else
           env.save_settings()
           api.set_backlight_off(false)
@@ -394,7 +431,7 @@ function M.new(env)
     -- the following peek take the normal path below.  AUDIT-5 S1: key_handler
     -- drops the raw stick keys i/k/j/m while playing before calling this, so a
     -- drifting stick can neither wake this peek nor extend the sleep warning.
-    if state.playing and settings.listen_only and state.listenDark then
+    if state.playing and screen_off_enabled() and state.listenDark then
       api.listen_wake()
       return true
     end

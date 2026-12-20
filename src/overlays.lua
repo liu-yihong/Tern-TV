@@ -111,7 +111,20 @@ function M.new(env)
     radio_bad_utf8[key] = true
     log("radio metadata: invalid UTF-8 ignored for station " .. key)
   end
-  local function radio_meta_candidate(raw, station)
+  -- AUDIT-9 W1: reject only what cannot be a song.  Real ICY titles may contain
+  -- & ? # = and often end in a dot-number ("Op.9 No.2", "K.331", "Vol.3"); only
+  -- no-space filename/URL/query shapes are junk here.  The stricter "Artist -
+  -- Title" requirement stays specific to the media-title fallback below.
+  local MEDIA_EXT = { mp3 = true, aac = true, aacp = true, m3u8 = true, m3u = true, pls = true,
+                      ogg = true, opus = true, flac = true, ts = true }
+  local function looks_like_file_or_url(t)
+    if t:match("^[%a][%w+.-]*://") or t:match("^//") then return true end
+    if t:find("%s") then return false end                 -- real titles have spaces
+    local ext = (t:match("%.([%w]+)$") or ""):lower()
+    if MEDIA_EXT[ext] then return true end                -- play.mp3, index.m3u8, ;listen.mp3
+    return t:find("[?&=#]") ~= nil                        -- stream?sid=1 (no spaces)
+  end
+  local function radio_meta_candidate(raw, station, media_title)
     local t = clean_radio_title(raw)
     if t == "" then return nil end
     -- AUDIT-8 V7: ICY titles are raw bytes.  Reject non-UTF-8 (GBK etc.) so
@@ -125,10 +138,10 @@ function M.new(env)
     -- guard to metadata values, not just media-title.
     if low == st or low == base then return nil end
     if low == "unknown" or low == "n/a" or low == "none" or low == "undefined" then return nil end
-    if low:match("^[%a][%w+.-]*://") ~= nil or low:match("^//") ~= nil then return nil end
-    if t:match("%.[%w]+$") ~= nil then return nil end
-    if t:find("?", 1, true) ~= nil or t:find("#", 1, true) ~= nil
-      or t:find("=", 1, true) ~= nil or t:find("&", 1, true) ~= nil then return nil end
+    if looks_like_file_or_url(t) then return nil end
+    -- AUDIT-8 V2 / AUDIT-9 W1: only the media-title fallback needs the clean
+    -- "Artist - Title" shape; genuine metadata keeps symbols/dot endings.
+    if media_title and t:find(" - ", 1, true) == nil then return nil end
     return t
   end
   local function radio_now_playing()
@@ -150,13 +163,13 @@ function M.new(env)
     if title then return title, true end
     local okm, mt = pcall(mp.get_property, "media-title")
     if okm and type(mt) == "string" then
-      local t, bad2 = radio_meta_candidate(mt, station)
+      local t, bad2 = radio_meta_candidate(mt, station, true)
       if bad2 then radio_log_bad_utf8(station) end
       -- mpv often fills media-title with the URL's file name (play.mp3,
       -- index.m3u8, stream.opus?...), the host label or "Unknown" when a
       -- stream has no ICY title.  Only a clean "Artist - Title" may stand in
       -- for missing metadata.
-      if t and t:find(" - ", 1, true) ~= nil then return t, true end
+      if t then return t, true end
     end
     return "等待曲目信息…", false
   end
@@ -219,8 +232,9 @@ function M.new(env)
     end
     for i, hh in ipairs(radio_bars(active)) do Util.chrome_rect(lines, 460 + (i - 1) * 16, 620 - hh, 8, hh, status_col) end
   end
-  -- Radio hint bar: the 6/7 radio items do not fit U.hints' 26 px + 22 px gap
-  -- row, so radio uses a compact 24 px / 16 px row in the same 12..1012 panel.
+  -- Radio hint bar: the 7/8 radio items (AUDIT-9 W3/W4: START 熄屏, L2/R2 音量)
+  -- do not fit U.hints' 26 px + 22 px gap row, so radio uses a compact
+  -- 24 px / 16 px modern row in the same 12..1012 panel (needed ~980 <= 1000).
   -- U.last_hints still reports shown/requested/needed/width for fit tests.
   local function radio_modern_hints(out, hints)
     local S, GAP, T = 24, 16, U.T
@@ -305,8 +319,9 @@ function M.new(env)
       items[#items + 1] = { "A", state.paused and "继续" or "暂停" }
       items[#items + 1] = { "Y", "收藏" }
       items[#items + 1] = { "B", "返回列表" }
+      items[#items + 1] = { "START", "熄屏" }
       items[#items + 1] = { "SELECT", state.stats and "隐藏" or "信息" }
-      items[#items + 1] = { "L2/R2", "音量 · 同按 静音" }
+      items[#items + 1] = { "L2/R2", "音量" }
       return items
     end
     return {
@@ -326,14 +341,20 @@ function M.new(env)
   local function play_help_text(st)
     -- UI-UX.md §5.3/§7: same hint set as modern.
     local groups = play_hint_items()
-    local fs = is_radio() and 18 or 20
+    -- AUDIT-9 W3: retro radio hints are 20 px like TV (radio drops the mute
+    -- chord label; the mute badge shows mute state); all 8 multi-address hints
+    -- fit 936 units <= 945.
+    local fs = 20
     local limit = is_radio() and 945 or 930
     local function plain(gs)
       local p = {}
       for _, kv in ipairs(gs) do p[#p + 1] = kv[1] .. kv[2] end
       return table.concat(p, "  ")
     end
+    local requested = #groups
+    local needed = ass_text_units(plain(groups), fs)
     while #groups > 4 and ass_text_units(plain(groups), fs) > limit do table.remove(groups) end
+    if is_radio() then U.last_hints = { shown = #groups, requested = requested, needed = needed, width = limit } end
     local parts = {}
     for _, kv in ipairs(groups) do
       parts[#parts + 1] = string.format("{\\c&H%s&}%s{\\c&H%s&}%s", st.key or st.accent, kv[1], st.fg, kv[2])
@@ -507,7 +528,7 @@ function M.new(env)
     end
     -- START is the previous-channel button.  It has its own top-centre chip (the
     -- 7-item hint bar is already full); it obeys the hint visibility toggle.
-    if state.prevPlay and state.help and not connecting_shown and not zap_wait then
+    if state.prevPlay and state.help and not connecting_shown and not zap_wait and not radio then
       U.box(out, 432, 30, 160, 46, T.panel, T.line)
       U.text(out, 512, 53, "START 上一台", 24, T.accent, 5, false)
     end
@@ -573,7 +594,10 @@ function M.new(env)
       local w, h = 620, 58
       local x, y = math.floor((W - w) / 2), 124
       U.box(out, x, y, w, h, T.panel, T.line)
-      U.text(out, 512, y + 29, Config.LISTEN_WARN_TEXT, 28, T.text, 5, true)
+      -- Precedence: radio screen-off uses RADIO_SCREEN_OFF_TEXT; listen-only
+      -- (including any leftover manual listenPending state) keeps its old text.
+      local warn = (state.radioDark and not settings.listen_only and Config.RADIO_SCREEN_OFF_TEXT) or Config.LISTEN_WARN_TEXT
+      U.text(out, 512, y + 29, warn, 28, T.text, 5, true)
     end
     if state.sleepWarn and state.playing then
       local w, h = 520, 58
@@ -644,7 +668,7 @@ function M.new(env)
         lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs24\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 18, y + 56, st.font, st.accent, esc(sleep_txt))
       end
     end
-    if state.prevPlay and state.help and not cshow and not zap_wait then
+    if state.prevPlay and state.help and not cshow and not zap_wait and not radio then
       add_overlay_box(lines, 432, 30, 160, 46, st)
       lines[#lines + 1] = string.format([[{\an5\pos(512,53)\fs24\b1\bord0\shad0\fn%s\c&H%s&}START 上一台]], st.font, st.accent)
     end
@@ -705,7 +729,8 @@ function M.new(env)
       local w, h = 620, 58
       local x, y = math.floor((W - w) / 2), 124
       add_overlay_box(lines, x, y, w, h, st)
-      lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 29, st.font, st.fg, esc(Config.LISTEN_WARN_TEXT))
+      local warn = (state.radioDark and not settings.listen_only and Config.RADIO_SCREEN_OFF_TEXT) or Config.LISTEN_WARN_TEXT
+      lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], y + 29, st.font, st.fg, esc(warn))
     end
     if state.sleepWarn and state.playing then
       local w, h = 520, 58
@@ -718,7 +743,7 @@ function M.new(env)
     -- the modern overlay.
     if state.help and not cshow and not zap_wait then
       add_overlay_box(lines, 26, 710, 972, 46, st)
-      lines[#lines + 1] = string.format([[{\an5\pos(512,733)\fs%d\b1\bord0\shad0\fn%s}%s]], radio and 18 or 20, st.font, play_help_text(st))
+      lines[#lines + 1] = string.format([[{\an5\pos(512,733)\fs%d\b1\bord0\shad0\fn%s}%s]], 20, st.font, play_help_text(st))
     end
     if state.playMsg then
       local msg = state.playMsg

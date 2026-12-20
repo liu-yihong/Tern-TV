@@ -117,7 +117,7 @@ local state = { tab = tabs[3] and tabs[3].id or (tabs[1] and tabs[1].id), row = 
   paused = false, connecting = nil, connectingSeq = 0, volumeOsd = nil, volumeSeq = 0,
   help = false, help_pending = false, logView = nil, sourceAdd = nil,
   stats = false, statsData = nil, lastRow = nil, prevPlay = nil, sleepSeq = 0, sleepDeadline = nil,
-  listenSeq = 0, listenPending = false, listenDark = false, listenPeek = false,
+  listenSeq = 0, listenPending = false, listenDark = false, listenPeek = false, radioDark = false,
   sleepWarn = false, sleepDark = false, sleepFade = nil,
   autoUpdateSeq = 0, updateBusy = false, autoReloadPending = false,
   search = nil, lineCheck = nil, lineCheckSeq = 0, lineTimes = {}, lineTimesDisk = nil,
@@ -237,7 +237,7 @@ state.remember_search = Search.remember
 state.forget_search = Search.forget
 state.search_key = Search.key
 state.listen_warn_text = Config.LISTEN_WARN_TEXT
-state.listen_wake = Power.listen_wake
+state.listen_wake = Power.listen_wake; state.radio_screen_off = Power.radio_screen_off
 state.listen_enter = Power.listen_enter
 state.listen_leave = Power.listen_leave
 state.sleep_remaining_text = Power.sleep_remaining_text
@@ -795,7 +795,7 @@ local function apply_playback_options()
   local ok3, e3 = pcall(mp.set_property, "hls-bitrate", bitrate > 0 and tostring(bitrate) or "max")
   local ok4, e4 = pcall(mp.set_property, "vd-lavc-skiploopfilter", settings.decode == "smooth" and "nonref" or "default")
   local ok5, e5 = pcall(mp.set_property, "af", settings.volume_level and "dynaudnorm" or "")
-  local listen = state.playing and settings.listen_only
+  local listen = state.playing and (settings.listen_only or state.radioDark == true)
   local ok6, e6 = pcall(mp.set_property, "vid", (listen or state.radioMode == true) and "no" or "auto")
   if not ok1 then log("set keepaspect failed: " .. tostring(e1)) end
   if not ok2 then log("set panscan failed: " .. tostring(e2)) end
@@ -809,7 +809,7 @@ local function apply_playback_options()
     Power.listen_leave()
     if not state.sleepDark then Power.set_backlight_off(false) end
   end
-  log(string.format("playback options: aspect=%s bitrate=%s decode=%s failover=%s volume_level=%s listen_only=%s", tostring(settings.aspect), bitrate > 0 and tostring(bitrate) or "max", tostring(settings.decode), settings.auto_failover and "on" or "off", settings.volume_level and "on" or "off", listen and "on" or "off"))
+  log(string.format("playback options: aspect=%s bitrate=%s decode=%s failover=%s volume_level=%s listen_only=%s", tostring(settings.aspect), bitrate > 0 and tostring(bitrate) or "max", tostring(settings.decode), settings.auto_failover and "on" or "off", settings.volume_level and "on" or "off", (state.playing and settings.listen_only) and "on" or "off"))
 end
 
 local play_line, try_next_line
@@ -1158,7 +1158,7 @@ local function stop_playback()
   if state.playing or state.connecting then
     state.stopping = true; state.watchSeq = state.watchSeq + 1
     state.listenSeq = state.listenSeq + 1
-    state.listenPending = false; state.listenDark = false; state.listenPeek = false
+    state.listenPending = false; state.listenDark = false; state.listenPeek = false; state.radioDark = false
     Power.sleep_restore_volume()
     if not state.sleepDark then Power.set_backlight_off(false) end
     state.bench_stop = Util.uptime_ms()
@@ -1196,7 +1196,7 @@ local function switch_line(dir)
   dir = dir or 1
   local li = ((state.lineIdx - 1 + dir) % count) + 1
   state.tried = { [li] = true }
-  play_line(r, li)
+  if state.radioDark then Power.listen_leave() end; play_line(r, li)
   Overlays.show_play_message((state.radioMode and "地址 " or "线路 ") .. tostring(li) .. "/" .. tostring(count))
 end
 
@@ -1234,7 +1234,7 @@ local function zap(dir)
     if target then
       -- UX-H: keep state.zapPending (cover + pending banner) through the 0.3 s
       -- window before the connecting card appears; play_line consumes the flag.
-      state.zapStarting = true
+      state.zapStarting = true; if state.radioDark then Power.listen_leave() end
       play_row(target, p.idx, state.playList ~= nil)
       state.zapStarting = false
     else
@@ -1384,7 +1384,7 @@ local function on_play_key(k)
   if k == "RIGHT" then switch_line(1); return true end
   if k == "z" then Overlays.cycle_play_overlay(); return true end
   if k == "x" then stop_playback(); return true end
-  if k == "q" then play_previous(); return true end
+  if k == "q" then if state.radioMode then Power.radio_screen_off() else play_previous() end; return true end
   if k == "p" then switch_line(1); return true end
   if k == "l" or k == "r" then
     state.bench_zap = Util.uptime_ms()
@@ -2327,7 +2327,7 @@ require("testapi").register({ state = state, settings = settings, SettingsKit = 
   draw_bitmap_list = draw_bitmap_list, draw_bitmap_modal = draw_bitmap_modal, draw_bitmap_splash = draw_bitmap_splash, draw_bitmap_volume = draw_bitmap_volume, draw_play_overlay = draw_play_overlay, draw_modern_overlay = draw_modern_overlay,
   draw_play_stats = draw_play_stats, draw_modern_volume_osd = draw_modern_volume_osd, draw_volume_osd = draw_volume_osd, show_volume_osd = show_volume_osd, overlay_style = overlay_style, add_overlay_box = add_overlay_box, play_help_text = play_help_text, toggle_play_info = toggle_play_info, toggle_play_help = toggle_play_help,
   show_channel_banner = show_channel_banner, toggle_fav = toggle_fav, play_line = play_line, try_next_line = try_next_line, fail_list = fail_list, build_log_view = build_log_view, source_add_submit = source_add_submit, update_all_sources = update_all_sources, open_add_source = open_add_source,
-  Overlays = Overlays, AutoUpdate = AutoUpdate, SelfUpdate = SelfUpdate, BootAnim = BootAnim, Quit = Quit, Volume = Volume, MemTrim = MemTrim, Ctx = Ctx,
+  Overlays = Overlays, AutoUpdate = AutoUpdate, SelfUpdate = SelfUpdate, BootAnim = BootAnim, Quit = Quit, Volume = Volume, Power = Power, MemTrim = MemTrim, Ctx = Ctx,
   BootSeq = BootSeq, BootModern = BootModern, BootSound = BootSound, list_sources = list_sources, load_source = load_source, get_channels = function() return channels end, get_rows = function() return allRows end, currentRows = currentRows })
 
 mp.set_property_number("volume", settings.volume)

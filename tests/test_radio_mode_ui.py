@@ -7,9 +7,10 @@ Covers modern and retro:
     StreamTitle='…', title, case-insensitive; media-title fallback only when
     clean) / 等待曲目信息… + 电台直播 fallback; URLs and the station name are
     never shown as the track; 1 Hz redraw picks metadata up.
-  * radio play hints (换台, 暂停/继续, 收藏, 返回列表, 信息/隐藏, 音量 · 同按 静音;
-    line-switch hint 换地址 only for rows with more than one address), compact
-    modern hint row, retro 18 px hint row; TV hints unchanged.
+  * radio play hints (换台, 暂停/继续, 收藏, 返回列表, START 熄屏, 信息/隐藏,
+    L2/R2 音量; line-switch hint 换地址 only for rows with more than one address),
+    compact modern hint row, retro 20 px hint row (AUDIT-9 W3/W4); all items
+    shown; TV hints (incl. 音量 · 同按 静音, no 熄屏) unchanged.
   * connecting / buffering cards: station + 正在连接, 已等待…/地址 n/m (no 线路),
     B 返回列表 and 换下一个地址 / 现在换地址 only with multiple addresses; TV
     cards unchanged; TV-only banner is suppressed in radio mode.
@@ -221,13 +222,14 @@ class TestRadioPlayingModern(AuditTestCase):
         pairs = footer_pairs(h)
         self.assertEqual(pairs, [
             ("↑↓ L1/R1", "换台"), ("A", "暂停"), ("Y", "收藏"), ("B", "返回列表"),
-            ("SELECT", "信息"), ("L2/R2", "音量 · 同按 静音"),
+            ("START", "熄屏"), ("SELECT", "信息"), ("L2/R2", "音量"),
         ])
         self.assertNotIn("换线", text)
         self.assertNotIn("换地址", text, "single-address station must not show a line-switch hint")
+        self.assertNotIn("同按 静音", text, "radio drops the mute chord label (AUDIT-9 W3)")
         last = lua_to_py(h.eval("require('ui').last_hints")) or {}
-        self.assertEqual(int(last.get("shown", 0)), 6)
-        self.assertEqual(int(last.get("requested", 0)), 6)
+        self.assertEqual(int(last.get("shown", 0)), 7)
+        self.assertEqual(int(last.get("requested", 0)), 7)
         self.assertLessEqual(float(last.get("needed", 0)), float(last.get("width", 0)))
         h.cleanup()
 
@@ -320,11 +322,11 @@ class TestRadioPlayingModern(AuditTestCase):
         pairs = footer_pairs(h)
         self.assertEqual(pairs, [
             ("↑↓ L1/R1", "换台"), ("←→ X", "换地址"), ("A", "暂停"), ("Y", "收藏"),
-            ("B", "返回列表"), ("SELECT", "信息"), ("L2/R2", "音量 · 同按 静音"),
+            ("B", "返回列表"), ("START", "熄屏"), ("SELECT", "信息"), ("L2/R2", "音量"),
         ])
         last = lua_to_py(h.eval("require('ui').last_hints")) or {}
-        self.assertEqual(int(last.get("shown", 0)), 7, "all 7 multi-address radio hints must fit: %r" % (last,))
-        self.assertEqual(int(last.get("requested", 0)), 7)
+        self.assertEqual(int(last.get("shown", 0)), 8, "all 8 multi-address radio hints must fit: %r" % (last,))
+        self.assertEqual(int(last.get("requested", 0)), 8)
         self.assertLessEqual(float(last.get("needed", 0)), float(last.get("width", 0)),
                              "compact radio hint row must fit 1000 px")
         text = plain(h.screen)
@@ -477,10 +479,17 @@ class TestRadioPlayingRetro(AuditTestCase):
                 self.assertNotIn(ACCEPT_URL, text)
                 self.assertNotIn("线路", text)
                 c = compact(text)
-                for hint in ("↑↓L1/R1换台", "A暂停", "Y收藏", "B返回列表", "SELECT信息", "L2/R2音量·同按静音"):
+                for hint in ("↑↓L1/R1换台", "A暂停", "Y收藏", "B返回列表", "START熄屏", "SELECT信息", "L2/R2音量"):
                     self.assertIn(hint, c, "%s: retro radio hint %r missing: %r" % (theme, hint, c[-300:]))
                 self.assertNotIn("换线", c)
                 self.assertNotIn("换地址", c, "%s: single-address radio must not show 换地址" % theme)
+                self.assertNotIn("同按静音", c, "%s: radio drops the mute chord label" % theme)
+                self.assertIn("\\fs20", h.screen, "%s: retro radio hints must be 20 px (AUDIT-9 W3)" % theme)
+                self.assertNotIn("\\fs18", h.screen, "%s: no retro radio hint text may stay 18 px" % theme)
+                last = lua_to_py(h.eval("require('ui').last_hints")) or {}
+                self.assertEqual(int(last.get("shown", 0)), 7, "%s: all 7 radio hints must show: %r" % (theme, last))
+                self.assertEqual(int(last.get("requested", 0)), 7)
+                self.assertLessEqual(float(last.get("needed", 0)), float(last.get("width", 0)))
                 self.assertIn("\\fnUnifont", h.screen, "%s: retro overlay must keep the Unifont font" % theme)
                 h.cleanup()
 
@@ -538,9 +547,15 @@ class TestRadioPlayingRetro(AuditTestCase):
     def test_retro_radio_multi_address_hints_and_cards(self):
         h = self._play("amber", playlist=MULTI_RADIO, source_name="radio-multi.m3u")
         c = compact(plain(h.screen))
-        for hint in ("↑↓L1/R1换台", "←→X换地址", "A暂停", "Y收藏", "B返回列表", "SELECT信息", "L2/R2音量·同按静音"):
+        for hint in ("↑↓L1/R1换台", "←→X换地址", "A暂停", "Y收藏", "B返回列表", "START熄屏", "SELECT信息", "L2/R2音量"):
             self.assertIn(hint, c, "retro multi-address radio hint %r missing: %r" % (hint, c[-300:]))
         self.assertNotIn("换线", c)
+        self.assertNotIn("同按静音", c)
+        self.assertIn("\\fs20", h.screen)
+        last = lua_to_py(h.eval("require('ui').last_hints")) or {}
+        self.assertEqual(int(last.get("shown", 0)), 8, "all 8 retro multi-address radio hints must show: %r" % (last,))
+        self.assertEqual(int(last.get("requested", 0)), 8)
+        self.assertLessEqual(float(last.get("needed", 0)), float(last.get("width", 0)))
         h.cleanup()
 
         # retro multi-address connecting card
