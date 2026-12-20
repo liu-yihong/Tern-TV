@@ -46,7 +46,7 @@
 
 ## Tests / counts (pre-cut, 26.12.20c)
 
-- **Full suite: 853 OK / 30 skipped** (pre-cut; previous 811 + new `test_audit9_regressions.py` **26** + independent `test_audit9_acceptance.py` **16**). `test_radio_mode_ui.py` **21** updated; `test_audit8_regressions.py` 7, `test_audit3_power.py` 22 (1 skip), `test_audit2` 12 unchanged.
+- **Full suite: 854 OK / 30 skipped** (post-cut; previous 811 + new `test_audit9_regressions.py` **26** + independent `test_audit9_acceptance.py` **16**). `test_radio_mode_ui.py` **21** updated; `test_audit8_regressions.py` 7, `test_audit3_power.py` 22 (1 skip), `test_audit2` 12 unchanged.
 - **SPDX local 121** covered files (tool OK; tracked clean **99 after commit**; includes 22 untracked `github-build/` scripts); **22 application modules**; `src/tv.lua` **2,400 lines**; glyphs **978/978/6585** unchanged. No new third-party component, licence text, hardware bundle or source archive. Reports/fixtures/docs remain repo-only.
 
 ## Device validation — PENDING (Task-163; no 26.12.20c PASS claimed)

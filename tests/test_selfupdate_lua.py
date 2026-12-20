@@ -504,7 +504,7 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
     def test_on_started_resume_once_plays_saved_channel_and_toasts(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST,
                       home_files={".selfupdate/resume_once":
-                                  "build=tern-tv-26.12.20b\nkey=CCTV-2\ngroup=央视\nline=1\n"})
+                                  "build=tern-tv-26.12.20c\nkey=CCTV-2\ngroup=央视\nline=1\n"})
         self.assertEqual(h.last_load, "http://example.test/live/cctv2.m3u8")
         self.assertTrue(h.eval("require('testapi').get().state.playing"))
         expect = "已更新到 Tern TV " + app_build(h)
@@ -513,9 +513,9 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         self.assertIn("selfupdate: started updated build " + app_build(h) + " resumed", h.logs)
 
     def test_on_started_honors_previous_build_resume_when_starting_trial_copy(self):
-        cur_id = "tern-tv-26.12.20b"
+        cur_id = "tern-tv-26.12.20c"
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
-            "VERSION": "build=" + cur_id + "\nseq=26122002\nversion=26.12.20b\nlabel=26.12.20b\ncommit=abc1234\n",
+            "VERSION": "build=" + cur_id + "\nseq=26122003\nversion=26.12.20c\nlabel=26.12.20c\ncommit=abc1234\n",
             "app/trial": cur_id + "\n1\n",
             ".selfupdate/resume_once": "build=tern-tv-26.12.19\nlist\n",
         })
@@ -524,7 +524,7 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         # resume/toast instead of silently dropping the marker.
         self.assertEqual(h.eval("require('testapi').get().state.toast"),
                          "已更新到 Tern TV " + app_build(h))
-        self.assertEqual(app_build(h), "26.12.20b", "matching release VERSION must not show +dev")
+        self.assertEqual(app_build(h), "26.12.20c", "matching release VERSION must not show +dev")
         self.assertFalse(h.home_exists("app/trial"))
         self.assertFalse(h.home_exists(".selfupdate/resume_once"))
         self.assertIn("selfupdate: started updated build " + app_build(h), h.logs)
@@ -545,7 +545,7 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST, settings=splash, preload_script=BITMAP_RECORDER,
                       env={"TERN_SPLASH_MS": None},
                       home_files={".selfupdate/resume_once":
-                                  "build=tern-tv-26.12.20b\nkey=CCTV-2\ngroup=央视\nline=1\n"})
+                                  "build=tern-tv-26.12.20c\nkey=CCTV-2\ngroup=央视\nline=1\n"})
         self.assertFalse(h.eval("require('testapi').get().state.splash"),
                          "an update restart must skip the splash")
         self.assertEqual(h.last_load, "http://example.test/live/cctv2.m3u8")

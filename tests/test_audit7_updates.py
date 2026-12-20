@@ -18,15 +18,15 @@ from lua_harness import DEFAULT_PLAYLIST, lua_to_py  # noqa: E402
 from test_audit import AuditTestCase, FAST, plain  # noqa: E402
 from test_selfupdate_lua import app_build, async_argv, su, current_build_id  # noqa: E402
 
-CUR = "tern-tv-26.12.20b"
-VERSION = "build=%s\nseq=26122002\nversion=26.12.20b\nlabel=26.12.20b\ncommit=abc1234\n" % CUR
+CUR = "tern-tv-26.12.20c"
+VERSION = "build=%s\nseq=26122003\nversion=26.12.20c\nlabel=26.12.20c\ncommit=abc1234\n" % CUR
 SLOT_NOTES = ["槽内第一行", "槽内第二行"]
 NEWER_NOTES = ["较新版本的第一行", "较新版本的第二行"]
 
 
 def _info(build, notes, label=None):
-    version = build[len("tern-tv-"):] if build.startswith("tern-tv-") else "26.12.20b"
-    return json.dumps({"schema": 1, "build": build, "seq": 26122002, "version": version,
+    version = build[len("tern-tv-"):] if build.startswith("tern-tv-") else "26.12.20c"
+    return json.dumps({"schema": 1, "build": build, "seq": 26122003, "version": version,
                        "label": label or version, "notes_zh": notes, "min_seq": 18,
                        "bundle_id": "e02791f8e6bf",
                        "assets": {"lean": {"url": "https://example.test/l.zip", "size": 1, "sha256": "a" * 64},
@@ -162,7 +162,7 @@ class TestAudit7U7SlotNotes(AuditTestCase):
         return self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files=files)
 
     def test_slot_whats_new_wins_over_a_newer_update_json(self):
-        h = self._boot_default(slot_notes=SLOT_NOTES, update_build="tern-tv-26.12.20c")
+        h = self._boot_default(slot_notes=SLOT_NOTES, update_build="tern-tv-26.12.20d")
         wn = lua_to_py(h.eval("require('testapi').get().SelfUpdate.whats_new()"))
         self.assertEqual(str(wn["build"]), CUR)
         self.assertEqual([str(x) for x in wn["notes"]], SLOT_NOTES)
@@ -210,7 +210,7 @@ class TestAudit7U7SlotNotes(AuditTestCase):
         (slot / "WHATS_NEW.json").write_text(_info(CUR, SLOT_NOTES), encoding="utf-8")
         su_home = root / "home" / ".selfupdate"
         su_home.mkdir(parents=True)
-        (su_home / "update.json").write_text(_info("tern-tv-26.12.20c", NEWER_NOTES),
+        (su_home / "update.json").write_text(_info("tern-tv-26.12.20d", NEWER_NOTES),
                                                 encoding="utf-8")
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, root=root,
                       env={"TERN_APP_DIR": slot.as_posix()})
@@ -228,7 +228,7 @@ class TestAudit7U7SlotNotes(AuditTestCase):
         (slot / "WHATS_NEW.json").write_text(_info(CUR, SLOT_NOTES), encoding="utf-8")
         su_home = root / "home" / ".selfupdate"
         su_home.mkdir(parents=True)
-        (su_home / "update.json").write_text(_info("tern-tv-26.12.20c", NEWER_NOTES),
+        (su_home / "update.json").write_text(_info("tern-tv-26.12.20d", NEWER_NOTES),
                                                 encoding="utf-8")
         (su_home / "resume_once").write_text("build=old-build\nlist\n", encoding="utf-8")
         (root / "home" / "app").mkdir(parents=True, exist_ok=True)

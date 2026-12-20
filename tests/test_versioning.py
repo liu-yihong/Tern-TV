@@ -57,6 +57,7 @@ class TestFlightVersionMath(unittest.TestCase):
     def test_section8_vectors(self):
         self.assertEqual(BR.flight_seq("26.12.20"), 26122001)
         self.assertEqual(BR.flight_seq("26.12.20b"), 26122002)
+        self.assertEqual(BR.flight_seq("26.12.20c"), 26122003)
         self.assertEqual(BR.flight_seq("26.12.20z"), 26122026)
         self.assertLess(BR.flight_seq("26.12.31z"), BR.flight_seq("27.01.01"))
         self.assertEqual(BR.flight_seq("27.01.01"), 27010101)
@@ -78,6 +79,7 @@ class TestFlightVersionMath(unittest.TestCase):
         d21 = datetime(2026, 12, 21, tzinfo=timezone.utc)
         self.assertEqual(BR.next_flight(set(), d20), "26.12.20")
         self.assertEqual(BR.next_flight({"26.12.20"}, d20), "26.12.20b")
+        self.assertEqual(BR.next_flight({"26.12.20", "26.12.20b"}, d20), "26.12.20c")
         self.assertEqual(BR.next_flight({"26.12.20", "26.12.20b"}, d21), "26.12.21")
         all_day = {"26.12.20"} | {"26.12.20" + chr(c) for c in range(ord("b"), ord("z") + 1)}
         with self.assertRaises(SystemExit) as cm:
@@ -166,13 +168,13 @@ class TestCutCli(unittest.TestCase):
             self.assertEqual(cuts_path.read_bytes(), old_cuts)
 
         # taken (git tags + cuts) determines the next letter.  The real cuts.txt
-        # now has 26.12.20 and 26.12.20b, so a v<day> tag alone still gives c.
+        # now has 26.12.20, 26.12.20b and 26.12.20c, so a v<day> tag gives d.
         with mock.patch.object(BR, "git_tags", return_value=["v" + day]), \
                 mock.patch.object(BR, "CUTS_PATH", cuts_path), \
                 contextlib.redirect_stdout(io.StringIO()) as buf:
             rc = BR.main(["--cut", "--dry-run"])
         self.assertEqual(rc, 0)
-        self.assertIn("DRY-RUN cut: version " + day + "c", buf.getvalue())
+        self.assertIn("DRY-RUN cut: version " + day + "d", buf.getvalue())
         self.assertEqual((PROJECT / "src" / "config.lua").read_bytes(), config_before)
 
     def test_cut_rejects_explicit_build_id_and_verify_combinations(self):
@@ -326,10 +328,15 @@ class TestFlightVerify(unittest.TestCase):
             self.assertEqual(rc, 0, out)
 
     def test_seq_must_beat_latest_published_tag(self):
-        # Use the next flight after the current one (e.g. 26.12.20c for current
-        # 26.12.20b) as the published tag whose seq must not be beaten.
+        # Use the next flight after the current one (e.g. 26.12.20d for current
+        # 26.12.20c) as the published tag whose seq must not be beaten.
         base = BR.flight_date(self.version).strftime("%y.%m.%d")
-        nxt = BR.next_flight({base, self.version},
+        taken = {base}
+        for ch in "bcdefghijklmnopqrstuvwxyz":
+            candidate = base + ch
+            if BR.flight_seq(candidate) <= self.seq:
+                taken.add(candidate)
+        nxt = BR.next_flight(taken,
                              now=datetime.combine(BR.flight_date(self.version),
                                                   datetime.min.time(), tzinfo=timezone.utc))
         tags = ["uiux36", "v" + nxt]
