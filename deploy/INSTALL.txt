@@ -11,12 +11,12 @@ BUILD NAME
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX30 RELEASE PREPARED — awaiting publication (2027-01-01; not yet
-  published; no uiux30 CI/device claim): version 2027.01.01 / uiux30 / seq 30,
-  min_seq 18, final build commit b095fc1, build id tern-tv-beta-20270101-uiux30,
-  target tag uiux30 (not created yet). Content: About 系统 播放器 row maps bundled
-  mpv v0.42.0-UNKNOWN -> mpv v0.42.0 (custom build) (helper mpv_label strips
-  trailing -UNKNOWN, appends ' (custom build)'; other versions unchanged;
+  UIUX30 PUBLISHED 2026-12-20T01:49:32Z (2027-01-01; release 489620297; tag
+  uiux30 = 1a357c1; build commit b095fc1; not draft/prerelease; latest; 9
+  assets = 7 uploaded + 2 auto): version 2027.01.01 / uiux30 / seq 30, min_seq
+  18, build id tern-tv-beta-20270101-uiux30. Content: About 系统 播放器 row maps
+  bundled mpv v0.42.0-UNKNOWN -> mpv v0.42.0 (custom build) (helper mpv_label
+  strips trailing -UNKNOWN, appends ' (custom build)'; other versions unchanged;
   no-prefix normalization kept); raw provenance kept in diagnostics [关于 / 系统]
   as 播放器原始版本: mpv v0.42.0-UNKNOWN; diagnostics 播放器 line follows custom-
   build label. UNKNOWN comes from pinned hbiyik/mpv commit
@@ -30,14 +30,26 @@ BUILD NAME
   1d99eab4…9525) and SHA256SUMS (4,489 B, sha256 16cf7e05…e983; 46 lines, thirteen
   tern-update lines, current 1d99eab4) are in release/ and verified locally
   (--verify / --verify-update-json OK; VERSION commit=b095fc1; manifest
-  2026-12-20T01:46:59Z). Release set 9 assets = 7 uploaded + 2 auto; tern-update.json
-  last. No uiux30 tag/release/published URL/CI/device PASS claimed. uiux29 remains
-  latest published unchanged (device PASS-with-caveat; old-uiux28-updater caveat
-  history); uiux28 partial; uiux27 ALL PASS. uiux29->uiux30 should exercise the
-  fixed uiux29 updater end-to-end; device validation pending. §5.2/§5.4 not
-  requested/not implemented; §6 radio deferred (radio-stations.m3u untracked);
-  no other §5 beyond §5.1/§5.3 + earlier UX-Z toast. See README What changed in
-  uiux30, docs/uiux30-release.md, docs/selfupdate.md and CHANGELOG.md.
+  2026-12-20T01:46:59Z). Anonymous latest/download URLs/hashes, SHA256SUMS, source
+  HEAD and GitHub asset digests verified; CI green at 1a357c1: uiux30 run
+  50566974775, main run 50566972485 (both success 2026-12-20T01:49Z). Release set
+  9 assets = 7 uploaded + 2 auto; tern-update.json last. Device validation (Task-97) is PASS: the fixed uiux29 updater worked end-to-end
+  cleanly (uiux29 app/b -> uiux30 app/a; available 4020021 -> ready 新版本 uiux30
+  已就绪; NO false error/new cmp; RIGHT+A -> restart requested -> quit 75; app/a
+  uiux30 seq30 b095fc1; started updated build uiux30 (notes) 19:54:05; normal
+  立即重启 exercised; trial/resume consumed; app.zip absent); What's New dialog
+  已更新到 Tern TV 2027.01.01 (uiux30) both notes + marker + About Y -> 更新内容 ·
+  uiux30; About 系统 播放器 mpv v0.42.0 (custom build) no UNKNOWN; diagnostics
+  19,894 B has custom label + raw 播放器原始版本: mpv v0.42.0-UNKNOWN; watch/log/
+  VOLUME smoke PASS; final state restored (app/a uiux30, app/b uiux29, base18).
+  uiux29 caveat resolved going forward (historical uiux28→uiux29 caveat remains
+  history). uiux29 is previous published unchanged; uiux28 partial; uiux27 ALL
+  PASS. Live title note: corrected manually
+  to exact title after publish-script apostrophe regex miss; body updated from
+  GITHUB description. §5.2/§5.4 not requested/not implemented; §6 radio deferred
+  (radio-stations.m3u untracked); no other §5 beyond §5.1/§5.3 + earlier UX-Z
+  toast. See README What changed in uiux30, docs/uiux30-release.md,
+  docs/selfupdate.md and CHANGELOG.md.
 
   UIUX29 PUBLISHED 2026-12-20T01:12:30Z (2026-12-31; release 489600798; tag
   uiux29 = 8f5d383; build commit 3a052e0; not draft/prerelease; latest; 9
