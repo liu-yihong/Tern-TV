@@ -14,6 +14,7 @@ Audits, design guides and investigations for Tern TV, with the screenshots and e
 | [AUDIT-6.md](AUDIT-6.md) | uiux23 | `audit6-ui-evidence.png`, `audit6-evidence/` |
 | [AUDIT-7.md](AUDIT-7.md) | uiux29 | `audit7-ui-evidence.png`, `audit7-evidence/` |
 | [AUDIT-8.md](AUDIT-8.md) | uiux33, radio mode | `audit8-ui-evidence.png`, `audit8-evidence/` |
+| [AUDIT-9.md](AUDIT-9.md) | 26.12.20b, versioning, memory | `audit9-ui-evidence.png`, `audit9-evidence/` |
 
 ## Guides and investigations
 
