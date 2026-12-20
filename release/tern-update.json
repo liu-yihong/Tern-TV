@@ -1,27 +1,27 @@
 {
   "schema": 1,
-  "build": "tern-tv-beta-20270106-uiux35",
-  "seq": 35,
-  "version": "2027.01.06",
-  "label": "uiux35",
-  "published": "2026-12-20T05:55:34Z",
+  "build": "tern-tv-beta-20270107-uiux36",
+  "seq": 36,
+  "version": "2027.01.07",
+  "label": "uiux36",
+  "published": "2026-12-20T06:52:20Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "电台页不再把“Unknown”或电台名当成曲目，只显示真实曲目。",
-    "修复部分 SomaFM 电台无法播放的问题，更新更稳定。",
-    "若更新时仍提示更新未完成，重启即可。"
+    "电台暂停和缓冲时不再遮挡台名，状态与电平更准确。",
+    "电台的地址、收听和退出提示更统一，乱码与退出闪烁已修复。",
+    "从 uiux28 或更早版本更新时若提示“更新未完成”，重启即可。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux35/tern-tv-beta-20270106-uiux35-lean.zip",
-      "size": 3635556,
-      "sha256": "44ea20366bc66278b752b679139efdb7e8d6bbe296328e6269d69d5d827139e8"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux36/tern-tv-beta-20270107-uiux36-lean.zip",
+      "size": 3639607,
+      "sha256": "807dc9bf94d2186434a45e0606ff6011aec34be2b17296be35a699f950313098"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux35/tern-tv-beta-20270106-uiux35-full.zip",
-      "size": 27485823,
-      "sha256": "544ec747025ddb374dbfd2976f701816e2c4aea76c2409f5b2553ae54c34d21b"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux36/tern-tv-beta-20270107-uiux36-full.zip",
+      "size": 27489889,
+      "sha256": "17054b3c396c4b2cacf19e0dd2b542f4d7af0a491bed274a6b2fcc395b326bb4"
     }
   }
 }
