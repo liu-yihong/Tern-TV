@@ -68,34 +68,47 @@ function M.new(env)
   -- AUDIT-6 T4/T5 follow-up (uiux25 -> new): an old updater could leave its
   -- downloaded archives/parts behind and copy the base build's SOURCE.txt into
   -- the new slot.  Fix both on the first successful start of the new build.
-  local function list_dir(dir)
-    local q = "'" .. tostring(dir):gsub("'", "'\\''") .. "'"
-    local p = io.popen("ls -1 " .. q .. " 2>/dev/null")
-    local names = {}
-    if p then
-      for name in p:lines() do
-        name = name:gsub("\r$", "")
-        if name ~= "" then names[#names + 1] = name end
-      end
-      p:close()
-    end
-    return names
-  end
   local function legacy_update_leftover(name)
     if name == "app.zip" or name == "full.zip" or name == "update.json.part"
       or name == "app.zip.part" or name == "full.zip.part" then return true end
     return name:match("^app%-[%w]+%.zip%.part$") ~= nil
       or name:match("^full%-[%w]+%.zip%.part$") ~= nil
   end
-  local function cleanup_legacy_update_files()
-    local removed = 0
-    for _, name in ipairs(list_dir(SU)) do
-      if legacy_update_leftover(name) then
-        os.remove(SU .. "/" .. name)
-        removed = removed + 1
+  -- AUDIT-7 U5: boot-time cleanup must not block the first frame.  The old
+  -- bundle can be tens of MB on exFAT and the legacy list is a subprocess too;
+  -- both run asynchronously and log their result.  Failure-path cleanup in
+  -- cleanup_staged_bundle() stays synchronous (it must finish before the error).
+  local function async_error_text(res, err, status)
+    if err ~= nil and tostring(err) ~= "" then return tostring(err) end
+    if res and res.stderr and tostring(res.stderr) ~= "" then return tostring(res.stderr) end
+    return "status=" .. tostring(status)
+  end
+  local function cleanup_old_bundle_async(path)
+    Util.run_subprocess_async({ "rm", "-rf", "--", tostring(path) }, function(ok, res, err, success, status)
+      if ok then
+        su_log("old bundle cleanup OK: removed old bundle " .. tostring(path))
+      else
+        su_log("old bundle cleanup failed: " .. async_error_text(res, err, status))
       end
-    end
-    if removed > 0 then su_log("cleaned legacy update leftovers: " .. tostring(removed)) end
+    end, log)
+  end
+  local function cleanup_legacy_update_files_async()
+    Util.run_subprocess_async({ "ls", "-1", SU }, function(ok, res, err, success, status)
+      if not ok then
+        su_log("legacy update cleanup list failed: " .. async_error_text(res, err, status))
+        return
+      end
+      local raw = tostring(res and res.stdout or "")
+      local removed = 0
+      for name in raw:gmatch("[^\r\n]+") do
+        name = name:gsub("\r$", "")
+        if name ~= "" and legacy_update_leftover(name) then
+          os.remove(SU .. "/" .. name)
+          removed = removed + 1
+        end
+      end
+      su_log("cleaned legacy update leftovers: " .. tostring(removed))
+    end, log)
   end
   local function source_is_current_full(text, cb)
     if type(text) ~= "string" or text == "" or cb == "" then return false end
@@ -229,8 +242,7 @@ function M.new(env)
   -- the user just updated to.  Only the current build's own notes qualify;
   -- the dedicated dialog shows the same first three lines as the available
   -- dialog (the rest remain in the release notes / GitHub).
-  function api.whats_new()
-    local raw = read_file(SU .. "/update.json")
+  local function whats_new_from(raw)
     if not raw or raw == "" then return nil end
     local ok, info = pcall(function() return utils.parse_json(raw) end)
     if not ok or type(info) ~= "table" then return nil end
@@ -246,6 +258,16 @@ function M.new(env)
     local label = tostring(info.label or "")
     if label == "" then label = tostring(Config.APP_BUILD or "") end
     return { build = tostring(info.build), label = label, notes = notes }
+  end
+  -- AUDIT-7 U7: stage-app copies the notes into the new slot as WHATS_NEW.json.
+  -- Prefer that per-build copy so a later check (which overwrites update.json)
+  -- cannot erase the running build's notes.  Older-updater transitions have no
+  -- slot copy yet, so keep the .selfupdate/update.json fallback.
+  function api.whats_new()
+    local app = tostring(Config.APP_DIR or Config.HOME):gsub("/+$", "")
+    local own = whats_new_from(read_file(app .. "/WHATS_NEW.json"))
+    if own then return own end
+    return whats_new_from(read_file(SU .. "/update.json"))
   end
 
   local function whats_new_already_seen(cb)
@@ -551,8 +573,8 @@ function M.new(env)
     -- T4: gate3a-mpv.old is only disposable after a freshly trialled build has
     -- reached its first render. A rolled-back or untrialled start keeps it.
     if trial_match and not rolled then
-      remove_tree(Config.HOME .. "/gate3a-mpv.old")
-      cleanup_legacy_update_files()
+      cleanup_old_bundle_async(Config.HOME .. "/gate3a-mpv.old")
+      cleanup_legacy_update_files_async()
     end
     local ro = read_file(SU .. "/resume_once")
     if ro then

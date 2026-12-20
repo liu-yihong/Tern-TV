@@ -1,523 +1,56 @@
-Tern TV beta — portable install
+Tern TV — portable install and update
 
-Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
+Tern TV is a separate EmuELEC port for the XIFAN NGP45HT (RK3562, 1024x768). The old TVLive port is not touched.
+Downloads: https://github.com/liu-yihong/Tern-TV/releases (full and lean zips are built from the same build id).
 
-BUILD NAME
-  Every release is built in two variants: <build-id>-full.zip (with the
-  hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261230-uiux28-full.zip and ...-lean.zip (uiux29 published example; uiux28 is the latest published build). The build id is
-  the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
-  tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
-  overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
-  bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
-
-  UIUX30 PUBLISHED 2026-12-20T01:49:32Z (2027-01-01; release 489620297; tag
-  uiux30 = 1a357c1; build commit b095fc1; not draft/prerelease; latest; 9
-  assets = 7 uploaded + 2 auto): version 2027.01.01 / uiux30 / seq 30, min_seq
-  18, build id tern-tv-beta-20270101-uiux30. Content: About 系统 播放器 row maps
-  bundled mpv v0.42.0-UNKNOWN -> mpv v0.42.0 (custom build) (helper mpv_label
-  strips trailing -UNKNOWN, appends ' (custom build)'; other versions unchanged;
-  no-prefix normalization kept); raw provenance kept in diagnostics [关于 / 系统]
-  as 播放器原始版本: mpv v0.42.0-UNKNOWN; diagnostics 播放器 line follows custom-
-  build label. UNKNOWN comes from pinned hbiyik/mpv commit
-  a803550bc99c8992e48b7f03d76baec3370ca54c built as GitHub tarball (no .git), not
-  an error; device mpv --version confirms build Dec 18 2026, libplacebo v7.387.0,
-  FFmpeg a3fb65c. 3 new tests tests/test_mpv_custom_build_label.py + year-bump
-  test regex updates (2026->2027) -> 628 tests OK (18 skipped) = 625 + 3; 21
-  modules; tv.lua 2,400; SPDX check OK all 105 covered files; glyphs 974/974/6588.
-  Final full (300 payload files, 27,870,353 B, sha256 36f717c9…2cab) and lean (130
-  files, 4,020,021 B, sha256 c43d5857…d311) zips, tern-update.json (906 B, sha256
-  1d99eab4…9525) and SHA256SUMS (4,489 B, sha256 16cf7e05…e983; 46 lines, thirteen
-  tern-update lines, current 1d99eab4) are in release/ and verified locally
-  (--verify / --verify-update-json OK; VERSION commit=b095fc1; manifest
-  2026-12-20T01:46:59Z). Anonymous latest/download URLs/hashes, SHA256SUMS, source
-  HEAD and GitHub asset digests verified; CI green at 1a357c1: uiux30 run
-  50566974775, main run 50566972485 (both success 2026-12-20T01:49Z). Release set
-  9 assets = 7 uploaded + 2 auto; tern-update.json last. Device validation (Task-97) is PASS: the fixed uiux29 updater worked end-to-end
-  cleanly (uiux29 app/b -> uiux30 app/a; available 4020021 -> ready 新版本 uiux30
-  已就绪; NO false error/new cmp; RIGHT+A -> restart requested -> quit 75; app/a
-  uiux30 seq30 b095fc1; started updated build uiux30 (notes) 19:54:05; normal
-  立即重启 exercised; trial/resume consumed; app.zip absent); What's New dialog
-  已更新到 Tern TV 2027.01.01 (uiux30) both notes + marker + About Y -> 更新内容 ·
-  uiux30; About 系统 播放器 mpv v0.42.0 (custom build) no UNKNOWN; diagnostics
-  19,894 B has custom label + raw 播放器原始版本: mpv v0.42.0-UNKNOWN; watch/log/
-  VOLUME smoke PASS; final state restored (app/a uiux30, app/b uiux29, base18).
-  uiux29 caveat resolved going forward (historical uiux28→uiux29 caveat remains
-  history). uiux29 is previous published unchanged; uiux28 partial; uiux27 ALL
-  PASS. Live title note: corrected manually
-  to exact title after publish-script apostrophe regex miss; body updated from
-  GITHUB description. §5.2/§5.4 not requested/not implemented; §6 radio deferred
-  (radio-stations.m3u untracked); no other §5 beyond §5.1/§5.3 + earlier UX-Z
-  toast. See README What changed in uiux30, docs/uiux30-release.md,
-  docs/selfupdate.md and CHANGELOG.md.
-
-  UIUX29 PUBLISHED 2026-12-20T01:12:30Z (2026-12-31; release 489600798; tag
-  uiux29 = 8f5d383; build commit 3a052e0; not draft/prerelease; latest; 9
-  assets = 7 uploaded + 2 auto): version 2026.12.31 / uiux29 / seq 29, min_seq
-  18, build id tern-tv-beta-20261231-uiux29. Content: update staging false-error
-  fix — deploy/selfupdate.sh nested sha256sum hash stub compare (no cmp; old
-  chain passed stray ] → cmp: invalid --ignore-initial value ']');
-  src/selfupdate.lua script() success from last stdout OK line, stderr only
-  error detail; committed stage-app with benign stderr warning reaches ready;
-  real failure still error; 3 new tests test_uiux29_update_fix.py. 625 tests OK
-  (18 skipped) = 622 + 3; 21 modules; tv.lua 2,400; SPDX check OK all 104
-  covered files; glyphs 974/974/6588. Final full (299 payload files, 27,851,264
-  B, sha256 faad6bc3…f248) and lean (129 files, 4,000,941 B, sha256
-  24395051…e8e4) zips, tern-update.json (894 B, sha256 9cf5a84b…ab66) and
-  SHA256SUMS (4,198 B, sha256 4a6598ee…c3f6; 43 lines, twelve tern-update
-  lines, current 9cf5a84b) are in release/ and verified locally (--verify /
-  --verify-update-json OK; VERSION commit=3a052e0; manifest
-  2026-12-20T01:10:08Z). Anonymous latest/download URLs/hashes, SHA256SUMS,
-  source HEAD and GitHub asset digests verified; CI green at 8f5d383: uiux29 run
-  50563582236, main run 50563580257 (both success 2026-12-20T01:12Z). Release
-  set 9 assets = 7 uploaded + 2 auto; tern-update.json last. Device validation
-  (Task-92) is PASS-with-caveat: staging/recovery PASS (old uiux28 updater still
-  shows false 更新未完成 / cmp error; staging committed; recovery relaunch ->
-  started uiux29 notes); What's New/About Y/second-launch/watch/modern log/VOLUME
-  keys smoke PASS; fixed updater files (selfupdate.sh a1408590…, selfupdate.lua
-  45474dc2… match uiux29 zip) + sandbox PASS (rc0 stdout OK 44 B, stderr 0 B,
-  stub 05d8f52a→96e2a6a4, zip consumed); final state restored. Normal 立即重启
-  from old uiux28 updater not exercised; fixed updater validated by files +
-  sandbox + tests; future updates fixed; no unqualified uiux29 device PASS.
-  uiux28 is the previous published release with unchanged hashes (device
-  partial: feature checks PASS; update-UI anomaly fixed here); uiux27 ALL PASS
-  history unchanged; uiux26 historical partial. CAVEAT: uiux28→uiux29 is still
-  staged by the old uiux28 updater, so a false 更新未完成 may still appear even
-  though staging commits; next launch applies uiux29; fixed code prevents the
-  false error on later updates. Live title note: corrected manually to exact
-  title after publish-script apostrophe mismatch; body updated from GITHUB
-  description. §5.2/§5.4 not requested/not implemented; §6 radio deferred
-  (radio-stations.m3u untracked); no other §5 beyond §5.1/§5.3 + earlier UX-Z
-  toast. See README What changed in uiux29, docs/uiux29-release.md,
-  docs/selfupdate.md and CHANGELOG.md.
-
-  UIUX28 PUBLISHED 2026-12-20T00:50:16Z (2026-12-30; release 489588807; tag
-  uiux28 = 7339e91; build commit 82999e3; not draft/prerelease; latest; 9
-  assets = 7 uploaded + 2 auto): version 2026.12.30 / uiux28 / seq 28, min_seq
-  18, build id tern-tv-beta-20261230-uiux28. Content: modern log scroll fix
-  (U.window clamps positive focus only; modern log focus=0 keeps top;
-  UP/DOWN/L1/R1; retro unchanged); VOLUME_UP/VOLUME_DOWN in Config.ALL_KEYS (21
-  keys) forced bindings, routed globally to Volume.volume_key (chord-aware +5/-5
-  as R2/L2; no unbound warnings in log); §5.1 What's New (notes_zh dialog after
-  update, once per build via .selfupdate/whats_new_seen; plain toast when no
-  notes; About 查看更新内容：Y re-show; resume deferred until notes closed);
-  §5.3 7-day watch stats (watch_time.txt history=YYYY-MM-DD=seconds prior 0..6
-  days ascending, prune 7 dates, old-date migration, midnight split; About
-  观看: 今天 … · 本周 …). 622 tests OK (18 skipped) = 584 + 38 new; 21 modules;
-  tv.lua 2,400; SPDX check OK all 103 covered files; glyphs 974/974/6588.
-  Final full (298 payload files, 27,835,753 B, sha256 d82b74b5…708e) and lean
-  (128 files, 3,985,441 B, sha256 84e2a9d0…b220), tern-update.json (919 B, sha256
-  f8ab428d…3eaf) and SHA256SUMS (3,906 B, sha256 5aa3527d…4a94; 40 lines, eleven
-  tern-update lines, current f8ab428d) are in release/ and verified locally
-  (--verify / --verify-update-json OK; VERSION commit=82999e3; manifest
-  2026-12-20T00:47:27Z). Anonymous latest/download URLs/hashes, SHA256SUMS,
-  source HEAD and GitHub asset digests verified; CI green at 7339e91: uiux28 run
-  50561520531, main run 50561517907 (both success 2026-12-20T00:50Z). Release
-  set 9 assets = 7 uploaded + 2 auto; tern-update.json last. Device validation
-  (Task-88) is partial: feature checks PASS (What's New, watch stats, modern log
-  scroll, VOLUME keys, retro mono); update-UI anomaly fixed in uiux29 (hash stub
-  compare + stdout-OK parser; normal 立即重启 not exercised); no full uiux28
-  update PASS claimed. uiux27 is the previous published release with device ALL
-  PASS (Task-80); uiux26 historical partial. §5.2/§5.4 not requested/not implemented;
-  §6 radio deferred (radio-stations.m3u untracked); no other §5 beyond §5.1/
-  §5.3 + earlier UX-Z toast. See README What changed in uiux28,
-  docs/uiux28-release.md, docs/audit6-remediation.md, docs/selfupdate.md and
-  CHANGELOG.md.
-
-  UIUX27 PUBLISHED 2026-12-19T22:18:06Z (2026-12-29; release 489497627; tag
-  uiux27 = be0aa25; build commit 05fe3f8; not draft/prerelease; latest; 9
-  assets = 7 uploaded + 2 auto): version 2026.12.29 / uiux27 / seq 27, min_seq
-  18, build id tern-tv-beta-20261229-uiux27. Content: T4/T5 boot migration for
-  old-updater transitions — after matching trial success clean legacy .selfupdate
-  app.zip/full.zip/.part leftovers; on full editions promote current
-  SOURCE-full.txt to SOURCE.txt; lean skip. Fixes uiux26 device T4 cleanup FAIL
-  (app.zip remains) and T5 SOURCE FAIL (SOURCE.txt old uiux18) caused by old
-  uiux25 updater. 584 tests OK (18 skipped) = 576 + 8 migration tests; tv.lua
-  2,400 lines; 21 modules; SPDX check OK — all 100 covered files; glyphs
-  974/974/6588. Final full (297 payload files, 27,813,308 B, sha256
-  9d2b108d…771a) and lean (127 files, 3,963,003 B, sha256 29954b0a…c065) zips,
-  tern-update.json (907 B, sha256 18722f0d…1821) and SHA256SUMS (3,616 B,
-  sha256 d976f908…6545; 37 lines, ten tern-update lines, current 18722f0d) are
-  in release/ and verified locally (--verify / --verify-update-json OK; VERSION
-  commit=05fe3f8). Anonymous latest/download URLs/hashes, SHA256SUMS, source
-  HEAD and GitHub asset digests verified; CI green at be0aa25: uiux27 run
-  50546897038, main run 50546895021 (both success 2026-12-19T22:18Z). Release
-  set 9 assets = 7 uploaded + 2 auto; tern-update.json last. Device validation
-  (Task-80, verification/uiux27-update-20261219/report.md) ALL PASS: old-updater
-  uiux25→uiux27 update PASS; T4 cleanup PASS (cleaned legacy update leftovers: 1;
-  app.zip absent; no parts/full/old); T5 SOURCE promotion PASS (promoted
-  SOURCE-full.txt for tern-tv-beta-20261229-uiux27; app/b/SOURCE.txt +
-  SOURCE-full.txt = uiux27 full; viewer uiux27 full; base SOURCE uiux18);
-  T1 mono/T3/T7/UX-W/UX-Z spot PASS; final state restored (five hashes OK;
-  watch 174 s; ES active brightness 204; no processes). uiux26 remains previous
-  published release with historical partial record (T4/T5 FAIL — fixed here);
-  no full uiux26 device PASS; uiux26 hashes unchanged.
-  §6 Beyond IPTV/radio deferred (no radio source; radio-stations.m3u
-  untracked/not committed); §5 new functions not implemented except UX-Z
-  rollback toast. See README What changed in uiux27, docs/uiux27-release.md,
-  docs/audit6-remediation.md and CHANGELOG.md.
-
-  UIUX26 PUBLISHED 2026-12-19T21:53:49Z (release 489481455; tag uiux26 = 0af5f3c; build
-  commit 3d95d9a; not draft/prerelease; latest; 9 assets = 7 uploaded + 2 auto):
-  version 2026.12.28 / uiux26 / seq 26, min_seq 18, build id
-  tern-tv-beta-20261228-uiux26. Content: AUDIT-6 remediation T1–T7, UX-W–Z, hygiene:
-  goodbye animation; commit-last updater; diagnostics URL scheme+host+port+ext;
-  update zip/part/old-bundle cleanup; SOURCE-full.txt + full SOURCE sync; auto-check
-  on list return; R2 keeps About open; mute badge/credits/mascot/copy fixes; statvfs
-  FFI + fixed df fallback; sound cache prune; capture=false; watch-time midnight
-  split implemented. 576 tests OK (18 skipped); tv.lua 2,400 lines; 21 modules;
-  SPDX check OK — all 100 covered files; glyphs 974/974/6588. Full 296 payload
-  files / 27,796,979 B / sha256 7f4bd6ab…a23b; lean 126 / 3,946,669 B /
-  c1fabb59…bc51; tern-update.json 986 B / 1f06b3c7…5009; SHA256SUMS 3,325 B /
-  64652d9a…ef41 (34 lines; nine tern-update lines; current 1f06b3c7). Anonymous
-  latest/download URLs/hashes, SHA256SUMS, source HEAD and GitHub asset digests
-  verified; CI green at 0af5f3c: uiux26 run 50544459491, main run 50544457082 (both
-  success 2026-12-19T21:53Z); ef43812 run 50544074550 also success. Rebuild history:
-  initial 82db13e build failed Linux CI on T5; fixed ef43812; rebuilt from snapshot
-  3d95d9a; old release 489476167 removed. uiux26 device validation (Task-75) is partial:
-  update PASS; T1/T3/T7/UX-W/UX-Z PASS; T4 cleanup FAIL (app.zip remains) and
-  T5 SOURCE FAIL (SOURCE.txt old uiux18) — both fixed in uiux27 boot migration;
-  no full uiux26 device PASS is claimed. uiux25 is the previous
-  published release. §6 Beyond IPTV/radio deferred (no radio source;
-  radio-stations.m3u untracked/not committed); §5 new functions not implemented
-  except UX-Z rollback toast. See README What changed in uiux26,
-  docs/uiux26-release.md, docs/audit6-remediation.md and CHANGELOG.md.
-
-  UIUX25 PUBLISHED 2026-12-19T18:46:04Z (release 489350496; tag uiux25 = 57f167f;
-  build commit e52555f; not draft/prerelease; latest; 9 assets = 7 uploaded + 2
-  auto): version 2026.12.27 / uiux25 / seq 25, min_seq 18, build id
-  tern-tv-beta-20261227-uiux25. Content: quit-sound skip-abort fix only —
-  non-detached (detach=false); on_done sets g.sound_done; goodbye waits at
-  GOODBYE_MS (cap +600 ms) for on_done; any-key/error abort kills the child;
-  tests/docs + uiux24 device-record correction. 510 tests OK (13 skipped);
-  test_uiux21_boot.py 19 OK; tv.lua 2,400 lines; 21 modules; SPDX 96/74; glyphs
-  974/974/6588. Full 293 payload files / 27,770,398 B / sha256 87f98f36…bf10;
-  lean 123 / 3,919,989 B / 68572097…f99a; tern-update.json 897 B / 13590e5f…1302;
-  SHA256SUMS 3,034 B / e0c4fe11…698d (31 lines; eight tern-update lines; current
-  13590e5f). Anonymous latest/download URLs/hashes, SHA256SUMS, source HEAD and
-  GitHub asset digests verified; CI green at 57f167f: uiux25 run 50525533938,
-  main run 50525530820 (both success 2026-12-19T18:46Z). Device validation PASS
-  (Task-65): update PASS; any-key skip abort PASS (SND=0 c+0.56 s; all gone
-  c+1.03 s vs old c+1.47 s); natural hold PASS (SND ends c+1.48 s; all gone
-  c+1.96 s; timing note); boot sound spot PASS; state restored. uiux24 is the
-  previous published release. These post-release docs
-  edits are a follow-up commit; no CI run for them is claimed. See README What
-  changed in uiux25, docs/uiux25-release.md, release/README.md and CHANGELOG.md.
-
-  UIUX24 PUBLISHED 2026-12-19T18:27:25Z (release 489337326; tag uiux24 = 6f02ff9;
-  build commit 3802f6c; not draft/prerelease; previous published; 9 assets = 7
-  uploaded + 2 auto): version 2026.12.26 / uiux24 / seq 24, min_seq 18, build id
-  tern-tv-beta-20261226-uiux24. Content = quit-sound natural-tail change 605ff98
-  plus version/docs. CORRECTED (Task-61): old uiux23 natural also full (no
-  before/after difference demonstrated); any-key skip abort FAILED on uiux24
-  (detach=true + abort_async_command does not kill the child; full clip played)
-  — known defect fixed in uiux25 published; Task-54 cut-at-1.0 s and
-  skip-abort claims wrong. 510 tests OK (13 skipped); tv.lua 2,400 lines; 21
-  modules; SPDX 96/74; glyphs 974/974/6588. Full 292 payload files / 27,758,484 B /
-  sha256 7edb03c1…97cf; lean 122 / 3,908,064 B / 41fba23b…e7d8; tern-update.json
-  867 B / 9caa27ef…0585; SHA256SUMS 2,743 B / 53666e41…6c2c (28 lines; seven
-  tern-update lines; current 9caa27ef). Anonymous latest/download URLs/hashes,
-  SHA256SUMS, source HEAD and GitHub asset digests verified; CI green at 6f02ff9:
-  uiux24 run 50523578190, main run 50523576530 (both success). Device record
-  (Task-61): update PASS; natural tail PASS; any-key skip FAIL (known defect,
-  fixed in uiux25 published); old uiux23 natural also full; Task-54
-  cut/skip claims corrected. uiux23 is the previous published release. These
-  post-release docs edits are a follow-up commit; no CI run for them is claimed.
-  See README What changed in uiux24, docs/uiux24-release.md, release/README.md
-  and CHANGELOG.md.
-
-  UIUX23 PUBLISHED 2026-12-19T17:06:27Z (release 489277089; tag uiux23 = 8f28200;
-  build commit 45d7970; not draft/prerelease; latest; 9 assets = 7 uploaded +
-  2 auto; tern-update.json last): final full (290 payload files, 27,737,640 B,
-  sha256 43161e49…8220) and lean (120 files, 3,887,230 B, sha256 58aad802…f7d7)
-  zips, tern-update.json (897 B, sha256 51b1eba6…15bf) and SHA256SUMS (2,452 B,
-  sha256 916b215c…a293; six tern-update lines, current 51b1eba6) are in
-  release/ and verified locally (--verify / --verify-update-json OK). Anonymous
-  latest/download URLs/hashes, source HEAD and GitHub asset digests verified;
-  GitHub Actions Tests green at 8f28200 (uiux23 run 50515080450, main run
-  50515078438; both success 2026-12-19T17:06Z). Fixes the 8 uiux21/uiux22 device
-  defects and the two uiux22 FAIL follow-ups: battery row missing (per-node
-  type=Battery read; legacy fallback; 95% · 未充电 test) and SOURCE still
-  Variant: lean (About.license_text runtime fallback to HOME/SOURCE.txt when
-  edition full and HOME variant full; selfupdate.sh full-copy retained). 510
-  tests OK (13 skipped); tv.lua 2,400 lines; 21 modules; SPDX 96/74; glyphs
-  974/974/6588. Device validation PASS (2026-12-19): real uiux22→uiux23 update PASS;
-  battery 91% · 未充电 PASS; SOURCE Variant: full PASS; all spot regressions PASS.
-  uiux22 (seq 22) is the previous published
-  release. Evidence: verification/uiux22-update-20261219/report.md; see README
-  What changed in uiux23, docs/uiux23-release.md and CHANGELOG.md.
-
-  UIUX22 PUBLISHED 2026-12-19T16:47:05Z (release 489262205; tag uiux22 = 84237a0;
-  build commit b5d5eeb; not draft/prerelease; latest; 9 assets = 7 uploaded +
-  2 auto; tern-update.json last): final full (289 payload files, 27,726,062 B,
-  sha256 e83445ad…5b11) and lean (119 files, 3,875,652 B, sha256 384aa409…1834)
-  zips, tern-update.json (990 B, sha256 3df7e05e…4ad5) and SHA256SUMS (2,161 B,
-  sha256 765c83ad…b349; five tern-update lines, current 3df7e05e) are in
-  release/ and verified locally (--verify / --verify-update-json OK). Anonymous
-  latest/download URLs/hashes, source HEAD and GitHub asset digests verified;
-  GitHub Actions Tests green at 84237a0 (uiux22 run 50513069458, main run
-  50513068558; both success 2026-12-19T16:47Z). Fixes the 8 uiux21 device
-  defects (diagnostics source/short toast, battery filter, player prefix,
-  appearance overlap, LICENSE wrap, SOURCE under 完整版, session uptime); plus
-  About credits lag and committed launch-about-mute/ reference mockups (48 files;
-  README/SPDX; not shipped). 510 tests OK (13 skipped); tv.lua 2,400 lines;
-  21 modules; SPDX 96/74; glyphs 974/974/6588. Device validation (2026-12-19): real uiux21→uiux22 update PASS;
-  defect checks 6 PASS / 2 FAIL (battery row missing; SOURCE Variant: lean);
-  fixed in uiux23. uiux21
-  (seq 21) is the previous published release. Evidence:
-  verification/uiux21-update-20261219/report.md and
-  verification/launch-about-mute-20261219/report.md; see README What changed
-  in uiux22, docs/uiux22-release.md and CHANGELOG.md.
-
-  UIUX21 PUBLISHED 2026-12-19T08:18:01Z (release 488903738; tag uiux21 = a9a75e6;
-  build commit 37dde08; not draft/prerelease; latest; 9 assets = 7 uploaded +
-  2 auto): this tree implements LAUNCH-ABOUT-MUTE — L2+R2 mute chord/OSD/
-  badge/hints, five-theme boot animations (speed/frequency, TERN_SPLASH_MS=0/
-  simple fallback), on-device boot/quit sounds default off, four-tab About
-  (概览/系统/许可/致谢: QR, LICENSE/SOURCE viewer, diagnostics, credits,
-  replay), quit dialog/goodbye and settings migration (启动画面/开机动画速度/
-  开机动画频率/退出动画/开关机音效). Final full (289 payload files, 27,715,864 B,
-  sha256 f51534df…0781) and lean (119 files, 3,865,459 B, sha256 b0676573…ff9b)
-  zips, tern-update.json (1,011 B, sha256 98519f17…c6ef) and SHA256SUMS
-  (1,870 B, sha256 8302e5a2…84c7) are in release/ and verified locally
-  (--verify / --verify-update-json OK). Anonymous latest/download URLs/hashes,
-  source HEAD and GitHub asset digests verified; GitHub Actions Tests green at
-  a9a75e6 (uiux21 run 50464412263, main run 50464409817; both success
-  2026-12-19T08:18Z). Real uiux20→uiux21 update PASS + feature smoke PASS (2026-12-19); defects open at uiux21 release are recorded in `docs/uiux21-release.md` (fixed in uiux22); uiux21 was not claimed fully polished. Rebuild history: first build commit 28683bc/
-  tag b52a8ae had empty src/volume.lua; Linux CI failed; fixed in 37dde08 and
-  rebuilt at a9a75e6; old release deleted before any device install. uiux20
-  (seq 20) is the previous published release. Design guide: LAUNCH-ABOUT-MUTE.md;
-  notes: release/tern-tv-beta-20261223-uiux21.release-notes.md; record:
-  docs/uiux21-release.md.
-
-ZIP LAYOUT
-  ports/tern-tv/            app code, fonts, licences, fonts.conf, tern.gptk,
-                            fallback.conf, update_sources.sh, THIRD_PARTY.md,
-                            VERSION, run.sh, selfupdate.sh (in-app update, uiux18+)
-  ports/tern-tv/VERSION     generated per build: build=<requested id>, seq=21,
-                            version=2026.12.23, label=uiux21, commit=<git/TERN_COMMIT>
-                            (uiux20 was seq=20 / 2026.12.22 / uiux20; uiux19 was seq=19 / 2026.12.21 / uiux19;
-                            uiux18 was seq=18 / 2026.12.20 / uiux18)
-  ports/tern-tv/run.sh      slot-aware real launcher (from deploy/tern-tv.sh)
-  ports/tern-tv/selfupdate.sh  update download/verify/stage CLI (check|fetch|
-                            stage-app|stage-bundle); used by selfupdate.lua
-  ports/tern-tv/gate3a-mpv/ full variant only: hardware-decode bundle
-                            (mpv/FFmpeg/libs; SDL2 is NOT bundled; test samples
-                            and run_mpv_probe.sh are NOT shipped). The lean
-                            variant has no gate3a-mpv/ path at all and also
-                            omits the bundle-only licence texts (MPP-*,
-                            libdrm-*, libdisplay-info-*); fonts licences,
-                            GPL-2.0.txt, LICENSE and SOURCE.txt stay in both.
-  ports_scripts/tern-tv.sh  STUB launcher (copy with chmod 755): picks the newest
-                            usable copy (base, app/a, app/b), handles trial/bad
-                            and rc=75 restarts; do not replace it with run.sh
-  ports_scripts/images/tern-tv.png  icon
-  gamelist-entry.xml        snippet for ports_scripts/gamelist.xml
-  docs/                     project docs
-  THIRD_PARTY.md            third-party notices, source pins and patches
-                            (also at ports/tern-tv/THIRD_PARTY.md)
-  manifest.json / manifest.sha256
-    Every payload file is listed with size + sha256; manifest.json records
-    "build": "<build-id>" and "variant": "full"|"lean". Verify a zip on a PC
-    with `python tools/build_release.py --verify release/<id>-full.zip` (or
-    ...-lean.zip); the verifier infers the variant from the manifest (or the
-    -full/-lean suffix), checks VERSION/run.sh/selfupdate.sh for uiux18+ zips,
-    and fails a lean zip containing gate3a-mpv/, a full zip without the bundle,
-    or a manifest without a valid variant. Pre-uiux18 zips (no VERSION/new
-    launchers) still verify through the legacy layout. Each zip has its own
-    sidecar <name>.zip.sha256 next to it.
-
-FULL / LEAN VARIANTS
-  full  includes ports/tern-tv/gate3a-mpv/ and enables 硬件解码（实验）.
-  lean  has no hardware-decode bundle; the 硬件解码（实验） row is dimmed with
-        value 不可用 and the app reports 精简版 in 关于.
-  换成精简版：删除 ports/tern-tv/gate3a-mpv/ 文件夹。
-  (Unzipping lean over a full install leaves gate3a-mpv/ in place, and the app
-  goes by that folder, not the zip. Unzip a full zip again to restore it; the
-  saved hardware-decode choice was left untouched while lean was installed.)
-
-INSTALL ON NGP45HT (SD card or SSH)
+INSTALL
   1. Back up /storage/roms/ports_scripts/gamelist.xml.
-  2. Extract this zip into /storage/roms (merge the existing ports and ports_scripts directories).
+  2. Extract the zip into /storage/roms (merge the existing ports/ and ports_scripts/ directories).
   3. chmod 755 /storage/roms/ports_scripts/tern-tv.sh
-  4. If gamelist.xml has no ./tern-tv.sh entry: stop emustation, insert the
-     <game> block from gamelist-entry.xml before </gameList>, start emustation.
-     (The installed unit already has this entry; only a clean install needs it.)
+  4. If gamelist.xml has no ./tern-tv.sh entry: stop EmulationStation, insert the
+     <game> block from gamelist-entry.xml before </gameList>, then restart EmulationStation.
+     (An already installed unit has this entry; only a clean install needs it.)
   5. Start Ports -> Tern TV.
+  The zip contains ports/, ports_scripts/, gamelist-entry.xml and a short README.
+  Build ids look like tern-tv-beta-YYYYMMDD-<label>-full.zip / -lean.zip.
 
-STATE FILES live in /storage/roms/ports/tern-tv:
-  settings.txt goodlines.txt favorites.txt recents.txt resume.txt tern.log launcher.log
-  (settings.txt: theme, timeout, goodlines, show_numbers, row_mode, volume, source, hwdec).
-  State files are not in the zip and are not overwritten by install/extract.
-  Updater scratch is /storage/roms/TV/.update.<pid>/ (removed on success, cancel
-  or TERM; any failed download leaves the existing target file untouched).
+FULL vs LEAN
+  full  includes ports/tern-tv/gate3a-mpv/ and enables 硬件解码（实验）.
+  lean  has no hardware-decode bundle; the row shows 不可用 and About says 精简版.
+  换成精简版：删除 ports/tern-tv/gate3a-mpv/ 文件夹。
+  (Unzipping lean over full leaves gate3a-mpv/ in place; the app goes by that folder.
+  Unzip a full zip again to restore it; the saved hardware-decode choice is untouched.)
+  Builders: python tools/build_release.py --variant full  (or lean; default both).
 
-LAUNCHER (stub ports_scripts/tern-tv.sh; real loop ports/tern-tv/run.sh from deploy/tern-tv.sh)
-  - uiux18 slot support: the stub runs the highest seq copy among base ($GAMEDIR),
-    app/a and app/b (skipping app/bad) with TERN_GAMEDIR/TERN_HOME/TERN_APP_DIR.
-    run.sh uses APP_DIR=${TERN_APP_DIR:-$GAMEDIR} for src/tv.lua, fallback.conf,
-    tern.gptk and a per-run /tmp/tern-fonts.conf; state stays in GAMEDIR.
-    TERN_BUNDLE_ID = first 12 hex of sha256($GAMEDIR/gate3a-mpv/SHA256SUMS).
-    mpv exit rc=75 exits run.sh 75 (soft restart, before crash/fallback handling).
-  - gptokeyb supervisor: exponential backoff instead of a tight 0.3 s loop —
-    0.3s, 0.6s, 1.2s, ... capped at 30s, reset to 0.3s after a run that stayed
-    up >= 10s (F20).
-  - gptokeyb is not shipped. The launcher prefers PortMaster's
-    /roms/ports/PortMaster/gptokeyb, then /storage/roms/ports/PortMaster/gptokeyb,
-    then a user-supplied $GAMEDIR/bin/gptokeyb, then the firmware
-    /usr/bin/gptokeyb (logged with a WARN that BACK may crash it). The chosen
-    path is logged as gptokeyb_bin=....
-  - TERN_HWDEC_BUNDLE=1/0 is always exported according to whether
-    gate3a-mpv/bin/mpv exists and logged as TERN_HWDEC_BUNDLE=...; hardware
-    decode is still used only when requested and the bundle is present.
-  - mpv arguments now include:
-      --network-timeout=15                          (F2; default was 60)
-      --input-conf="$APP_DIR/fallback.conf"         (F3; fallback.conf has `q quit`; APP_DIR=slot)
-      --demuxer-max-bytes=32MiB --demuxer-max-back-bytes=0   (F12)
-    fallback.conf only acts when tv.lua failed before binding keys; its `q`
-    (START) does not affect a healthy UI because the Lua bindings win.
-  - The 3/min mpv restart cap and stock /usr/bin/mpv --hwdec=no fallback are unchanged.
+UPDATE (uiux18 and newer)
+  设置 -> 维护 -> 检查新版本 / 自动检查新版本 / 回退到上一版本, or press A on About.
+  The check reads https://github.com/liu-yihong/Tern-TV/releases/latest/download/tern-update.json.
+  A downloads; B cancels during download. When ready choose 下次启动时 or 立即重启.
+  Restart skips the splash and reopens the playing channel. Auto checks run 15 s after
+  boot, at most once per 24 h, only while idle, and never show a dialog.
+  uiux17 and older need one manual zip install; later releases update from the app.
+  If an older build shows a false '更新未完成' warning, let the download finish
+  and restart Tern TV; the new version is already installed.
 
-IN-APP UPDATES (uiux18+; docs/selfupdate.md)
-  - Where: 设置 → 维护 → 检查新版本 / 自动检查新版本 / 回退到上一版本 (the last
-    only when an older usable copy exists), or About → A. The check reads
-    https://github.com/liu-yihong/Tern-TV/releases/latest/download/tern-update.json.
-    The dialog shows notes + download size; A downloads, B cancels during
-    download; when ready choose 下次启动时 or 立即重启. Restart skips the splash
-    and reopens the playing channel. Automatic checks run 15 s after boot, at
-    most once per 24 h, only while idle, and never show a dialog.
-  - About (uiux19+): A checks in place without leaving About — hint row
-    正在检查新版本… -> 已是最新版本 · uiux20, or 有新版本 uiux20 · 按 A 查看;
-    available/ready/downloading/error dialogs close back to About; B still
-    leaves About. 设置 → 维护 behaviour is unchanged.
-  - Cross-version resume (uiux20 fix): the previous build writes its own
-    full build id into .selfupdate/resume_once; on_started now accepts it
-    when build==current OR app/trial matched the current build (then removed),
-    so a freshly trialled copy shows the update toast/resumes; a stray old
-    marker without a matching trial is still ignored. Found by the real
-    uiux18→uiux19 rehearsal; verified fixed by the real uiux19→uiux20
-    device update PASS (evidence verification/uiux20-update-20261219/report.md).
-  - Layout after the first update: base = ports/tern-tv (manual install);
-    app/a and app/b hold complete app copies (no gate3a-mpv); gate3a-mpv is
-    shared in base. State/settings/logs stay in ports/tern-tv. Trial: the stub
-    tries a new build; two failed starts mark it bad and run the previous copy
-    (toast 新版本启动失败，已恢复到 …). 回退到上一版本 marks the running build
-    bad and soft-restarts. Manual downgrade: remove ports/tern-tv/app/.
-  - First self-updating release: uiux18 (min_seq=18); uiux19 is seq 19 and
-    uiux20 is seq 20, both with min_seq still 18. uiux17 and older need one
-    manual zip install; later releases update from the app. To test a prerelease, set TERN_UPDATE_URL to
-    its tern-update.json URL.
-  - Release asset set (uiux18; same for published uiux19 and uiux20 — both have
-    final hashes in their release notes/SHA256SUMS): full zip, full .sha256, lean zip, lean .sha256,
-    SHA256SUMS, the reused old-name source archive
-    (tern-tv-beta-20261218-uiux16-source.tar), and tern-update.json = 7
-    uploaded + 2 auto source archives = 9 assets. Upload tern-update.json last
-    while the release is a draft, then publish --draft=false --latest; verify
-    anonymous latest/download URLs and hashes. The lean zip is the app update
-    for all editions; a full edition also fetches the full zip only when the
-    JSON bundle_id (e02791f8e6bf for the unchanged bundle) differs from
-    TERN_BUNDLE_ID. No signed JSON/mirrors/lean bundle download yet (phase 3).
-  - SOURCE.txt lists run.sh and selfupdate.sh with the other own-code files; the
-    source archive licence/source fields are unchanged in uiux18/uiux19/uiux20
-    (same old-name uiux16 source archive).
-GAMEPAD (deploy/tern.gptk)
-  - D-pad up/down/left/right each have the extra `= repeat` line, so holding
-    the D-pad repeats (gptokeyb defaults: 500 ms delay, 60 ms interval; U1).
-    All existing button mappings are kept. Analog sticks now emit dedicated
-    keys i=up, k=down, j=left, m=right instead of the arrow keys (↑/↓ zap
-    during playback, so sticks must not share arrows); tv.lua handles i/k/j/m
-    and ignores them during playback. They deliberately have no `= repeat`:
-    a held or drifting stick yields one step per deflection, not a stream.
+ROLLBACK
+  In-app: 设置 -> 维护 -> 回退到上一版本 (shown when an older usable copy exists).
+  A new build that fails to start twice is marked bad; the previous copy runs instead.
+  Manual: reinstall a previous zip; remove ports/tern-tv/app/ to return to the base install.
+  Keep the previous zip and a backup of your state before updating.
 
-SOURCE UPDATER (deploy/update_sources.sh)
-  Usage: sh update_sources.sh [progress_file] [cancel_file] [pid_file]
-  Positional args override the env vars TERN_UPDATE_PROGRESS_FILE,
-  TERN_UPDATE_CANCEL_FILE and TERN_UPDATE_PID_FILE; an explicit empty positional
-  arg disables that channel.
-  - stdout stays: OK <name> <bytes> bytes / FAIL <name> <reason> (kept existing);
-    normal end prints SUMMARY ok=N fail=M and exits with the fail count (0..8);
-    setup failure prints FAIL setup ... + SUMMARY ok=0 fail=8 and exits 8.
-  - progress_file is truncated at start, then appended:
-        PROGRESS 0 8 starting
-        PROGRESS i 8 <name>          (before source i starts)
-        PROGRESS i 8 <name> ok|fail  (after its result line)
-  - cancel_file: existence cancels (content ignored). Checked before going
-    online, before each source, after each download and every ~0.2 s while
-    curl/wget runs (the in-flight downloader is killed). Result: prints
-    CANCELLED ok=N fail=M (no SUMMARY), removes temp + PID file, leaves all
-    targets untouched, exits 130. The caller creates the cancel file and must
-    remove a stale copy before a new run (a stale file cancels immediately).
-  - pid_file: contains the updater shell PID. kill -TERM <pid> aborts via the
-    same cleanup path (CANCELLED line, exit 130). SIGKILL cannot be trapped, so
-    prefer cancel_file; the PID file is removed on normal and cancelled exits.
-  - F9 download rule: curl first; wget ONLY if curl exits non-zero; any non-zero
-    exit from the command actually used rejects the download (FAIL ... download
-    failed (curl rc=..., wget rc=...)) and keeps the existing target. Size
-    (>=300 B), HTML/error-page and >=10 URL checks still apply, then chmod 644
-    and atomic mv from /storage/roms/TV/.update.<pid>/ to the target.
+WHERE SETTINGS AND STATE LIVE
+  /storage/roms/ports/tern-tv/  settings.txt, goodlines.txt, favorites.txt, recents.txt,
+  resume.txt, tern.log, launcher.log. settings.txt holds theme, timeout, goodlines,
+  show_numbers, row_mode, volume, source and hwdec. State files are not in the zip
+  and are not overwritten by install or update.
+  Update scratch: /storage/roms/TV/.update.<pid>/ (removed on success, cancel or TERM).
+  App copies: base = ports/tern-tv; app/a and app/b hold complete app copies; the
+  hardware-decode bundle is shared in base. State, settings and logs stay in base.
 
-FONTS / LICENCES: own copies under ports/tern-tv/fonts and ports/tern-tv/licenses
-  (LiberationSans OFL-1.1; DroidSansFallback Apache-2.0; Unifont OFL-1.1;
-  Fusion Pixel OFL-1.1). THIRD_PARTY.md covers gptokeyb (not shipped; the
-  launcher uses PortMaster's copy or the firmware fallback), the private
-  mpv/FFmpeg bundle (source pins, both local patches, licence texts), fonts
-  and other components. Read its §2.6 licence-text coverage gaps before wider
-  redistribution. GPL-2.0.txt is ports/tern-tv/licenses/GPL-2.0.txt and ships
-  in both variants; LICENSE and SOURCE.txt ship in both.
+LICENCE
+  Tern TV is GPL-3.0-or-later. See ports/tern-tv/LICENSE and THIRD_PARTY.md in the
+  zip; full runtime licence texts are in ports/tern-tv/gate3a-mpv/licenses/.
+  Source availability: SOURCE.txt and SOURCE-full.txt in ports/tern-tv, plus the reused
+  source archive on GitHub Releases.
 
-DEV DEPLOY (same machine, existing work/tv_migration/bin/dev.py):
-  $env:TV_SSH_PW='<device password>'
-  python tern-tv/tools/deploy_to_device.py
-  (uploads src/fonts/launcher; does not overwrite state files; restarts emustation)
-  Note: deploy_to_device.py uploads src/, all fonts/licences (including
-  GPL-2.0.txt), fallback.conf, THIRD_PARTY.md, the stub (ports_scripts/
-  tern-tv.sh), run.sh and selfupdate.sh. It does not touch app/ slots or the
-  optional gate3a-mpv bundle; take that from the release zip for a fresh dev
-  install (it is already present on the existing unit). A dev deploy has no
-  VERSION; the stub then runs the base as legacy.
-
-BUILD ON A PC
-  python tools/build_release.py --dry-run      # validate payload, show id/path
-  python tools/build_release.py                # both variants, UTC-timestamp id
-  python tools/build_release.py --variant full # or lean, or both (default)
-  python tools/build_release.py --build-id ID  # or TERN_BUILD_ID=ID; refuses to overwrite ID
-  python tools/build_release.py --build-id ID --update-json  # + release/tern-update.json
-  python tools/build_release.py --verify release/<id>-full.zip
-  python tools/build_release.py --verify-update-json release/tern-update.json [--previous-update-json OLD]
-  Writes <requested>-full.zip and/or <requested>-lean.zip (manifest "build" is
-  the requested id, plus "variant"), each with its own .zip.sha256 sidecar.
-  Both zips contain a generated ports/tern-tv/VERSION (build=requested id,
-  seq/version/label from src/config.lua, commit=TERN_COMMIT or git short HEAD)
-  and map deploy/stub.sh -> ports_scripts/tern-tv.sh, deploy/tern-tv.sh ->
-  ports/tern-tv/run.sh, deploy/selfupdate.sh -> ports/tern-tv/selfupdate.sh.
-  --update-json is opt-in and needs both final zips + sidecars: it writes
-  tern-update.json (schema 1, seq=20 for uiux20, min_seq=18, UTC published, notes_zh,
-  bundle_id from the FILTERED shipped gate3a/SHA256SUMS = e02791f8e6bf,
-  tag-pinned lean/full URLs, real sizes/sha256). --verify checks VERSION and
-  the new required files and still accepts pre-uiux18 legacy zips;
-  --no-config-check / --previous-update-json parameterise config/seq checks.
-  Excludes gate3a-mpv/samples, gate3a-mpv/run_mpv_probe.sh and other test
-  videos/probe scripts; filters gate3a-mpv/SHA256SUMS to the shipped files.
-  gptokeyb is not shipped in either variant.
-  SOURCE.txt is filled per artifact: {BUILD_ID}, {VARIANT} and
-  {GPL_COMPONENTS} (variant-specific); TERN_SOURCE_URL, TERN_SOURCE_SHA256
-  and TERN_CONTACT override the honest "not provided yet" default text.
-  Any placeholder left unfilled fails the build. Final uiux19 asset hashes are
-  in the release notes and release/SHA256SUMS (uiux19 is PUBLISHED
-  2026-12-19T06:47:46Z, tag uiux19 = 8391504); uiux20 is PUBLISHED
-  2026-12-19T07:09:38Z (tag uiux20 = a52f332), with final hashes in its release
-  notes and SHA256SUMS. Historical uiux18 hashes stay in the old
-  release notes/SHA256SUMS entries.
-
-OPTIONAL HARDWARE DECODE (default OFF)
- 设置 → 播放 → 硬件解码（实验） → 开, then restart Tern TV. The help line below
-  the list names the decoder currently in use after the restart.
-  The default is 关. The private mpv bundle is included at
-  ports/tern-tv/gate3a-mpv/ (device SDL 2.28.5 is used; no bundled SDL).
-  If the bundle is missing or the private mpv exits non-zero, the launcher
-  automatically falls back to stock /usr/bin/mpv --hwdec=no.
-  The lean zip has no bundle: the row is dimmed as 不可用 and ←/→ shows
-  精简版不支持硬件解码 without changing the saved setting; installing a full
-  zip later restores the previous choice. 关于 shows 完整版 / 精简版.
-  Rollback: set the option to 关 and restart; or reinstall a previous full zip
-  (setting the option off is enough; no state loss).
+More: README.md in the zip; docs/ and full history on https://github.com/liu-yihong/Tern-TV.

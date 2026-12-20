@@ -36,6 +36,14 @@ def _new_bundle_boot(case, **kwargs):
                      env={"TERN_HWDEC_BUNDLE": "1", "TERN_BUNDLE_ID": "bundle-old-0000"}, **kwargs)
 
 
+def _call_index(h, prefix):
+    for i, c in enumerate(h.async_calls):
+        argv = c["args"].get("args") or []
+        if list(argv[:len(prefix)]) == list(prefix):
+            return i
+    return None
+
+
 class TestAudit6T2CommitLast(AuditTestCase):
     def _begin_full_download(self, home_files=None, fetch_full=True):
         h = _new_bundle_boot(self, home_files=home_files)
@@ -87,7 +95,7 @@ class TestAudit6T2CommitLast(AuditTestCase):
 
     def test_stage_app_failure_after_stage_bundle_removes_ready_new_tree(self):
         h = self._begin_full_download()
-        h.write_home(".selfupdate/gate3a-mpv.new/.ready", "")
+        h.write_home(".selfupdate/gate3a-mpv.new/.staged", "")
         h.write_home(".selfupdate/gate3a-mpv.new/SHA256SUMS", "x")
         h.write_home(".selfupdate/SOURCE-full.staged", "Build: " + NEW_BUILD + "   Variant: full\n")
         self.assertTrue(h.complete_subprocess(status=0, stdout="OK stage-bundle new"))
@@ -123,24 +131,30 @@ class TestAudit6T4Cleanup(AuditTestCase):
             "gate3a-mpv.old/marker.txt": "old-bundle",
             "app/trial": b + "\n0\n",
         })
-        self.assertFalse(h.home_exists("gate3a-mpv.old"),
-                         "T4: a successful trial (matching app/trial) must delete gate3a-mpv.old")
         self.assertFalse(h.home_exists("app/trial"))
-        self.assertTrue(any("rm -rf" in c and "gate3a-mpv.old" in c for c in h.executes),
-                        h.executes)
+        i = _call_index(h, ["rm", "-rf", "--"])
+        self.assertIsNotNone(i, "U5: old-bundle removal must be an async rm -rf")
+        self.assertEqual(async_argv(h, i), ["rm", "-rf", "--", (h.home / "gate3a-mpv.old").as_posix()])
+        self.assertFalse(any("gate3a-mpv.old" in c for c in h.executes),
+                         "U5: the Lua thread must not block in os.execute")
+        self.assertTrue(h.complete_subprocess(index=i, status=0, stdout=""))
+        self.assertIn("old bundle cleanup OK", h.logs)
+        self.assertIn("gate3a-mpv.old", h.logs)
 
     def test_on_started_keeps_old_bundle_without_trial_and_for_another_build(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={"gate3a-mpv.old/marker.txt": "old-bundle"})
         self.assertTrue(h.home_exists("gate3a-mpv.old/marker.txt"),
                         "no trial -> gate3a-mpv.old must stay")
-        self.assertFalse(any("gate3a-mpv.old" in c for c in h.executes))
+        self.assertIsNone(_call_index(h, ["rm", "-rf", "--"]))
+        self.assertIsNone(_call_index(h, ["ls", "-1"]))
         h2 = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
             "gate3a-mpv.old/marker.txt": "old-bundle",
             "app/trial": "other-build\n0\n",
         })
         self.assertTrue(h2.home_exists("gate3a-mpv.old/marker.txt"))
         self.assertEqual(h2.read_home("app/trial").splitlines()[0], "other-build")
-        self.assertFalse(any("gate3a-mpv.old" in c for c in h2.executes))
+        self.assertIsNone(_call_index(h2, ["rm", "-rf", "--"]))
+        self.assertIsNone(_call_index(h2, ["ls", "-1"]))
 
     def test_rolled_back_start_keeps_old_bundle(self):
         b = app_build(self.boot(DEFAULT_PLAYLIST, settings=FAST))
@@ -151,13 +165,14 @@ class TestAudit6T4Cleanup(AuditTestCase):
         })
         self.assertTrue(h.home_exists("gate3a-mpv.old/marker.txt"))
         self.assertFalse(h.home_exists("app/rolled_back"))
-        self.assertFalse(any("gate3a-mpv.old" in c for c in h.executes))
+        self.assertIsNone(_call_index(h, ["rm", "-rf", "--"]))
+        self.assertIsNone(_call_index(h, ["ls", "-1"]))
 
 
 class TestAudit6BootMigration(AuditTestCase):
     """uiux25 -> new transitions: boot-time T4 leftovers + T5 SOURCE repair."""
-    CUR = "tern-tv-beta-20270101-uiux30"
-    VERSION = "build=%s\nseq=30\nversion=2027.01.01\nlabel=uiux30\n" % CUR
+    CUR = "tern-tv-beta-20270102-uiux31"
+    VERSION = "build=%s\nseq=31\nversion=2027.01.02\nlabel=uiux31\n" % CUR
     OLD_SOURCE = "Build: tern-tv-beta-20261220-uiux18   Variant: full\nold base text\n"
 
     def _full(self, build=None, variant="full"):
@@ -250,6 +265,18 @@ class TestAudit6BootMigration(AuditTestCase):
         files = self._leftovers()
         files["app/trial"] = b + "\n0\n"
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files=files)
+        i_rm = _call_index(h, ["rm", "-rf", "--"])
+        i_ls = _call_index(h, ["ls", "-1"])
+        self.assertIsNotNone(i_rm)
+        self.assertIsNotNone(i_ls)
+        self.assertEqual(async_argv(h, i_rm)[-1], (h.home / "gate3a-mpv.old").as_posix())
+        self.assertEqual(async_argv(h, i_ls), ["ls", "-1", (h.home / ".selfupdate").as_posix()])
+        self.assertFalse(any(p.startswith("ls -1 ") for p in h.popens),
+                         "U5: cleanup must not block in io.popen")
+        names = sorted(p.name for p in (h.home / ".selfupdate").iterdir())
+        self.assertTrue(h.complete_subprocess(index=i_rm, status=0, stdout=""))
+        self.assertIn("old bundle cleanup OK", h.logs)
+        self.assertTrue(h.complete_subprocess(index=i_ls, status=0, stdout="\n".join(names) + "\n"))
         for name in ("app.zip", "full.zip", "update.json.part", "app.zip.part",
                      "full.zip.part", "app-abcdef123456.zip.part", "full-0123456789ab.zip.part"):
             self.assertFalse(h.home_exists(".selfupdate/" + name),
@@ -257,11 +284,8 @@ class TestAudit6BootMigration(AuditTestCase):
         for keep in ("update.json", "last_check", "progress", "cancel", "app-notes.txt"):
             self.assertTrue(h.home_exists(".selfupdate/" + keep),
                             "boot cleanup must keep %s" % keep)
-        self.assertFalse(h.home_exists("gate3a-mpv.old"))
         self.assertFalse(h.home_exists("app/trial"))
-        self.assertTrue(any(p.startswith("ls -1 ") and ".selfupdate" in p for p in h.popens),
-                        "cleanup must enumerate the .selfupdate directory: %r" % h.popens)
-        self.assertIn("cleaned legacy update leftovers", h.logs)
+        self.assertIn("cleaned legacy update leftovers: 7", h.logs)
 
     def test_no_cleanup_without_matching_trial(self):
         files = self._leftovers()
@@ -269,14 +293,16 @@ class TestAudit6BootMigration(AuditTestCase):
         for name in ("app.zip", "full.zip", "update.json.part", "app.zip.part",
                      "app-abcdef123456.zip.part", "full-0123456789ab.zip.part"):
             self.assertTrue(h.home_exists(".selfupdate/" + name), "no trial -> %s stays" % name)
-        self.assertFalse(any(p.startswith("ls -1 ") for p in h.popens))
+        self.assertIsNone(_call_index(h, ["ls", "-1"]))
+        self.assertIsNone(_call_index(h, ["rm", "-rf", "--"]))
 
         files2 = self._leftovers()
         files2["app/trial"] = "other-build\n0\n"
         h2 = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files=files2)
         self.assertTrue(h2.home_exists(".selfupdate/app.zip"))
         self.assertEqual(h2.read_home("app/trial").splitlines()[0], "other-build")
-        self.assertFalse(any(p.startswith("ls -1 ") for p in h2.popens))
+        self.assertIsNone(_call_index(h2, ["ls", "-1"]))
+        self.assertIsNone(_call_index(h2, ["rm", "-rf", "--"]))
 
     def test_rolled_back_start_does_not_clean_leftovers(self):
         b = app_build(self.boot(DEFAULT_PLAYLIST, settings=FAST))
@@ -290,7 +316,8 @@ class TestAudit6BootMigration(AuditTestCase):
                             "a rolled-back start must not clean leftovers: %s" % name)
         self.assertTrue(h.home_exists("gate3a-mpv.old/marker.txt"))
         self.assertFalse(h.home_exists("app/rolled_back"))
-        self.assertFalse(any(p.startswith("ls -1 ") for p in h.popens))
+        self.assertIsNone(_call_index(h, ["ls", "-1"]))
+        self.assertIsNone(_call_index(h, ["rm", "-rf", "--"]))
 
 
 class TestAudit6UXZToast(AuditTestCase):

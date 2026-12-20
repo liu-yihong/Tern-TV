@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Build the portable Tern TV beta zips (full and lean) from src/assets/deploy + docs.
+"""Build the portable Tern TV beta zips (full and lean) from src/assets/deploy.
 
 AUDIT-5 F2 + L1 (gptokeyb option A):
   * `--variant full|lean|both` (default both) builds tern-tv-<build>-full.zip and
@@ -26,6 +26,12 @@ AUDIT-5 F2 + L1 (gptokeyb option A):
     and their licence texts, and (when present in the repo) LICENSE and
     SOURCE.txt are shipped. manifest.json and manifest.sha256 cover every
     payload file.
+  * AUDIT-7 U4 payload rule: docs/ is NEVER shipped. README.md is shipped only
+    while it is the short front page (<= README_MAX_BYTES); an oversized README
+    is omitted from the payload with a build note. INSTALL.txt stays at the zip
+    root but must be <= INSTALL_MAX_LINES (60) lines. --verify rejects any docs/
+    entry and any shipped README/INSTALL over either cap (so a build whose
+    INSTALL.txt is over 60 lines fails its own verify).
 
 Usage:
   python tools/build_release.py [BUILD_ID] [--build-id ID] [--out-dir DIR]
@@ -57,6 +63,13 @@ DEFAULT_VARIANT = "both"
 
 BUNDLE_SRC = ROOT / "github-build" / "artifact-gate3a" / "gate3a-mpv"
 BUNDLE_ARC = "ports/tern-tv/gate3a-mpv"
+# AUDIT-7 U4: internal docs/ never ship; only a short README front page ships,
+# and INSTALL.txt stays at the zip root capped at 60 user-facing lines.
+README_ARC = "README.md"
+INSTALL_ARC = "INSTALL.txt"
+README_MAX_BYTES = 16384
+INSTALL_MAX_LINES = 60
+DOCS_PREFIX = "docs/"
 # Licence texts that only cover components inside the gate3a-mpv bundle: lean
 # omits them, while font / pypinyin / GPL-2.0 / Tern TV licence texts stay.
 BUNDLE_ONLY_LICENSE_PREFIXES = ("MPP-", "libdrm-", "libdisplay-info-")
@@ -207,6 +220,22 @@ def is_bundle_only_license(name: str) -> bool:
     return name.startswith(BUNDLE_ONLY_LICENSE_PREFIXES)
 
 
+def readme_ship_decision():
+    """AUDIT-7 U4: return (ship, reason) for the repo README.md.
+
+    Only a short README is shipped. An oversized README is omitted from the
+    payload (not a build failure: the public repo keeps the full file) and the
+    build prints why; --verify rejects a zip that still carries a too-large one.
+    """
+    p = ROOT / "README.md"
+    if not p.is_file():
+        return False, "README.md missing — omitted"
+    size = p.stat().st_size
+    if size > README_MAX_BYTES:
+        return False, "README.md %d bytes > %d — omitted (short README only)" % (size, README_MAX_BYTES)
+    return True, "README.md %d bytes <= %d — shipped" % (size, README_MAX_BYTES)
+
+
 def payload(variant: str = "full"):
     """Return [(source_path, arcname), ...] for every file in one release variant.
 
@@ -272,9 +301,11 @@ def payload(variant: str = "full"):
     ]
     for p in sorted((ROOT / "deploy" / "icons").glob("*.png")):
         items.append((p, "ports/tern-tv/icons/" + p.name))
-    for p in sorted((ROOT / "docs").glob("*.md")):
-        items.append((p, "docs/" + p.name))
-    items.append((ROOT / "README.md", "README.md"))
+    # AUDIT-7 U4: docs/ is internal and never enters the payload. README.md is
+    # added only when it is the short front page (readme_ship_decision()).
+    ship_readme, _readme_reason = readme_ship_decision()
+    if ship_readme:
+        items.append((ROOT / "README.md", README_ARC))
     if variant == "full":
         if not BUNDLE_SRC.is_dir():
             raise SystemExit("missing Gate3a bundle: " + str(BUNDLE_SRC))
@@ -502,6 +533,10 @@ def build_release(requested: str | None = None, out_dir: Path | str = OUT_DIR,
             raise SystemExit("missing files: " + ", ".join(missing))
         blobs = [(p, arc, payload_bytes(p, arc)) for p, arc in items]
         prepared.append((v, blobs))
+
+    _ship_readme, _readme_why = readme_ship_decision()
+    print("AUDIT-7 U4 payload rule: docs/ excluded; %s; INSTALL.txt max %d lines" % (
+        _readme_why, INSTALL_MAX_LINES))
 
     if dry_run:
         bid, dests = next_destinations(out_dir, requested, variants)
@@ -820,6 +855,22 @@ def verify_release(zip_path: Path | str, *, config=_AUTO_CONFIG, check_config: b
             reason = arc_exclusion_reason(n)
             if reason is not None:
                 problems.append("excluded content shipped: %s (%s)" % (n, reason))
+        # AUDIT-7 U4: internal docs/ never ship; README only while short;
+        # INSTALL.txt stays at the zip root but is capped at 60 lines.
+        docs_bad = sorted(n for n in names if n == DOCS_PREFIX.rstrip("/") or n.startswith(DOCS_PREFIX))
+        if docs_bad:
+            problems.append("AUDIT-7 U4: docs/ must not be shipped: " + ", ".join(docs_bad[:8])
+                            + (" ..." if len(docs_bad) > 8 else ""))
+        if README_ARC in names:
+            readme_data = zf.read(README_ARC)
+            if len(readme_data) > README_MAX_BYTES:
+                problems.append("AUDIT-7 U4: README.md is too large to ship: %d bytes > %d" % (
+                    len(readme_data), README_MAX_BYTES))
+        if INSTALL_ARC in names:
+            install_lines = len(zf.read(INSTALL_ARC).splitlines())
+            if install_lines > INSTALL_MAX_LINES:
+                problems.append("AUDIT-7 U4: INSTALL.txt is too long: %d lines > %d" % (
+                    install_lines, INSTALL_MAX_LINES))
         req_arcs = LEGACY_REQUIRED_ARCS[variant] if legacy else REQUIRED_ARCS[variant]
         exe_arcs = LEGACY_EXEC_ARCS[variant] if legacy else EXEC_ARCS[variant]
         for req in req_arcs:
@@ -1073,6 +1124,9 @@ def verify_update_json(path: Path | str, *, out_dir: Path | str | None = None, c
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
         description="Build (or verify) the portable Tern TV beta zips: full (with the gate3a-mpv bundle) and lean.",
+        epilog=("AUDIT-7 U4 payload rule: docs/ is never shipped; README.md only when <= %d bytes; "
+                "INSTALL.txt must be <= %d lines. --verify enforces all three." % (
+                    README_MAX_BYTES, INSTALL_MAX_LINES)),
     )
     p.add_argument("build_id", nargs="?", metavar="BUILD_ID",
                    help="explicit build id; overrides env %s (default: UTC timestamp)" % BUILD_ID_ENV)
@@ -1095,7 +1149,8 @@ def parse_args(argv=None):
     p.add_argument("--published", default=None, metavar="UTC",
                    help="published timestamp for tern-update.json (default: now UTC)")
     p.add_argument("--verify", metavar="ZIP_OR_JSON",
-                   help="verify an existing release zip (or tern-update.json) instead of building")
+                   help="verify an existing release zip (or tern-update.json) instead of building; "
+                        "also rejects docs/ entries and oversized README.md/INSTALL.txt (AUDIT-7 U4)")
     p.add_argument("--verify-update-json", metavar="JSON", default=None,
                    help="verify a tern-update.json (sizes/hashes/URLs/bundle_id)")
     p.add_argument("--previous-update-json", metavar="JSON", default=None,

@@ -586,7 +586,19 @@ local function draw_bitmap_modal()
         local labels = {}
         for i, t in ipairs(About.TABS) do labels[i] = t.label end
         local hint
-        if tab == "overview" then hint = "A 检查新版本   B 返回   L1/R1 切换标签   X 重播开机动画"
+        if tab == "overview" then
+          -- AUDIT-7 U6: same hint set and order as modern's overview footer,
+          -- with B last; Y 查看更新内容 appears only when whats_new has notes
+          -- (same probe as modernview).  Five hints = 476 px, fits the 488 px
+          -- shell content width without being trimmed.
+          local ohints = { "A 检查新版本", "X 重播开机动画" }
+          if env.SelfUpdate and type(env.SelfUpdate.whats_new) == "function" then
+            local okw, wn = pcall(env.SelfUpdate.whats_new)
+            if okw and type(wn) == "table" then ohints[#ohints + 1] = "Y 查看更新内容" end
+          end
+          ohints[#ohints + 1] = "L1/R1 切换"
+          ohints[#ohints + 1] = "B 返回"
+          hint = table.concat(ohints, "   ")
         elseif tab == "system" then hint = "Y 导出诊断信息   ↑↓ 滚动   L1/R1 切换标签   B 返回"
         elseif tab == "license" then hint = "X 许可证全文   " .. (About.is_full(env, info) and "Y SOURCE.txt   " or "") .. "L1/R1 切换标签   B 返回"
         else hint = "↑↓ 滚动   L1/R1 切换标签   B 返回" end

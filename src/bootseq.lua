@@ -263,9 +263,55 @@ function M.new(env)
     end end
   end
   local Q = {}
+  -- AUDIT-7 U1: the DOS 386 goodbye used to wipe 'bg' (the theme's own blue)
+  -- over an empty blue canvas, so the first 250 ms was a frozen blue screen.
+  -- Paint the list screen that was on display first (header, tabs, both panes,
+  -- channel rows, side panel and footer in the DOS palette), then wipe it
+  -- top-down with black so the transition visibly closes the list.
+  local function draw_dos_list(c, x)
+    x = x or {}
+    c:fill(0, 0, 512, 384, 'bg')
+    c:fill(0, 0, 512, 52, 'panel2')
+    local headX = 4
+    if Mascot then
+      local mw, mh = Mascot.size('dos386', 'sleek', 1)
+      Mascot.bitmap(c, 'dos386', 'sleek', 4, math.floor(5 + (16 - mh) / 2), 1)
+      headX = 4 + mw + 5
+    end
+    c:text(headX, 5, 'Tern TV', 'title')
+    local right = '第 1 / 4 组'
+    c:text(508 - c:width(right), 5, right, 'accent')
+    local tx = 4
+    for i, label in ipairs({ '收藏', '最近', '分组' }) do
+      if i == 3 then c:text(tx, 29, label, 'title'); c:fill(tx - 2, 46, c:width(label) + 4, 2, 'accent')
+      else c:text(tx, 29, label, 'accent') end
+      tx = tx + c:width(label) + 10
+    end
+    c:fill(4, 49, 504, 1, 'dim')
+    c:frame(2, 52, 310, 300, 'frame')
+    c:frame(316, 52, 194, 300, 'frame')
+    for i = 1, 15 do
+      local y = 57 + (i - 1) * 19
+      local sel = (i == 1)
+      if sel then c:fill(3, y - 1, 308, 18, 'focusBg') end
+      local fg = sel and 'focusFg' or 'text'
+      local num = i < 10 and ('0' .. tostring(i)) or tostring(i)
+      c:text(8, y, num, sel and 'focusFg' or 'dim')
+      c:text(28, y, '频道 ' .. num, fg)
+      if i == 1 then c:text(300 - c:width('1 条线路'), y, '1 条线路', fg) end
+    end
+    c:text(322, 58, '频道 01', 'title')
+    c:text(322, 80, '分组', 'accent')
+    c:text(322, 100, '1 条线路', 'text')
+    c:text(322, 120, '上次播放', 'accent')
+    c:fill(0, 364, 512, 20, 'panel2'); c:frame(0, 364, 512, 20, 'frame')
+    c:text(4, 367, 'A 播放  X 线路  Y 收藏  ←→ 分组  L1/R1 翻页  START 菜单', 'text')
+  end
   Q.dos386 = function(c, x, t)
     if t < 250 then
-      c:fill(0, 0, 512, math.floor(384 * t / 250), 'bg')
+      -- AUDIT-7 U1: list first, then black wipe (was bg-on-blue = invisible).
+      draw_dos_list(c, x)
+      c:fill_hex(0, 0, 512, math.floor(384 * t / 250), '000000')
       return
     end
     fill_all(c, '000000'); set_col(c, 'g', 'AAAAAA')

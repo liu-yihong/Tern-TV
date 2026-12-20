@@ -87,7 +87,7 @@ fetch)
 stage-app)
     zip="$2"; build="$3"; seq="$4"
     FAIL_CLEAN_BUNDLE=0
-    [ -f "$GAMEDIR/gate3a-mpv.new/.ready" ] && FAIL_CLEAN_BUNDLE=1
+    if [ -f "$GAMEDIR/gate3a-mpv.new/.ready" ] || [ -f "$GAMEDIR/gate3a-mpv.new/.staged" ]; then FAIL_CLEAN_BUNDLE=1; fi
     # Never write into the copy that is running; use the other slot.
     case "$APP_DIR" in "$APPS/a") slot=b ;; "$APPS/b") slot=a ;;
       *) sa=$(sed -n 's/^seq=//p' "$APPS/a/VERSION" 2>/dev/null); sb=$(sed -n 's/^seq=//p' "$APPS/b/VERSION" 2>/dev/null)
@@ -109,6 +109,18 @@ stage-app)
     mv "$tmp/ports/tern-tv" "$APPS/$slot.new" || fail "move"
     rm -rf "$APPS/$slot"                                   # the old, not-running slot
     mv "$APPS/$slot.new" "$APPS/$slot" || fail "commit"    # commit point
+    # AUDIT-7 U2: the staged bundle becomes .ready only after the app slot is
+    # committed.  A .staged tree left by an interrupted run is ignored by the
+    # stub and is removed by the next stage-bundle.
+    if [ -f "$GAMEDIR/gate3a-mpv.new/.staged" ]; then
+        mv -f "$GAMEDIR/gate3a-mpv.new/.staged" "$GAMEDIR/gate3a-mpv.new/.ready" 2>/dev/null || true
+    fi
+    # AUDIT-7 U7: keep this build's What's New with the build so a later check
+    # overwriting .selfupdate/update.json cannot erase About -> Y.  The running
+    # selfupdate.lua reads this slot file first and falls back to update.json.
+    if [ -f "$SU_DIR/update.json" ]; then
+        cp "$SU_DIR/update.json" "$APPS/$slot/WHATS_NEW.json" 2>/dev/null || true
+    fi
     printf '%s\n0\n' "$build" > "$APPS/trial.tmp" && mv -f "$APPS/trial.tmp" "$APPS/trial"
     # T5: a full-edition install must carry the new build's full-variant SOURCE,
     # not the base install's old Build line. stage-bundle stashes the full zip's
@@ -154,7 +166,7 @@ stage-bundle)
     [ "$(sha256sum "$tmp/ports/tern-tv/gate3a-mpv/SHA256SUMS" | cut -c1-12)" = "$id" ] || fail "bundle id mismatch"
     cp "$tmp/ports/tern-tv/SOURCE.txt" "$SU_DIR/SOURCE-full.staged" || fail "SOURCE.txt"
     mv "$tmp/ports/tern-tv/gate3a-mpv" "$GAMEDIR/gate3a-mpv.new" || fail move
-    : > "$GAMEDIR/gate3a-mpv.new/.ready" || fail "ready"
+    : > "$GAMEDIR/gate3a-mpv.new/.staged" || fail "staged"
     rm -rf "$tmp"
     # T4: the full archive is consumed now; the staged SOURCE waits for stage-app.
     rm -f "$zip"

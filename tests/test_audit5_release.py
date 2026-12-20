@@ -170,6 +170,23 @@ class TestReleaseBuildVariants(unittest.TestCase):
         self.assertIn(BUILD_ID + "-full.zip", self.build_stdout)
         self.assertIn(BUILD_ID + "-lean.zip", self.build_stdout)
 
+    def test_u4_docs_excluded_short_readme_and_install_cap(self):
+        # AUDIT-7 U4: docs/ never ships; the short README ships; INSTALL is capped.
+        for path in [self.lean] + ([self.full] if self.full else []):
+            with self.subTest(zip=path.name):
+                names = set(_names(path))
+                self.assertFalse([n for n in names if n == "docs" or n.startswith("docs/")],
+                                 "AUDIT-7 U4: docs/ must not be in a release zip")
+                self.assertIn("README.md", names, "the short real README must ship")
+                self.assertLessEqual(len(_read_member(path, "README.md")), BR.README_MAX_BYTES)
+                self.assertIn("INSTALL.txt", names)
+                self.assertLessEqual(len(_read_member(path, "INSTALL.txt").splitlines()),
+                                     BR.INSTALL_MAX_LINES)
+        self.assertLessEqual((PROJECT / "README.md").stat().st_size, BR.README_MAX_BYTES)
+        self.assertLessEqual(len((PROJECT / "deploy" / "INSTALL.txt").read_bytes().splitlines()),
+                             BR.INSTALL_MAX_LINES)
+        self.assertIn("AUDIT-7 U4 payload rule", self.build_stdout)
+
     @unittest.skipUnless(HAVE_BUNDLE, "hardware-decode bundle not present in this checkout")
     def test_verify_accepts_both_variants(self):
         for path, variant in ((self.full, "full"), (self.lean, "lean")):

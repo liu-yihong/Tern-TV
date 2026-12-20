@@ -1,0 +1,39 @@
+# Tern TV — releases and history
+
+**Latest published: uiux30 — Tern TV 2027.01.01, published 2026-12-20T01:49:32Z.** See the [uiux30 release record](../uiux30-release.md), [uiux30 release notes](../../release/tern-tv-beta-20270101-uiux30.release-notes.md), and [CHANGELOG.md](../../CHANGELOG.md). **Up next: [uiux31 pre-build](../uiux31-release.md) — Tern TV 2027.01.02 (AUDIT-7 remediation U1–U7), not yet built or published; [prepared notes](../../release/tern-tv-beta-20270102-uiux31.release-notes.md).** Download builds from [GitHub Releases](https://github.com/liu-yihong/Tern-TV/releases).
+
+This folder keeps the long-form release history that used to fill the repo-root README:
+
+- **[README-history.md](README-history.md)** — full snapshot of the old README at uiux30 (statuses, hashes, CI and device records); relative links adjusted for this folder. Historical; current state is in CHANGELOG/release records.
+- **[install-history.txt](install-history.txt)** — old `deploy/INSTALL.txt` with per-release publication records and build notes. For install/update steps use [deploy/INSTALL.txt](../../deploy/INSTALL.txt).
+
+## Release records
+
+Newest first. Each record contains artifacts, hashes, what changed, verification and device status at that release.
+
+- **uiux31** — pre-build, target 2027-01-02 (AUDIT-7 U1–U7; not yet built or published): [record](../uiux31-release.md) · [prepared notes](../../release/tern-tv-beta-20270102-uiux31.release-notes.md)
+- **uiux30** — 2027-01-01, published 2026-12-20T01:49:32Z: [record](../uiux30-release.md) · [notes](../../release/tern-tv-beta-20270101-uiux30.release-notes.md)
+- **uiux29** — 2026-12-31, published 2026-12-20T01:12:30Z: [record](../uiux29-release.md) · [notes](../../release/tern-tv-beta-20261231-uiux29.release-notes.md)
+- **uiux28** — 2026-12-30, published 2026-12-20T00:50:16Z: [record](../uiux28-release.md) · [notes](../../release/tern-tv-beta-20261230-uiux28.release-notes.md)
+- **uiux27** — 2026-12-29, published 2026-12-19T22:18:06Z: [record](../uiux27-release.md) · [notes](../../release/tern-tv-beta-20261229-uiux27.release-notes.md)
+- **uiux26** — 2026-12-28, published 2026-12-19T21:53:49Z: [record](../uiux26-release.md) · [notes](../../release/tern-tv-beta-20261228-uiux26.release-notes.md)
+- **uiux25** — 2026-12-27, published 2026-12-19T18:46:04Z: [record](../uiux25-release.md) · [notes](../../release/tern-tv-beta-20261227-uiux25.release-notes.md)
+- **uiux24** — 2026-12-26, published 2026-12-19T18:27:25Z: [record](../uiux24-release.md) · [notes](../../release/tern-tv-beta-20261226-uiux24.release-notes.md)
+- **uiux23** — 2026-12-25, published 2026-12-19T17:06:27Z: [record](../uiux23-release.md) · [notes](../../release/tern-tv-beta-20261225-uiux23.release-notes.md)
+- **uiux22** — 2026-12-24, published 2026-12-19T16:47:05Z: [record](../uiux22-release.md) · [notes](../../release/tern-tv-beta-20261224-uiux22.release-notes.md)
+- **uiux21** — 2026-12-23, published 2026-12-19T08:18:01Z: [record](../uiux21-release.md) · [notes](../../release/tern-tv-beta-20261223-uiux21.release-notes.md)
+- **uiux20** — 2026-12-22, published 2026-12-19T07:09:38Z: [record](../uiux20-release.md) · [notes](../../release/tern-tv-beta-20261222-uiux20.release-notes.md)
+- **uiux19** — 2026-12-21, published 2026-12-19T06:47:46Z: [record](../uiux19-release.md) · [notes](../../release/tern-tv-beta-20261221-uiux19.release-notes.md)
+- **uiux18** — 2026-12-20, published 2026-12-19T06:05:56Z: [record](../uiux18-release.md) · [notes](../../release/tern-tv-beta-20261220-uiux18.release-notes.md)
+- **uiux17** — 2026-12-19, published 2026-12-19T05:04:30Z: [record](../uiux17-release.md) · [notes](../../release/tern-tv-beta-20261219-uiux17.release-notes.md)
+
+Earlier notes (uiux16 and before) are in [release/](../../release/) and the full chronological log is in [CHANGELOG.md](../../CHANGELOG.md). For the old README text as written, including pre-uiux17 releases, see [README-history.md](README-history.md).
+
+## Related records
+
+- [docs/audit6-remediation.md](../audit6-remediation.md) — AUDIT-6 remediation map
+- [docs/uiux31-release.md](../uiux31-release.md) — uiux31 pre-build record (next release)
+- [docs/uiux30-release.md](../uiux30-release.md) — latest published release record
+- [docs/audit7-remediation.md](../audit7-remediation.md) — AUDIT-7 remediation map (U1–U7)
+- [release/README.md](../../release/README.md) — release artifacts and current publish state
+- [CHANGELOG.md](../../CHANGELOG.md) — all changes, newest first
