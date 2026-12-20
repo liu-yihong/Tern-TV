@@ -1,6 +1,47 @@
 # Changelog
 
-**Current: uiux36 PUBLISHED 2026-12-20T06:55:43Z — Tern TV 2027.01.07 (radio polish + AUDIT-8 fixes).** [uiux36 release](https://github.com/liu-yihong/Tern-TV/releases/tag/uiux36): release **489780871**; tag/main `uiux36` = `5f7e1d0`; build commit `6456121`; latest; not draft/prerelease; live title exact `Tern TV beta 2027-01-07 — uiux36: radio polish + AUDIT-8 fixes (full + lean)`; **9 assets = 7 uploaded + 2 auto**; anonymous latest/download URLs/hashes, `SHA256SUMS`, source HEAD and GitHub asset digests verified; update JSON seq 36/label uiux36/bundle match. **CI green at `5f7e1d0`:** uiux36 run **50593653821**, main run **50593651219** (both success 2026-12-20T06:56Z). **Device validation Task-136 PASS — in-scope V3/V4/V5/V6/V8 PASS, with limits (V7 harness-only, buffering harness-only, V6 one wipe frame sampled); no open fixed-item failures; V8 design items remain deferred.** See [docs/uiux36-release.md](docs/uiux36-release.md), [docs/audit8-remediation.md](docs/audit8-remediation.md), [radio-mode.md](docs/radio-mode.md) and [uiux36 notes](release/tern-tv-beta-20270107-uiux36.release-notes.md). **uiux35 is the previous published release** ([record](docs/uiux35-release.md); release 489750480; PUBLISHED 2026-12-20T05:58:25Z; tag/main `fd1c144`; build `064b1ac`; CI green at `fd1c144`; **device validation Task-128 ALL PASS**). uiux34 previous published (historical PARTIAL Task-124); uiux33 previous (historical PARTIAL Task-120); uiux32 previous ALL PASS; uiux31 historical PARTIAL.
+**Current: 26.12.20 — first flight, cut and built (pre-publish; tag `v26.12.20` / GitHub release not yet created).** Version = label **26.12.20**; seq **26122001**; build id **`tern-tv-26.12.20`**; build commit **`e59d472`**; `release/cuts.txt` = `[26.12.20]`; title **`Tern TV 26.12.20`**; target tag `v26.12.20`; `published` in update JSON = cut/build time **2026-12-20T08:14:01Z** (not a GitHub publication claim). See [docs/versioning.md](docs/versioning.md), [VERSIONING.md](VERSIONING.md), [first-flight notes](release/tern-tv-26.12.20.release-notes.md) and [release/README.md](release/README.md). **uiux36 is the previous published release** ([record](docs/uiux36-release.md); release 489780871; PUBLISHED 2026-12-20T06:55:43Z; tag/main `uiux36` = `5f7e1d0`; build `6456121`; CI green at `5f7e1d0`: uiux36 run 50593653821, main run 50593651219; **device validation Task-136 PASS with limits**). uiux35 previous published (Task-128 ALL PASS); uiux34 previous historical PARTIAL; uiux33 previous historical PARTIAL. The full old label↔version map is below.
+
+## 26.12.20 — first flight: date-based versions (version/label 26.12.20; seq 26122001; pre-publish)
+
+**Pre-publish — cut and built, not yet tagged or published.** First flight under [VERSIONING.md](VERSIONING.md); implementation/usage/record in [docs/versioning.md](docs/versioning.md). **No `v26.12.20` tag, GitHub release, live asset URLs, CI runs or device validation are claimed yet.**
+
+- **Identity:** version = label **`26.12.20`**; `Config.APP_VERSION = APP_BUILD = "26.12.20"`, `Config.APP_SEQ = 26122001`; **build id `tern-tv-26.12.20`**; **build commit `e59d472`**; `release/cuts.txt` = `[26.12.20]`; bundle `e02791f8e6bf`; `min_seq` stays **18**; manifest `created_utc` `2026-12-20T08:13:55Z`; update JSON `published=2026-12-20T08:14:01Z` (cut/build time). Target tag **`v26.12.20`**; title **`Tern TV 26.12.20`**; asset URLs under `/releases/download/v26.12.20/…`.
+- **VERSIONING implementation:** `tools/build_release.py` now has `flight_seq`/`next_flight`, `--cut` (picks next from git `v…` tags + `release/cuts.txt`, appends cuts, writes config, builds `tern-tv-<version>`), `--verify` flight checks (valid date, seq=YYMMDD×100+flight, build id/label, not an already-published tag, seq above latest published; `--allow-published` to re-verify own tag; >1-day published-date warning non-fatal). `Util.flight_info`/`version_meta` display flight versions and mark non-release builds **`26.12.20+dev`** (`开发版 · 尚未发布`); About shows `发布于 2026-12-20` (+ `当天第 N 版` for b…z); old 4-digit rollback labels stay legacy. Tests: new `test_versioning.py` **18**, `test_versioning_ui.py` **17**; **775 tests OK (26 skipped on Windows; 4 shell-updater tests skip here and run on Linux CI)**; **SPDX local 116 / clean tracked 94 after commit**; **glyphs 978/978/6585** (`期`/`构` promoted); 21 modules; tv 2,400.
+- **User-facing notes (`notes_zh`, exact 3 lines):** `版本号改为发布日期（年.月.日），26.12.20 比 2027.01.07 更新。` / `关于页现在显示实际发布日期；同日再发版会带 b、c 等字母。` / `从 uiux28 或更早版本更新时若提示“更新未完成”，重启即可。` — first line is the one-time transition note; third is the scoped old-updater line (uiux28-and-older; min_seq 18 still lets them update).
+- **Final artifacts (pre-publish; verified locally):** full **236 payload files, 27,493,503 B, sha256 `4b97b3944aa861d2a61bab8fe7da2ee7e1d88d72ed365daa913b96ad1d7d8ae6`**; lean **66 payload files, 3,643,233 B, sha256 `868ce76b9e95144a937e54582b8068df8b5e49c558e9a672e6b44bc91c74289b`**; `tern-update.json` **981 B, sha256 `733ba31c31cfdde8809caf41227dbbc95945268495ca92dc58a4f3b416a6e536`** (seq 26122001, version/label 26.12.20, min_seq 18, bundle e02791f8e6bf; `--verify-update-json` OK). Both zips `--verify` OK (236/66 payload; 238/68 entries incl. manifest + manifest.sha256; 0 `docs/` entries; README 5,018 B / 57 lines; INSTALL 3,476 B / 56 lines). Sidecars **92 B** each: full `1644d8ef20ccaad9ec0e7537f1f52865dd065a370fbdd268ee7a089d0a011c7f`; lean `974f9d2c431f4ab0ed2c77ce092e34e37167902b4443bd16d3aae5b85c047238`. Source archive unchanged 281,842,225 B / `0fee7eee…a3d2`.
+- **`SHA256SUMS` appended:** **6,502 B, sha256 `addffcc360b0d2d68f1b3247c9d0ae3c5b43b3f3dba89afaf5d9c46a3749e648`**; **67 lines** (actual current file: 64 + 3); **20 `tern-update.json` lines ending `733ba31c`**; all old lines kept; first-flight full/lean/update appended; hash lines checked against the files (20 update lines; historical lines kept). **Release set target: 9 assets = 7 uploaded + 2 auto** (full, full `.sha256`, lean, lean `.sha256`, `SHA256SUMS` 6,502 B, source archive, `tern-update.json` last + 2 auto).
+
+### Old → new version map
+
+Old `uiuxNN` labels stay historical; this is the read-off map (old `APP_VERSION` from each git tag's `src/config.lua`; published times from the existing release entries; uiux16/17 headings recorded no publish time — not invented; **uiux36 = 2027.01.07 = published 2026-12-20**).
+
+| Old label | Old version | Published (UTC) |
+|---|---|---|
+| uiux16 | 2026.12.18 | — (not recorded here) |
+| uiux17 | 2026.12.19 | — (heading says published; no time) |
+| uiux18 | 2026.12.20 | 2026-12-19T06:05:56Z |
+| uiux19 | 2026.12.21 | 2026-12-19T06:47:46Z |
+| uiux20 | 2026.12.22 | 2026-12-19T07:09:38Z |
+| uiux21 | 2026.12.23 | 2026-12-19T08:18:01Z |
+| uiux22 | 2026.12.24 | 2026-12-19T16:47:05Z |
+| uiux23 | 2026.12.25 | 2026-12-19T17:06:27Z |
+| uiux24 | 2026.12.26 | 2026-12-19T18:27:25Z |
+| uiux25 | 2026.12.27 | 2026-12-19T18:46:04Z |
+| uiux26 | 2026.12.28 | 2026-12-19T21:53:49Z |
+| uiux27 | 2026.12.29 | 2026-12-19T22:18:06Z |
+| uiux28 | 2026.12.30 | 2026-12-20T00:50:16Z |
+| uiux29 | 2026.12.31 | 2026-12-20T01:12:30Z |
+| uiux30 | 2027.01.01 | 2026-12-20T01:49:32Z |
+| uiux31 | 2027.01.02 | 2026-12-20T02:24:58Z |
+| uiux32 | 2027.01.03 | 2026-12-20T02:46:43Z |
+| uiux33 | 2027.01.04 | 2026-12-20T04:52:46Z |
+| uiux34 | 2027.01.05 | 2026-12-20T05:33:52Z |
+| uiux35 | 2027.01.06 | 2026-12-20T05:58:25Z |
+| uiux36 | 2027.01.07 | **2026-12-20** (2026-12-20T06:55:43Z) |
+
+**Transition:** `26.12.20` is newer than `2027.01.07` even though it sorts earlier as text; updater compares **seq 26122001 > 36**, min_seq stays 18. Old devices show `label` = version = `26.12.20` in the new-version dialog; old tags and old release records are untouched. The first-flight update note says so explicitly. Publication/tag/CI/device checks are **pending**; do not describe 26.12.20 as published yet.
+
 
 ## 2027-01-07 — uiux36: radio polish + AUDIT-8 fixes (version/seq 36; PUBLISHED 2026-12-20T06:55:43Z)
 

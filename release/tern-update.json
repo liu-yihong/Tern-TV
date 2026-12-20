@@ -1,27 +1,27 @@
 {
   "schema": 1,
-  "build": "tern-tv-beta-20270107-uiux36",
-  "seq": 36,
-  "version": "2027.01.07",
-  "label": "uiux36",
-  "published": "2026-12-20T06:52:20Z",
+  "build": "tern-tv-26.12.20",
+  "seq": 26122001,
+  "version": "26.12.20",
+  "label": "26.12.20",
+  "published": "2026-12-20T08:14:01Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "电台暂停和缓冲时不再遮挡台名，状态与电平更准确。",
-    "电台的地址、收听和退出提示更统一，乱码与退出闪烁已修复。",
+    "版本号改为发布日期（年.月.日），26.12.20 比 2027.01.07 更新。",
+    "关于页现在显示实际发布日期；同日再发版会带 b、c 等字母。",
     "从 uiux28 或更早版本更新时若提示“更新未完成”，重启即可。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux36/tern-tv-beta-20270107-uiux36-lean.zip",
-      "size": 3639607,
-      "sha256": "807dc9bf94d2186434a45e0606ff6011aec34be2b17296be35a699f950313098"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20/tern-tv-26.12.20-lean.zip",
+      "size": 3643233,
+      "sha256": "868ce76b9e95144a937e54582b8068df8b5e49c558e9a672e6b44bc91c74289b"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux36/tern-tv-beta-20270107-uiux36-full.zip",
-      "size": 27489889,
-      "sha256": "17054b3c396c4b2cacf19e0dd2b542f4d7af0a491bed274a6b2fcc395b326bb4"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20/tern-tv-26.12.20-full.zip",
+      "size": 27493503,
+      "sha256": "4b97b3944aa861d2a61bab8fe7da2ee7e1d88d72ed365daa913b96ad1d7d8ae6"
     }
   }
 }
