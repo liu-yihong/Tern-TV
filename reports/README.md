@@ -24,6 +24,7 @@ Audits, design guides and investigations for Tern TV, with the screenshots and e
 | [LAUNCH-ABOUT-MUTE.md](LAUNCH-ABOUT-MUTE.md) | Boot and quit animations, sounds, About tabs, mute chord; assets and prototypes in `launch-about-mute/` |
 | [VERSIONING.md](VERSIONING.md) | Flight numbers: date-based versions |
 | [MEMORY-USAGE.md](MEMORY-USAGE.md) | Where memory goes and how to lower it |
+| [memory-efficiency/](memory-efficiency/README.md) | Real-device memory measurements and which efficiency levers keep full capability (2026-12-20) |
 | [licensing-proposal/](licensing-proposal/) | GPL-3.0-or-later adoption package |
 | [epg-investigation/](epg-investigation/) | Programme-guide availability in IPTV sources (deferred) |
 | `radio-stations.m3u` | Suggested internet radio stations |
