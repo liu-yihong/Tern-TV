@@ -1,27 +1,27 @@
 {
   "schema": 1,
-  "build": "tern-tv-beta-20270102-uiux31",
-  "seq": 31,
-  "version": "2027.01.02",
-  "label": "uiux31",
-  "published": "2026-12-20T02:22:05Z",
+  "build": "tern-tv-beta-20270103-uiux32",
+  "seq": 32,
+  "version": "2027.01.03",
+  "label": "uiux32",
+  "published": "2026-12-20T02:43:59Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
     "退出动画更顺，关于页提示更统一。",
-    "更新中途退出更安全，更新后操作更跟手。",
-    "更新内容可随时回看；若仍提示更新未完成，重启即可。"
+    "更新中途退出更安全，更新内容可随时回看。",
+    "若更新时仍提示更新未完成，重启即可。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux31/tern-tv-beta-20270102-uiux31-lean.zip",
-      "size": 3626857,
-      "sha256": "e48bb297e1c003f4d274e49cbc75f5077cc2e23a3e60a82750d288ffeb950aec"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux32/tern-tv-beta-20270103-uiux32-lean.zip",
+      "size": 3628552,
+      "sha256": "4a28826a4aac5b57355c022a4cfcf94c1b5c8e000f32a75e734793c79e1c85f4"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux31/tern-tv-beta-20270102-uiux31-full.zip",
-      "size": 27477137,
-      "sha256": "aab2fba813faef574258097ddfb61d717bcdd097989a11b21b307f2626e77aff"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux32/tern-tv-beta-20270103-uiux32-full.zip",
+      "size": 27478820,
+      "sha256": "12be0cc7fb8f3d10a98a2d961296f505655a9ffdafcfa445bfd0686f5188479e"
     }
   }
 }
