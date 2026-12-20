@@ -5,28 +5,38 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261230-uiux28-full.zip and ...-lean.zip (uiux28 published example; uiux29 is the pre-build in progress; uiux27 is the previous published build). The build id is
+  e.g. tern-tv-beta-20261230-uiux28-full.zip and ...-lean.zip (uiux29 release prepared example; uiux28 is the latest published build). The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX29 PRE-BUILD (2026-12-31; not yet built or published): target version
-  2026.12.31 / uiux29 / seq 29, min_seq 18, build id tern-tv-beta-20261231-uiux29
-  (config bump in working tree). Content: update-UI false-error fix after a
-  committed stage-app — deploy/selfupdate.sh stage-app nested sha256sum
-  _newsha/_oldsha hash compare for the stub (no cmp); src/selfupdate.lua
-  script() success from last stdout OK line, stderr only error detail
-  (committed stage-app with benign stderr warning now reaches ready; real
-  failure still error); 3 new tests tests/test_uiux29_update_fix.py. Expected
-  625 tests OK (18 skipped) = 622 + 3; 21 modules; tv.lua 2,400; SPDX check
-  OK all 104 covered files; glyphs 974/974/6588. No uiux29 hashes/zips/notes/
-  GITHUB body/tag/CI/device claim; uiux28 remains latest published (device
-  partial: feature checks PASS; update-UI anomaly fixed here); uiux27 ALL PASS
-  history unchanged. §5.2/§5.4 not requested/not implemented; §6 radio deferred
-  (radio-stations.m3u untracked); §5 otherwise §5.1/§5.3 + UX-Z toast. See
-  README What changed in uiux29, docs/selfupdate.md and docs/uiux28-release.md.
-
+  UIUX29 RELEASE PREPARED — awaiting publication (2026-12-31; not yet
+  published; no uiux29 CI/device claim): version 2026.12.31 / uiux29 / seq 29,
+  min_seq 18, final build commit 3a052e0, build id tern-tv-beta-20261231-uiux29,
+  target tag uiux29 (not created yet). Content: update staging false-error fix
+  — deploy/selfupdate.sh nested sha256sum hash stub compare (no cmp; old chain
+  passed stray ] → cmp: invalid --ignore-initial value ']'); src/selfupdate.lua
+  script() success from last stdout OK line, stderr only error detail;
+  committed stage-app with benign stderr warning reaches ready; real failure
+  still error; 3 new tests test_uiux29_update_fix.py. 625 tests OK (18 skipped)
+  = 622 + 3; 21 modules; tv.lua 2,400; SPDX check OK all 104 covered files;
+  glyphs 974/974/6588. Final full (299 payload files, 27,851,264 B, sha256
+  faad6bc3…f248) and lean (129 files, 4,000,941 B, sha256 24395051…e8e4) zips,
+  tern-update.json (894 B, sha256 9cf5a84b…ab66) and SHA256SUMS (4,198 B,
+  sha256 4a6598ee…c3f6; 43 lines, twelve tern-update lines, current 9cf5a84b)
+  are in release/ and verified locally (--verify / --verify-update-json OK;
+  VERSION commit=3a052e0; manifest 2026-12-20T01:10:08Z). Release set 9 assets =
+  7 uploaded + 2 auto; tern-update.json last. No uiux29 tag/release/published
+  URL/CI/device PASS claimed. uiux28 remains latest published with unchanged
+  hashes (device partial: feature checks PASS; update-UI anomaly fixed here);
+  uiux27 ALL PASS history unchanged; uiux26 historical partial. CAVEAT:
+  uiux28→uiux29 is still staged by the old uiux28 updater, so a false 更新未完成
+  may still appear even though staging commits; next launch applies uiux29;
+  fixed code prevents the false error on later updates. §5.2/§5.4 not
+  requested/not implemented; §6 radio deferred (radio-stations.m3u untracked);
+  no other §5 beyond §5.1/§5.3 + earlier UX-Z toast. See README What changed in
+  uiux29, docs/uiux29-release.md, docs/selfupdate.md and CHANGELOG.md.
 
   UIUX28 PUBLISHED 2026-12-20T00:50:16Z (2026-12-30; release 489588807; tag
   uiux28 = 7339e91; build commit 82999e3; not draft/prerelease; latest; 9
