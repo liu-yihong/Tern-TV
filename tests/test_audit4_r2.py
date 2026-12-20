@@ -39,8 +39,8 @@ from lupa.luajit21 import LuaRuntime  # noqa: E402
 from lua_harness import DEFAULT_PLAYLIST, HarnessTestCase, lua_to_py, test_api  # noqa: E402
 from test_audit import FAST  # noqa: E402
 
-MODULES = ["config", "util", "power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview", "selfupdate", "about", "bootinfo", "credits", "qr_repo", "bootconfig", "bootseq", "bootsound", "bootmodern", "bootanim", "quit", "volume"]
-FEATURE_MODULES = ["power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview", "selfupdate", "bootseq", "bootsound", "bootmodern", "bootanim", "quit", "volume"]
+MODULES = ["config", "util", "power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview", "selfupdate", "about", "bootinfo", "credits", "qr_repo", "bootconfig", "bootseq", "bootsound", "bootmodern", "bootanim", "quit", "volume", "memtrim"]
+FEATURE_MODULES = ["power", "linecheck", "search", "autoupdate", "overlays", "retroview", "modernview", "selfupdate", "bootseq", "bootsound", "bootmodern", "bootanim", "quit", "volume", "memtrim"]
 BASELINE_LINES = 4821
 
 
@@ -64,7 +64,7 @@ class TestAudit4R2Modules(unittest.TestCase):
                                  "src/%s.lua should stay at most 1200 lines" % name)
         lua = _runtime()
         rows = lua_to_py(lua.execute(
-            "local names = {'config','util','power','linecheck','search','autoupdate','overlays','retroview','modernview','selfupdate','about','bootinfo','credits','qr_repo','bootconfig','bootseq','bootsound','bootmodern','bootanim','quit','volume'}\n"
+            "local names = {'config','util','power','linecheck','search','autoupdate','overlays','retroview','modernview','selfupdate','about','bootinfo','credits','qr_repo','bootconfig','bootseq','bootsound','bootmodern','bootanim','quit','volume','memtrim'}\n"
             "local out = {}\n"
             "for i, n in ipairs(names) do\n"
             "  local ok, mod = pcall(require, n)\n"
@@ -145,6 +145,7 @@ local O = require('overlays').new(env)
 local R = require('retroview').new(env)
 local M = require('modernview').new(env)
 local SU = require('selfupdate').new(env)
+local MT = require('memtrim').new(env)
 local mk = {}
 for k in pairs(M) do mk[#mk+1] = k end
 table.sort(mk)
@@ -161,6 +162,7 @@ return {
   mr = type(M.render), mn = type(M.name_width), mkeys = table.concat(mk, ','),
   su = type(SU.check), sm = type(SU.maybe_auto_check), sb = type(SU.has_update_badge),
   sr = type(SU.restart_now), sv = type(SU.slot_label), sl = SU.slot_label(),
+  mt = type(MT.schedule), ma = type(MT.available), ms = type(MT.stats), mst = MT.stats.scheduled,
   bg = st.bg, font = st.font,
   ipv6 = L.url_host('http://[2409:8a55:1234:5678::1]:8080/live/1.m3u8'),
   unsupported = L.time_text('rtmp://example.test/live/1'),
@@ -168,9 +170,11 @@ return {
 '''))
         self.assertEqual(out["scheduled"], 3, "overlays should own the three periodic repaint timers")
         for key in ("p", "pb", "pa", "l", "lt", "ls", "s", "sk", "a", "au", "o", "ob", "om",
-                    "su", "sm", "sb", "sr", "sv"):
+                    "su", "sm", "sb", "sr", "sv", "mt", "ma"):
             self.assertIn(out[key], ("function", "boolean", "number"), "missing interface %s: %r" % (key, out[key]))
         self.assertEqual(out["sl"], "base", "the standalone selfupdate factory labels a non-slot APP_DIR base")
+        self.assertEqual(out["ms"], "table", "memtrim exposes stats")
+        self.assertEqual(out["mst"], 0, "memtrim schedules nothing at construction")
         # Post-AUDIT-5 renderer split: both view factories construct with a stubbed
         # env and expose the exact renderer/ModernUI interface (independent of tv.lua).
         for key in ("rv", "rl", "rmd", "rsp", "mr", "mn"):
@@ -239,6 +243,10 @@ class TestAudit4R2TvWiring(HarnessTestCase):
         self.assertEqual(h.eval("type(require('testapi').get().SettingsKit)"), "table")
         self.assertEqual(h.eval("type(require('testapi').get().ModernUI)"), "table")
         self.assertEqual(h.eval("type(require('testapi').get().SelfUpdate)"), "table")
+        self.assertEqual(h.eval("type(require('testapi').get().MemTrim)"), "table")
+        self.assertEqual(h.eval("type(require('testapi').get().Ctx)"), "table")
+        self.assertEqual(h.eval("type(require('testapi').get().fail_list)"), "function")
+        self.assertTrue(bool(h.eval("package.loaded.memtrim ~= nil")), "tv.lua boot must load memtrim")
         self.assertIsNotNone(api.state, "the test interface must expose tv.lua's state table")
         rows = lua_to_py(api.SettingsKit.rows("play"))
         ids = [str(r["id"]) for r in rows]

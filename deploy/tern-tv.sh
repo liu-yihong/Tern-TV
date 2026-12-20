@@ -161,6 +161,11 @@ fi
 # Optional test/benchmark-only extra mpv args (whitespace-separated; do not put spaces in values).
 MPV_EXTRA=()
 if [ -n "${TERN_MPV_EXTRA:-}" ]; then read -r -a MPV_EXTRA <<< "$TERN_MPV_EXTRA"; fi
+# P1 memory: cap FFmpeg's software decoder threads on the stock/lean path only.
+# Reset and recompute this per launch attempt, so a hardware fallback to stock
+# mpv gets the cap on the next loop iteration while the rkmpp-copy bundle never
+# does. MPV_EXTRA is placed after it, so TERN_MPV_EXTRA can override the value.
+THREAD_OPT=()
 
 RESTART_COUNT=0
 RESTART_WINDOW=$(date +%s 2>/dev/null || echo 0)
@@ -168,8 +173,10 @@ RC=1
 while true; do
     if [ "$USE_HW" = 1 ]; then
         MPV_BIN="$HW_BUNDLE/bin/mpv"; HW_OPT="--hwdec=rkmpp-copy"; export LD_LIBRARY_PATH="/usr/lib/libmali:$HW_BUNDLE/lib:/emuelec/lib:/emuelec/lib32"
+        THREAD_OPT=()
     else
         MPV_BIN="$MPV_STOCK"; HW_OPT="--hwdec=no"; export LD_LIBRARY_PATH="$STOCK_LD_LIBRARY_PATH"
+        THREAD_OPT=(--vd-lavc-threads=3)
     fi
     export TERN_MPV_BIN="$MPV_BIN"
     echo "$(date '+%m-%d %H:%M:%S') --- mpv start: $(date) mode=$([ "$USE_HW" = 1 ] && echo hw || echo stock) bin=$MPV_BIN ---" >> "$LOGFILE"
@@ -178,6 +185,7 @@ while true; do
         --network-timeout=15 --input-conf="$APP_DIR/fallback.conf" \
         --demuxer-max-bytes=32MiB --demuxer-max-back-bytes=0 \
         --load-scripts=no --ytdl=no --volume=80 --msg-level=all=info,cplayer=v \
+        "${THREAD_OPT[@]}" \
         "${MPV_EXTRA[@]}" \
         --script="$APP_DIR/src/tv.lua" 2>&1 | awk '{ print strftime("%m-%d %H:%M:%S"), $0; fflush() }' >>"$LOGFILE"
     RC=$?

@@ -188,7 +188,7 @@ if settings.hwdec ~= true then settings.hwdec = false end
 local HWDEC_BUNDLE_ABSENT = (os.getenv("TERN_HWDEC_BUNDLE") == "0")
 local EDITION_LABEL = HWDEC_BUNDLE_ABSENT and "精简版" or "完整版"
 require("bootconfig").apply(settings, { boot_anim = saw_boot_anim, splash = saw_splash, splash_detail = saw_splash_detail, splash_seconds = saw_splash_seconds })
-local render, SettingsKit, ModernUI, SelfUpdate, BootAnim, Quit, BootSeq, BootSound, BootModern, Volume
+local render, SettingsKit, ModernUI, SelfUpdate, BootAnim, Quit, BootSeq, BootSound, BootModern, Volume, MemTrim
 
 -- AUDIT-4 R2: shared context for the feature modules.  Tables are shared;
 -- callbacks are attached after their definitions below (late-bound via Ctx).
@@ -864,7 +864,7 @@ local function fail_list(msg, reason)
     lines = { string.format("%d 条线路%s。", n, (reason == "error" and "都无法打开" or "都没有响应")), "可能是网络不稳定，或这个节目源已失效。" }
   end
   state.fail = { row = row, msg = msg or "播放失败", title = title, lines = lines, hint = hint, reason = reason, index = 1 }
-  render()
+  render(); if MemTrim then MemTrim.schedule() end
 end
 
 try_next_line = function(reason)
@@ -1147,7 +1147,7 @@ local function finish_stop()
     for i, r in ipairs(rows) do if r.key == state.lastKey then state.row = i; break end end
   end
   clamp_view(rows)
-  render(); auto_check_on_list()
+  render(); auto_check_on_list(); if MemTrim then MemTrim.schedule() end
   if state.bench_stop then
     log(string.format("[bench] stop-to-list: %d ms", Util.uptime_ms() - state.bench_stop))
     state.bench_stop = nil
@@ -2309,7 +2309,7 @@ BootModern = require("bootmodern").new(Ctx)
 BootSound = require("bootsound").new(Ctx)
 BootAnim = require("bootanim").new(Ctx)
 Quit = require("quit").new(Ctx)
-Volume = require("volume").new(Ctx)
+Volume = require("volume").new(Ctx); MemTrim = require("memtrim").new(Ctx)
 Ctx.BootSeq, Ctx.BootModern, Ctx.BootSound, Ctx.BootAnim, Ctx.Quit, Ctx.volume = BootSeq, BootModern, BootSound, BootAnim, Quit, Volume
 Ctx.quit_app = function(reason) return Quit.quit_app(reason) end
 Ctx.boot_setup = function() new_settings_state("play"); render() end
@@ -2326,8 +2326,8 @@ end
 require("testapi").register({ state = state, settings = settings, SettingsKit = SettingsKit, ModernUI = ModernUI, render = render,
   draw_bitmap_list = draw_bitmap_list, draw_bitmap_modal = draw_bitmap_modal, draw_bitmap_splash = draw_bitmap_splash, draw_bitmap_volume = draw_bitmap_volume, draw_play_overlay = draw_play_overlay, draw_modern_overlay = draw_modern_overlay,
   draw_play_stats = draw_play_stats, draw_modern_volume_osd = draw_modern_volume_osd, draw_volume_osd = draw_volume_osd, show_volume_osd = show_volume_osd, overlay_style = overlay_style, add_overlay_box = add_overlay_box, play_help_text = play_help_text, toggle_play_info = toggle_play_info, toggle_play_help = toggle_play_help,
-  show_channel_banner = show_channel_banner, toggle_fav = toggle_fav, play_line = play_line, try_next_line = try_next_line, build_log_view = build_log_view, source_add_submit = source_add_submit, update_all_sources = update_all_sources, open_add_source = open_add_source,
-  Overlays = Overlays, AutoUpdate = AutoUpdate, SelfUpdate = SelfUpdate, BootAnim = BootAnim, Quit = Quit, Volume = Volume,
+  show_channel_banner = show_channel_banner, toggle_fav = toggle_fav, play_line = play_line, try_next_line = try_next_line, fail_list = fail_list, build_log_view = build_log_view, source_add_submit = source_add_submit, update_all_sources = update_all_sources, open_add_source = open_add_source,
+  Overlays = Overlays, AutoUpdate = AutoUpdate, SelfUpdate = SelfUpdate, BootAnim = BootAnim, Quit = Quit, Volume = Volume, MemTrim = MemTrim, Ctx = Ctx,
   BootSeq = BootSeq, BootModern = BootModern, BootSound = BootSound, list_sources = list_sources, load_source = load_source, get_channels = function() return channels end, get_rows = function() return allRows end, currentRows = currentRows })
 
 mp.set_property_number("volume", settings.volume)
