@@ -121,7 +121,7 @@ local state = { tab = tabs[3] and tabs[3].id or (tabs[1] and tabs[1].id), row = 
   sleepWarn = false, sleepDark = false, sleepFade = nil,
   autoUpdateSeq = 0, updateBusy = false, autoReloadPending = false,
   search = nil, lineCheck = nil, lineCheckSeq = 0, lineTimes = {}, lineTimesDisk = nil,
-  searchLast = "", searchLastPath = Config.HOME .. "/search_last.txt" }
+  searchLast = "", searchLastPath = Config.HOME .. "/search_last.txt", radioMode = Util.is_radio_source(Config.PLAYLIST) }
 
 local function currentRows() return lib.filterRows(allRows, state.tab) end
 local ov = mp.create_osd_overlay("ass-events")
@@ -201,7 +201,7 @@ local Ctx = {
   get_tabs = function() return tabs end,
   get_all_channels = function() return allChannels end,
   get_hidden_lines = function() return hiddenLines end,
-  get_source_name = function() return sourceName end,
+  get_source_name = function() return sourceName end, is_radio = function() return state.radioMode == true end,
   current_rows = currentRows,
   on_bitmap_presented = function()
     bitmap_present = true
@@ -402,13 +402,13 @@ local function load_source(path, force)
     if reason == "missing" then return false end
     -- A malformed playlist must not lock the app: fall back to an empty list
     -- and show the parse error (audit F3).
-    sourceName = Util.basename(path); Config.PLAYLIST = path
+    sourceName = Util.basename(path); state.radioMode = Util.is_radio_source(path); Config.PLAYLIST = path
     allChannels = {}; channels = {}; allRows = {}; tabs = lib.tabs({})
     state.tab = tabs[1] and tabs[1].id or "fav"; state.row = 1; state.top = 1
     state.loadError = "节目源解析失败，请更换节目源"
     return true
   end
-  sourceName = Util.basename(path); Config.PLAYLIST = path
+  sourceName = Util.basename(path); state.radioMode = Util.is_radio_source(path); Config.PLAYLIST = path
   allChannels = c or {}
   channels = HiddenLines.filter(allChannels, hiddenLines)
   state.loadError = nil
@@ -2319,7 +2319,7 @@ Ctx.after_reveal = function() if state.playing then draw_play_overlay() end end
 Ctx.clear_channels = function()
   allChannels = {}; channels = {}; allRows = {}; tabs = lib.tabs({})
   state.tab = tabs[1] and tabs[1].id or "fav"; state.row = 1; state.top = 1
-  state.loadError = nil; sourceName = Util.basename("")
+  state.loadError = nil; state.radioMode = false; sourceName = Util.basename("")
 end
 
 -- AUDIT-5 S3: harness-only test interface (src/testapi.lua); no UI code reads it.
@@ -2328,7 +2328,7 @@ require("testapi").register({ state = state, settings = settings, SettingsKit = 
   draw_play_stats = draw_play_stats, draw_modern_volume_osd = draw_modern_volume_osd, draw_volume_osd = draw_volume_osd, show_volume_osd = show_volume_osd, overlay_style = overlay_style, add_overlay_box = add_overlay_box, play_help_text = play_help_text, toggle_play_info = toggle_play_info, toggle_play_help = toggle_play_help,
   show_channel_banner = show_channel_banner, toggle_fav = toggle_fav, play_line = play_line, try_next_line = try_next_line, build_log_view = build_log_view, source_add_submit = source_add_submit, update_all_sources = update_all_sources, open_add_source = open_add_source,
   Overlays = Overlays, AutoUpdate = AutoUpdate, SelfUpdate = SelfUpdate, BootAnim = BootAnim, Quit = Quit, Volume = Volume,
-  BootSeq = BootSeq, BootModern = BootModern, BootSound = BootSound, list_sources = list_sources, get_channels = function() return channels end, get_rows = function() return allRows end, currentRows = currentRows })
+  BootSeq = BootSeq, BootModern = BootModern, BootSound = BootSound, list_sources = list_sources, load_source = load_source, get_channels = function() return channels end, get_rows = function() return allRows end, currentRows = currentRows })
 
 mp.set_property_number("volume", settings.volume)
 apply_playback_options()

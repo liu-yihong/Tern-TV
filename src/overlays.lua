@@ -80,6 +80,131 @@ function M.new(env)
     for _, l in ipairs(sh) do lines[#lines + 1] = l end
   end
 
+  local function is_radio() return state.radioMode == true end
+
+  -- Radio mode (source filename contains radio/电台/广播): the playing screen
+  -- is a full-screen listening view.  Now-playing metadata comes from mpv
+  -- (ICY StreamTitle / title, case-insensitive); media-title is only a clean
+  -- fallback and never a URL or the station name.  No artwork: a text mark and
+  -- an ON AIR accent are used instead.
+  local function radio_station_name()
+    local r = state.playRow
+    local raw = r and (r.name or r.key) or ""
+    local mui = env.ModernUI
+    if mui and type(mui.display_name) == "function" then
+      local ok, n = pcall(mui.display_name, raw); if ok and n then raw = n end
+    end
+    return tostring(raw or "")
+  end
+  local function clean_radio_title(v)
+    local s = tostring(v or "")
+    local q = s:match("StreamTitle%s*=%s*'(.-)'") or s:match('StreamTitle%s*=%s*"(.-)"')
+    if q then s = q end
+    s = s:gsub("^%s+", ""):gsub("%s+$", "")
+    s = s:gsub("^'(.*)'$", "%1"):gsub('^"(.*)"$', "%1")
+    return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+  end
+  local function radio_now_playing()
+    local station = radio_station_name()
+    local meta
+    local ok, m = pcall(mp.get_property_native, "metadata")
+    if ok and type(m) == "table" then
+      local found = {}
+      for k, v in pairs(m) do
+        if type(v) == "string" then
+          local lk = tostring(k):lower()
+          if (lk == "icy-title" or lk == "streamtitle" or lk == "title") and (found[lk] == nil or found[lk] == "") then found[lk] = v end
+        end
+      end
+      meta = found["icy-title"] or found["streamtitle"] or found["title"]
+    elseif ok and m ~= nil then
+      -- Python/harness dict userdata has no Lua pairs(): try the usual keys
+      -- directly, then read its repr so any casing of the three keys works.
+      for _, k in ipairs({ "icy-title", "StreamTitle", "title", "ICY-TITLE", "Icy-Title", "streamtitle", "STREAMTITLE", "Title", "TITLE" }) do
+        local okv, v = pcall(function() return m[k] end)
+        if okv and type(v) == "string" and v ~= "" then meta = v; break end
+      end
+      if meta == nil then
+        local found = {}
+        for k, v in tostring(m):gmatch("'([^']+)'%s*:%s*'([^']*)'") do
+          local lk = tostring(k):lower()
+          if (lk == "icy-title" or lk == "streamtitle" or lk == "title") and (found[lk] == nil or found[lk] == "") then found[lk] = v end
+        end
+        meta = found["icy-title"] or found["streamtitle"] or found["title"]
+      end
+    end
+    local title = clean_radio_title(meta)
+    if title ~= "" then return title, true end
+    local okm, mt = pcall(mp.get_property, "media-title")
+    if okm and type(mt) == "string" then
+      local t = clean_radio_title(mt)
+      local low = t:lower()
+      local is_url = low:match("^[%a][%w+.-]*://") ~= nil or low:match("^//") ~= nil
+      if t ~= "" and not is_url and low ~= station:lower() then return t, true end
+    end
+    return "等待曲目信息…", false
+  end
+  local function fit_ass_text(s, fs, maxw)
+    s = tostring(s or "")
+    if ass_text_units(s, fs) <= maxw then return s end
+    local n = #utf8chars(s)
+    while n > 1 and ass_text_units(uth(s, n), fs) > maxw do n = n - 1 end
+    return uth(s, n)
+  end
+  local function draw_radio_modern(out)
+    local T = U.T
+    U.rect(out, 0, 0, W, H, T.canvas)
+    U.rect(out, 64, 56, 6, 40, T.accent)
+    U.text(out, 84, 76, "Tern TV · 电台", 30, T.accent, 4, true)
+    U.text(out, 960, 76, "● ON AIR", 28, T.accent, 6, true)
+    U.text(out, 512, 214, "正在收听", 28, T.dim, 5, false)
+    U.text(out, 512, 286, U.fit(radio_station_name(), 64, 880), 64, T.text, 5, true)
+    U.rect(out, 372, 344, 280, 3, T.accent)
+    local now, live = radio_now_playing()
+    U.text(out, 512, 392, "正在播放", 26, T.dim, 5, false)
+    U.text(out, 512, 444, U.fit(now, 40, 880), 40, live and T.text or T.dim, 5, true)
+    if not live then U.text(out, 512, 494, "电台直播", 26, T.dim, 5, false) end
+    local hs = { 16, 30, 22, 42, 28, 36, 18 }
+    for i, hh in ipairs(hs) do U.rect(out, 460 + (i - 1) * 16, 620 - hh, 8, hh, T.accent) end
+  end
+  local function draw_radio_retro(lines, st)
+    Util.chrome_rect(lines, 0, 0, W, H, st.bg)
+    Util.chrome_rect(lines, 64, 56, 6, 40, st.accent)
+    lines[#lines + 1] = string.format([[{\an4\pos(84,76)\fs30\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, st.accent, esc("Tern TV · 电台"))
+    lines[#lines + 1] = string.format([[{\an6\pos(960,76)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, st.accent, esc("● ON AIR"))
+    lines[#lines + 1] = string.format([[{\an5\pos(512,214)\fs28\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, st.dim, esc("正在收听"))
+    lines[#lines + 1] = string.format([[{\an5\pos(512,286)\fs60\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, st.fg, esc(fit_ass_text(radio_station_name(), 60, 880)))
+    Util.chrome_rect(lines, 372, 344, 280, 3, st.accent)
+    local now, live = radio_now_playing()
+    lines[#lines + 1] = string.format([[{\an5\pos(512,392)\fs26\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, st.dim, esc("正在播放"))
+    lines[#lines + 1] = string.format([[{\an5\pos(512,444)\fs40\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, live and st.fg or st.dim, esc(fit_ass_text(now, 40, 880)))
+    if not live then
+      lines[#lines + 1] = string.format([[{\an5\pos(512,494)\fs26\b1\bord0\shad0\fn%s\c&H%s&}%s]], st.font, st.dim, esc("电台直播"))
+    end
+    local hs = { 16, 30, 22, 42, 28, 36, 18 }
+    for i, hh in ipairs(hs) do Util.chrome_rect(lines, 460 + (i - 1) * 16, 620 - hh, 8, hh, st.accent) end
+  end
+  -- Radio hint bar: the 6/7 radio items do not fit U.hints' 26 px + 22 px gap
+  -- row, so radio uses a compact 24 px / 16 px row in the same 12..1012 panel.
+  -- U.last_hints still reports shown/requested/needed/width for fit tests.
+  local function radio_modern_hints(out, hints)
+    local S, GAP, T = 24, 16, U.T
+    local function total(n)
+      local t = 0
+      for i = 1, n do t = t + U.width(hints[i][1] .. " " .. hints[i][2], S) + (i > 1 and GAP or 0) end
+      return t
+    end
+    local n = #hints
+    while n > 1 and total(n) > 1000 do n = n - 1 end
+    U.last_hints = { shown = n, requested = #hints, needed = total(#hints), width = 1000 }
+    local cx = 12
+    for i = 1, n do
+      local k, v = hints[i][1], hints[i][2]
+      U.text(out, cx, 732, k, S, T.focusBg, 4, true); cx = cx + U.width(k .. " ", S)
+      U.text(out, cx, 732, v, S, T.text, 4); cx = cx + U.width(v, S) + GAP
+    end
+  end
+
   -- LAUNCH-ABOUT-MUTE section 3: mute lives in mpv's mute property.  A small
   -- crossed-speaker badge is drawn on the volume overlay while muted, so the
   -- state stays visible in every theme and on the list as well as in playback.
@@ -137,6 +262,18 @@ function M.new(env)
   -- UX1: one entry per action, shared by both playback renderers.  The old list
   -- duplicated 换台/换线, which pushed L2/R2 音量 off every screen.
   local function play_hint_items()
+    if is_radio() then
+      local items = { { "↑↓ L1/R1", "换台" } }
+      local r = state.playRow
+      local count = r and #(r.lines or {}) or 0
+      if count > 1 then items[#items + 1] = { "←→ X", "换地址" } end
+      items[#items + 1] = { "A", state.paused and "继续" or "暂停" }
+      items[#items + 1] = { "Y", "收藏" }
+      items[#items + 1] = { "B", "返回列表" }
+      items[#items + 1] = { "SELECT", state.stats and "隐藏" or "信息" }
+      items[#items + 1] = { "L2/R2", "音量 · 同按 静音" }
+      return items
+    end
     return {
       { "↑↓ L1/R1", "换台" }, { "←→ X", "换线" }, { "A", state.paused and "继续" or "暂停" },
       { "Y", "收藏" }, { "B", "返回" }, { "SELECT", state.stats and "隐藏" or "信息" },
@@ -154,12 +291,14 @@ function M.new(env)
   local function play_help_text(st)
     -- UI-UX.md §5.3/§7: same hint set as modern.
     local groups = play_hint_items()
+    local fs = is_radio() and 18 or 20
+    local limit = is_radio() and 945 or 930
     local function plain(gs)
       local p = {}
       for _, kv in ipairs(gs) do p[#p + 1] = kv[1] .. kv[2] end
       return table.concat(p, "  ")
     end
-    while #groups > 4 and ass_text_units(plain(groups), 20) > 930 do table.remove(groups) end
+    while #groups > 4 and ass_text_units(plain(groups), fs) > limit do table.remove(groups) end
     local parts = {}
     for _, kv in ipairs(groups) do
       parts[#parts + 1] = string.format("{\\c&H%s&}%s{\\c&H%s&}%s", st.key or st.accent, kv[1], st.fg, kv[2])
@@ -238,15 +377,23 @@ function M.new(env)
     -- painted through the legacy ASS/Unifont overlay path to keep the pixel look.
     local d = state.statsData or {}
     local sleep_txt = env.power.sleep_remaining_text()
-    local x, y, w, h = 598, 24, 402, sleep_txt and 332 or 296
+    local radio = is_radio()
+    local x, y, w = 598, 24, 402
+    local h = radio and (sleep_txt and 214 or 176) or (sleep_txt and 332 or 296)
     add_overlay_box(lines, x, y, w, h, st)
-    lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs30\b1\bord0\shad0\fn%s\c&H%s&}播放信息]], x + 18, y + 24, st.font, st.fg)
+    lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs30\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 18, y + 24, st.font, st.fg, radio and "电台信息" or "播放信息")
     Util.chrome_rect(lines, x + 16, y + 54, w - 32, 1, st.border)
-    local rows = {
-      { "画面", d.resline or "-" }, { "视频", d.videoline or "-" }, { "音频", d.audioline or "-" },
-      { "网速", d.net or "-" }, { "缓冲", d.bufline or "-" }, { "丢帧", d.drops or "-" },
-      { "音画同步", d.syncline or "-" },
-    }
+    local rows
+    if radio then
+      -- Radio has no picture: only the audio / network / buffer rows.
+      rows = { { "音频", d.audioline or "-" }, { "网速", d.net or "-" }, { "缓冲", d.bufline or "-" } }
+    else
+      rows = {
+        { "画面", d.resline or "-" }, { "视频", d.videoline or "-" }, { "音频", d.audioline or "-" },
+        { "网速", d.net or "-" }, { "缓冲", d.bufline or "-" }, { "丢帧", d.drops or "-" },
+        { "音画同步", d.syncline or "-" },
+      }
+    end
     local ry = y + 62
     for _, r in ipairs(rows) do
       lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs26\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 18, ry, st.font, st.fg, esc(r[1]))
@@ -264,6 +411,10 @@ function M.new(env)
     if state.goodbye or (state.bootanim and state.bootanim.active) then return end
     local T = U.T
     local out = {}
+    local radio = is_radio()
+    -- Radio: full-screen listening view behind everything else (replaces the
+    -- video layer).  Cards/messages/hints are then drawn on top as usual.
+    if radio and state.playing then draw_radio_modern(out) end
     local connecting_shown = state.connecting and state.connecting.visible
     -- UX-H: state.zapPending is set from the zap press until the connecting card
     -- appears (or playback starts).  Cover the old picture and keep a pending
@@ -276,13 +427,19 @@ function M.new(env)
     if state.stats and state.loaded and not connecting_shown and not zap_wait then
       local d = state.statsData or {}
       local sleep_txt = env.power.sleep_remaining_text()
-      local x, y, w, h = 598, 24, 402, sleep_txt and 332 or 296
+      local x, y, w = 598, 24, 402
+      local h = radio and (sleep_txt and 214 or 176) or (sleep_txt and 332 or 296)
       U.box(out, x, y, w, h, T.panel, T.line)
-      U.text(out, x + 18, y + 24, "播放信息", 30, T.text, 4, true)
-      local rows = {
-        { "画面", d.resline or "-" }, { "视频", d.videoline or "-" }, { "音频", d.audioline or "-" },
-        { "网速", d.net or "-" }, { "缓冲", d.bufline or "-" }, { "丢帧", d.drops or "-" }, { "音画同步", d.syncline or "-" },
-      }
+      U.text(out, x + 18, y + 24, radio and "电台信息" or "播放信息", 30, T.text, 4, true)
+      local rows
+      if radio then
+        rows = { { "音频", d.audioline or "-" }, { "网速", d.net or "-" }, { "缓冲", d.bufline or "-" } }
+      else
+        rows = {
+          { "画面", d.resline or "-" }, { "视频", d.videoline or "-" }, { "音频", d.audioline or "-" },
+          { "网速", d.net or "-" }, { "缓冲", d.bufline or "-" }, { "丢帧", d.drops or "-" }, { "音画同步", d.syncline or "-" },
+        }
+      end
       local ry = y + 62
       for _, r in ipairs(rows) do
         U.text(out, x + 18, ry, r[1], 26, T.text, 4, false)
@@ -297,7 +454,7 @@ function M.new(env)
     if not pv and zap_wait and settings.channel_banner and state.connecting and not state.connecting.visible then
       pv = { name = state.connecting.name or "", line = state.connecting.li or 1, count = state.connecting.count or 1 }
     end
-    if pv and settings.channel_banner then
+    if pv and settings.channel_banner and not radio then
       local bx, by, bw = 24, 24, 400
       local sleep_txt = env.power.sleep_remaining_text()
       local bh = sleep_txt and 84 or 58
@@ -331,9 +488,14 @@ function M.new(env)
         Mascot.ass(out, settings.theme, f, 512 - math.floor(lw / 2), y + 8, 3)
       end
       U.text(out, 512, y + 92, "正在连接 " .. U.fit(c.name or "", 30, 520), 30, T.text, 5, true)
-      U.text(out, 512, y + 134, string.format("线路 %d/%d，已等待 %d 秒（最多 %d 秒）", tonumber(c.li) or 1, count, elapsed, tonumber(settings.timeout) or 20), 26, T.dim, 5, false)
+      local detail
+      if radio then
+        if count > 1 then detail = string.format("地址 %d/%d，已等待 %d 秒（最多 %d 秒）", tonumber(c.li) or 1, count, elapsed, tonumber(settings.timeout) or 20)
+        else detail = string.format("已等待 %d 秒（最多 %d 秒）", elapsed, tonumber(settings.timeout) or 20) end
+      else detail = string.format("线路 %d/%d，已等待 %d 秒（最多 %d 秒）", tonumber(c.li) or 1, count, elapsed, tonumber(settings.timeout) or 20) end
+      U.text(out, 512, y + 134, detail, 26, T.dim, 5, false)
       local hints = { { "B", "返回列表" } }
-      if count > 1 then hints[#hints + 1] = { "→", "换下一条线路" } end
+      if count > 1 then hints[#hints + 1] = { "→", radio and "换下一个地址" or "换下一条线路" } end
       U.hints(out, x + 60, y + 176, w - 120, hints, true)
     end
     local buffering_shown = state.buffering and state.bufferingVisible and not connecting_shown
@@ -350,11 +512,11 @@ function M.new(env)
       if can then
         local elapsed = math.max(0, (uptime_ms() - (state.bufferStarted or uptime_ms())) / 1000)
         local remain = math.max(0, math.ceil(BUFFER_SWITCH_SECONDS - elapsed))
-        detail = string.format("%d 秒后自动换到线路 %d", remain, nextli)
+        detail = string.format(radio and "%d 秒后自动换到地址 %d" or "%d 秒后自动换到线路 %d", remain, nextli)
       else detail = string.format("正在等待信号恢复，%d 秒后停止", BUFFER_LONG_SECONDS) end
       U.text(out, 512, y + 78, detail, 26, T.dim, 5, false)
       local hints = { { "B", "返回列表" } }
-      if can then hints[#hints + 1] = { "→", "现在换线" } end
+      if can then hints[#hints + 1] = { "→", radio and "现在换地址" or "现在换线" } end
       U.hints(out, x + 80, y + 118, w - 160, hints, true)
     end
     if state.paused and not connecting_shown and not buffering_shown then
@@ -387,7 +549,8 @@ function M.new(env)
       -- 26 px, so the panel/row spans x=12..1012 instead of 24..1000 (all items
       -- still shown; no silent drop of L2/R2).
       U.box(out, 12, 704, 1000, 52, T.panel, T.line)
-      U.hints(out, 12, 732, 1000, play_hint_items(), false)
+      if radio then radio_modern_hints(out, play_hint_items())
+      else U.hints(out, 12, 732, 1000, play_hint_items(), false) end
     end
     if #out == 0 then pcall(function() ov:remove() end)
     else
@@ -404,6 +567,10 @@ function M.new(env)
     -- the same zones, content, hints and wording as the modern cards.
     local lines = {}
     local st = overlay_style()
+    local radio = is_radio()
+    -- Radio: full-screen listening view behind everything else.  The cover,
+    -- cards, warnings, hints and playMsg are appended on top as usual.
+    if radio then draw_radio_retro(lines, st) end
     local c = state.connecting
     local cshow = c and c.visible
     local bshow = state.buffering and state.bufferingVisible and not cshow
@@ -417,7 +584,7 @@ function M.new(env)
     if not pv and zap_wait and settings.channel_banner and c and not c.visible then
       pv = { name = c.name or "", line = c.li or 1, count = c.count or 1 }
     end
-    if pv and settings.channel_banner then
+    if pv and settings.channel_banner and not radio then
       local suffix = string.format("   线路 %d/%d", tonumber(pv.line) or 1, tonumber(pv.count) or 1)
       if muted_now() then suffix = suffix .. " · 静音" end
       local full = env.ModernUI.display_name(pv.name or "")
@@ -442,10 +609,14 @@ function M.new(env)
       local count = tonumber(c.count) or 1
       local elapsed = math.max(0, math.floor((uptime_ms() - (c.started or uptime_ms())) / 1000))
       local title = "正在连接 " .. uth(env.ModernUI.display_name(c.name or ""), 18)
-      local detail = string.format("线路 %d/%d，已等待 %d 秒（最多 %d 秒）", tonumber(c.li) or 1, count, elapsed, tonumber(settings.timeout) or 20)
+      local detail
+      if radio then
+        if count > 1 then detail = string.format("地址 %d/%d，已等待 %d 秒（最多 %d 秒）", tonumber(c.li) or 1, count, elapsed, tonumber(settings.timeout) or 20)
+        else detail = string.format("已等待 %d 秒（最多 %d 秒）", elapsed, tonumber(settings.timeout) or 20) end
+      else detail = string.format("线路 %d/%d，已等待 %d 秒（最多 %d 秒）", tonumber(c.li) or 1, count, elapsed, tonumber(settings.timeout) or 20) end
       local kc = st.key or st.accent
       local hint = string.format("{\\c&H%s&}B{\\c&H%s&} 返回列表", kc, st.fg)
-      if count > 1 then hint = hint .. string.format("    {\\c&H%s&}→{\\c&H%s&} 换下一条线路", kc, st.fg) end
+      if count > 1 then hint = hint .. string.format("    {\\c&H%s&}→{\\c&H%s&} ", kc, st.fg) .. (radio and "换下一个地址" or "换下一条线路") end
       local w, h = 620, 212; local x = math.floor((W - w) / 2); local y = 246
       add_overlay_box(lines, x, y, w, h, st)
       if Mascot then
@@ -466,11 +637,11 @@ function M.new(env)
       if can then
         local elapsed = math.max(0, (uptime_ms() - (state.bufferStarted or uptime_ms())) / 1000)
         local remain = math.max(0, math.ceil(BUFFER_SWITCH_SECONDS - elapsed))
-        detail = string.format("%d 秒后自动换到线路 %d", remain, nextli)
+        detail = string.format(radio and "%d 秒后自动换到地址 %d" or "%d 秒后自动换到线路 %d", remain, nextli)
       else detail = string.format("正在等待信号恢复，%d 秒后停止", BUFFER_LONG_SECONDS) end
       local kc = st.key or st.accent
       local hint = string.format("{\\c&H%s&}B{\\c&H%s&} 返回列表", kc, st.fg)
-      if can then hint = hint .. string.format("    {\\c&H%s&}→{\\c&H%s&} 现在换线", kc, st.fg) end
+      if can then hint = hint .. string.format("    {\\c&H%s&}→{\\c&H%s&} ", kc, st.fg) .. (radio and "现在换地址" or "现在换线") end
       local w, h = 620, 148; local x = math.floor((W - w) / 2); local y = 286
       add_overlay_box(lines, x, y, w, h, st)
       lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs28\b1\bord0\shad0\fn%s\c&H%s&}网络较慢，正在缓冲]], y + 34, st.font, st.fg)
@@ -501,7 +672,7 @@ function M.new(env)
     -- the modern overlay.
     if state.help and not cshow and not zap_wait then
       add_overlay_box(lines, 26, 710, 972, 46, st)
-      lines[#lines + 1] = string.format([[{\an5\pos(512,733)\fs20\b1\bord0\shad0\fn%s}%s]], st.font, play_help_text(st))
+      lines[#lines + 1] = string.format([[{\an5\pos(512,733)\fs%d\b1\bord0\shad0\fn%s}%s]], radio and 18 or 20, st.font, play_help_text(st))
     end
     if state.playMsg then
       local msg = state.playMsg

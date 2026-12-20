@@ -99,11 +99,13 @@ local function draw_bitmap_list()
     end
     -- UI-UX.md §7: same content and wording as modern, pixel look retained.
     local gtabs = ModernUI.group_tabs()
+    local radio = env.is_radio and env.is_radio() or false
     local gidx, gtotal = 0, #gtabs
     for i, t in ipairs(gtabs) do if t.id == state.tab then gidx = i end end
     local right = (gidx > 0) and string.format("第 %d / %d 组", gidx, gtotal) or (state.tab == "fav" and "收藏" or "最近")
     local headTitle = sourceName
     if #allChannels == 0 then headTitle = state.loadError and "无法读取节目源" or "还没有节目源"; right = "" end
+    if radio and right ~= "" then right = "电台 · " .. right end
     local clocktext = Power.clock_battery_text()
     if clocktext ~= "" then right = (right ~= "" and (right .. "   " .. clocktext)) or clocktext end
     -- Retro canvas pixels are doubled on the 1024x768 screen, so sleek x1 here
@@ -166,11 +168,11 @@ local function draw_bitmap_list()
     end
     if #rows == 0 then
       local msg
-      if #allChannels > 0 and #channels == 0 then msg = "所有线路已隐藏。按 START → 设置 → 维护 恢复。"
+      if #allChannels > 0 and #channels == 0 then msg = radio and "所有播放地址已隐藏。按 START → 设置 → 维护 恢复。" or "所有线路已隐藏。按 START → 设置 → 维护 恢复。"
       elseif gtotal == 0 then msg = "所有分组都已隐藏。按 START，在设置中重新显示。"
-      elseif state.tab == "fav" then msg = "还没有收藏。在频道上按 Y 即可收藏。"
-      elseif state.tab == "recent" then msg = "还没有播放记录。看过的频道会出现在这里。"
-      else msg = "这个分组没有频道。" end
+      elseif state.tab == "fav" then msg = radio and "还没有收藏。在电台上按 Y 即可收藏。" or "还没有收藏。在频道上按 Y 即可收藏。"
+      elseif state.tab == "recent" then msg = radio and "还没有播放记录。听过的电台会出现在这里。" or "还没有播放记录。看过的频道会出现在这里。"
+      else msg = radio and "这个分组没有电台。" or "这个分组没有频道。" end
       c:text(16, 68, fit(msg, 480), "dim")
       if Mascot and (state.tab == "fav" or state.tab == "recent") then
         local f = Mascot.frame("idle_cute", Util.uptime_ms())
@@ -185,7 +187,7 @@ local function draw_bitmap_list()
         local sel = (i == state.row)
         if sel then c:fill(3, y - 1, 308, 18, "focusBg") end
         local fg = sel and "focusFg" or "text"
-        local value = ModernUI.row_value(r)
+        local value = ModernUI.row_value(r, radio)
         local vw = value ~= "" and (c:width(value) + 6) or 0
         local prefix = ""
         if state.lastKey and r.key == state.lastKey then prefix = prefix .. "► " end
@@ -225,9 +227,9 @@ local function draw_bitmap_list()
           c:text(324, dy, fit(ModernUI.display_group(graw), 176), "accent")
         end
         dy = dy + 22
-        local lineinfo = tostring(tonumber(r.count) or 1) .. " 条线路"
+        local lineinfo = tostring(tonumber(r.count) or 1) .. (radio and " 个播放地址" or " 条线路")
         local gi = goodline_index(r)
-        if gi then lineinfo = lineinfo .. "，优先第 " .. tostring(gi) .. " 条" end
+        if gi then lineinfo = lineinfo .. "，优先第 " .. tostring(gi) .. (radio and " 个" or " 条") end
         c:text(324, dy, fit(lineinfo, 176), "text"); dy = dy + 22
         local rname = tostring(r.name or "")
         local geo, not24 = rname:find("[Geo-blocked]", 1, true) ~= nil, rname:find("[Not 24/7]", 1, true) ~= nil
@@ -256,7 +258,7 @@ local function draw_bitmap_list()
         else hint = "←→ 分组  START 菜单" end
       else
         -- UX5: same hint set as modern, including L1/R1 翻页 and 全部分组.
-        hint = "A 播放 X 线路 Y 收藏 ←→ 分组 L1/R1 翻页 SELECT 全部分组 START 菜单"
+        hint = (radio and "A 收听" or "A 播放") .. " X 线路 Y 收藏 ←→ 分组 L1/R1 翻页 SELECT 全部分组 START 菜单"
       end
       c:text(4, 367, fit(hint, 504), "text")
     end

@@ -145,6 +145,13 @@ function M.basename(path)
   return (b:gsub("%.[%w]+$", ""))
 end
 
+-- Radio-mode source convention (AUDIT-7 follow-up): a source file whose name
+-- contains radio/电台/广播 (case-insensitive) enters the audio presentation.
+function M.is_radio_source(path)
+  local b = M.basename(path):lower()
+  return b:find("radio", 1, true) ~= nil or b:find("电台", 1, true) ~= nil or b:find("广播", 1, true) ~= nil
+end
+
 -- ASS text escaping: line breaks/tabs to spaces and ASS override/backslash
 -- characters to full-width lookalikes (UI strings must not break the overlay).
 function M.esc(s)

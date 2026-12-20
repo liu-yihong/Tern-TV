@@ -75,12 +75,12 @@ local function row_flags(r)
   return name:find("[Geo-blocked]", 1, true) ~= nil or name:find("限地区", 1, true) ~= nil,
     name:find("[Not 24/7]", 1, true) ~= nil or name:find("非全天", 1, true) ~= nil
 end
-local function row_value(r)
+local function row_value(r, radio)
   local geo, not24 = row_flags(r)
   if geo and not24 then return "限地区 · 非全天" end
   if geo then return "限地区" end
   if not24 then return "非全天" end
-  if (tonumber(r.count) or 1) > 1 then return tostring(r.count) .. " 线路" end
+  if (tonumber(r.count) or 1) > 1 then return tostring(r.count) .. (radio and " 个地址" or " 线路") end
   return ""
 end
 local SOURCE_COUNT_CACHE = {}
@@ -574,9 +574,11 @@ local function render_modern()
     render_firstrun(out)
   else
     local rows = currentRows()
+    local radio = env.is_radio and env.is_radio() or false
     local gidx, gtotal = 0, 0
     for i, t in ipairs(tabs) do if not t.virtual then gtotal = gtotal + 1; if t.id == state.tab then gidx = gtotal end end end
     local right = (gtotal > 0 and gidx > 0) and string.format("第 %d / %d 组", gidx, gtotal) or (state.tab == "fav" and "收藏" or "最近")
+    if radio then right = "电台 · " .. right end
     local clocktext = Power.clock_battery_text()
     local rightfull = right
     if clocktext ~= "" then rightfull = (right ~= "" and (right .. "   " .. clocktext)) or clocktext end
@@ -598,11 +600,11 @@ local function render_modern()
     if #rows > 0 then m_panel(out, 682, 114, 318, 584) end
     if #rows == 0 then
       local msg
-      if #allChannels > 0 and #channels == 0 then msg = "所有线路已隐藏。按 START → 设置 → 维护 恢复。"
+      if #allChannels > 0 and #channels == 0 then msg = radio and "所有播放地址已隐藏。按 START → 设置 → 维护 恢复。" or "所有线路已隐藏。按 START → 设置 → 维护 恢复。"
       elseif gtotal == 0 then msg = "所有分组都已隐藏。按 START，在设置中重新显示。"
-      elseif state.tab == "fav" then msg = "还没有收藏。在频道上按 Y 即可收藏。"
-      elseif state.tab == "recent" then msg = "还没有播放记录。看过的频道会出现在这里。"
-      else msg = "这个分组没有频道。" end
+      elseif state.tab == "fav" then msg = radio and "还没有收藏。在电台上按 Y 即可收藏。" or "还没有收藏。在频道上按 Y 即可收藏。"
+      elseif state.tab == "recent" then msg = radio and "还没有播放记录。听过的电台会出现在这里。" or "还没有播放记录。看过的频道会出现在这里。"
+      else msg = radio and "这个分组没有电台。" or "这个分组没有频道。" end
       -- UI-UX.md §5.6/§6: each empty state is one line; size to fit the list pane.
       U.text(out, 48, 200, U.fit(msg, 26, 600), 26, T.dim, 4, false)
       if Mascot and (state.tab == "fav" or state.tab == "recent") then
@@ -613,7 +615,7 @@ local function render_modern()
     else
       local items = {}
       for i, r in ipairs(rows) do
-        items[i] = { label = ModernUI.display_name(r.name or r.key or ""), value = row_value(r), mark = (state.lastKey and r.key == state.lastKey) and "playing" or nil, fav = lib.isFavorite(r.key) }
+        items[i] = { label = ModernUI.display_name(r.name or r.key or ""), value = row_value(r, radio), mark = (state.lastKey and r.key == state.lastKey) and "playing" or nil, fav = lib.isFavorite(r.key) }
       end
       state.top = U.list(out, 24, 114, 646, 44, MODERN_LIST_SHOW, items, state.row, state.top or 1, { numbers = settings.show_numbers })
       local sel = rows[state.row]
@@ -633,8 +635,8 @@ local function render_modern()
         sy = sy + 38
         local gi = goodline_index(sel)
         local li = gi or 1
-        local lineinfo = tostring(tonumber(sel.count) or 1) .. " 条线路"
-        if gi then lineinfo = lineinfo .. "，优先第 " .. tostring(li) .. " 条" end
+        local lineinfo = tostring(tonumber(sel.count) or 1) .. (radio and " 个播放地址" or " 条线路")
+        if gi then lineinfo = lineinfo .. "，优先第 " .. tostring(li) .. (radio and " 个" or " 条") end
         U.text(out, sx, sy, U.fit(lineinfo, 26, 282), 26, T.text, 4, false); sy = sy + 38
         local geo, not24 = row_flags(sel)
         if geo then U.text(out, sx, sy, "限地区", 26, T.danger, 4, false); sy = sy + 38 end
@@ -662,7 +664,7 @@ local function render_modern()
       eh[#eh + 1] = { "START", "菜单" }
       m_footer(out, eh)
     else
-      m_footer(out, { { "A", "播放" }, { "X", "线路" }, { "Y", "收藏" }, { "←→", "分组" }, { "L1/R1", "翻页" }, { "SELECT", "全部分组" }, { "START", "菜单" } })
+      m_footer(out, { { "A", radio and "收听" or "播放" }, { "X", "线路" }, { "Y", "收藏" }, { "←→", "分组" }, { "L1/R1", "翻页" }, { "SELECT", "全部分组" }, { "START", "菜单" } })
     end
   end
   ov.data = table.concat(out, "\n")
