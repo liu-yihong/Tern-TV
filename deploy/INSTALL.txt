@@ -11,26 +11,33 @@ BUILD NAME
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX30 PRE-BUILD (2027-01-01; not yet built or published): target version
-  2027.01.01 / uiux30 / seq 30, min_seq 18, build id tern-tv-beta-20270101-uiux30
-  (config bump in working tree). Content: About 系统 播放器 row maps bundled mpv
-  v0.42.0-UNKNOWN -> mpv v0.42.0 (custom build) (helper mpv_label strips trailing
-  -UNKNOWN, appends ' (custom build)'; other versions unchanged; no-prefix
-  normalization kept); raw provenance kept in diagnostics [关于 / 系统] as
-  播放器原始版本: mpv v0.42.0-UNKNOWN; diagnostics 播放器 line follows custom-build
-  label. UNKNOWN comes from pinned hbiyik/mpv commit
+  UIUX30 RELEASE PREPARED — awaiting publication (2027-01-01; not yet
+  published; no uiux30 CI/device claim): version 2027.01.01 / uiux30 / seq 30,
+  min_seq 18, final build commit b095fc1, build id tern-tv-beta-20270101-uiux30,
+  target tag uiux30 (not created yet). Content: About 系统 播放器 row maps bundled
+  mpv v0.42.0-UNKNOWN -> mpv v0.42.0 (custom build) (helper mpv_label strips
+  trailing -UNKNOWN, appends ' (custom build)'; other versions unchanged;
+  no-prefix normalization kept); raw provenance kept in diagnostics [关于 / 系统]
+  as 播放器原始版本: mpv v0.42.0-UNKNOWN; diagnostics 播放器 line follows custom-
+  build label. UNKNOWN comes from pinned hbiyik/mpv commit
   a803550bc99c8992e48b7f03d76baec3370ca54c built as GitHub tarball (no .git), not
   an error; device mpv --version confirms build Dec 18 2026, libplacebo v7.387.0,
-  FFmpeg a3fb65c. 3 new tests tests/test_mpv_custom_build_label.py -> expected
-  628 tests OK (18 skipped) = 625 + 3; 21 modules; tv.lua 2,400; SPDX check OK all
-  105 covered files; glyphs 974/974/6588. No uiux30 hashes/zips/notes/GITHUB body/
-  tag/CI/device claim; uiux29 remains latest published unchanged (device
-  PASS-with-caveat); uiux29->uiux30 will test the fixed uiux29 updater end-to-end;
-  uiux28 partial; uiux27 ALL PASS history unchanged. §5.2/§5.4 not requested/not
-  implemented; §6 radio deferred (radio-stations.m3u untracked); no other §5
-  beyond §5.1/§5.3 + earlier UX-Z toast. See README What changed in uiux30,
-  docs/selfupdate.md and docs/audit6-remediation.md.
-
+  FFmpeg a3fb65c. 3 new tests tests/test_mpv_custom_build_label.py + year-bump
+  test regex updates (2026->2027) -> 628 tests OK (18 skipped) = 625 + 3; 21
+  modules; tv.lua 2,400; SPDX check OK all 105 covered files; glyphs 974/974/6588.
+  Final full (300 payload files, 27,870,353 B, sha256 36f717c9…2cab) and lean (130
+  files, 4,020,021 B, sha256 c43d5857…d311) zips, tern-update.json (906 B, sha256
+  1d99eab4…9525) and SHA256SUMS (4,489 B, sha256 16cf7e05…e983; 46 lines, thirteen
+  tern-update lines, current 1d99eab4) are in release/ and verified locally
+  (--verify / --verify-update-json OK; VERSION commit=b095fc1; manifest
+  2026-12-20T01:46:59Z). Release set 9 assets = 7 uploaded + 2 auto; tern-update.json
+  last. No uiux30 tag/release/published URL/CI/device PASS claimed. uiux29 remains
+  latest published unchanged (device PASS-with-caveat; old-uiux28-updater caveat
+  history); uiux28 partial; uiux27 ALL PASS. uiux29->uiux30 should exercise the
+  fixed uiux29 updater end-to-end; device validation pending. §5.2/§5.4 not
+  requested/not implemented; §6 radio deferred (radio-stations.m3u untracked);
+  no other §5 beyond §5.1/§5.3 + earlier UX-Z toast. See README What changed in
+  uiux30, docs/uiux30-release.md, docs/selfupdate.md and CHANGELOG.md.
 
   UIUX29 PUBLISHED 2026-12-20T01:12:30Z (2026-12-31; release 489600798; tag
   uiux29 = 8f5d383; build commit 3a052e0; not draft/prerelease; latest; 9

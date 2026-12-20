@@ -1,26 +1,26 @@
 {
   "schema": 1,
-  "build": "tern-tv-beta-20261231-uiux29",
-  "seq": 29,
-  "version": "2026.12.31",
-  "label": "uiux29",
-  "published": "2026-12-20T01:10:15Z",
+  "build": "tern-tv-beta-20270101-uiux30",
+  "seq": 30,
+  "version": "2027.01.01",
+  "label": "uiux30",
+  "published": "2026-12-20T01:47:06Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "修复更新界面在校验阶段误报失败的问题：更新脚本改用哈希比较，并按标准输出判断成功。",
-    "升级到 uiux29。"
+    "关于系统页的播放器版本改为 mpv v0.42.0 (custom build)，不再显示 -UNKNOWN；原始版本仍保留在诊断信息中。",
+    "升级到 uiux30。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux29/tern-tv-beta-20261231-uiux29-lean.zip",
-      "size": 4000941,
-      "sha256": "24395051af4fd45886415fa78cc3566ebcc59affd2d4cd404412354c7be3e8e4"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux30/tern-tv-beta-20270101-uiux30-lean.zip",
+      "size": 4020021,
+      "sha256": "c43d58573298a31fe6fa6d99f50dfacb0a57e285f66e12029751c9bd8253d311"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux29/tern-tv-beta-20261231-uiux29-full.zip",
-      "size": 27851264,
-      "sha256": "faad6bc3a908a41dbb882496e8fedae0bdee78562b6c5adb47468458ac30f248"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/uiux30/tern-tv-beta-20270101-uiux30-full.zip",
+      "size": 27870353,
+      "sha256": "36f717c93c85c61a73c9f572dbff7aa3f7cff5a28a5140b3d4ee5cfa79052cab"
     }
   }
 }

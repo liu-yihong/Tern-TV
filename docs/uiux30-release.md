@@ -1,0 +1,50 @@
+# uiux30 — About mpv custom-build label — release record (release prepared — awaiting publication)
+
+**Status: release prepared — awaiting publication.** Final artifacts are built in `release/` and verified locally. **No uiux30 tag or GitHub release, published URL, CI run or device validation is claimed yet.** uiux29 (PUBLISHED 2026-12-20T01:12:30Z; release 489600798; tag `uiux29` = `8f5d383`; build commit `3a052e0`; hashes unchanged; device validation PASS-with-caveat; old-uiux28-updater caveat history) remains the latest published release. **uiux30 device validation is pending; no uiux30 device PASS is claimed.**
+
+**Build:** `tern-tv-beta-20270101-uiux30` — `Tern TV 2027.01.01 (uiux30)`, `Config.APP_SEQ = 30`, `min_seq` stays 18, version `2027.01.01`, label `uiux30`, bundle `e02791f8e6bf`. **Final build commit:** `b095fc1`; **target tag:** `uiux30` (not created yet). `VERSION` in both zips: `build=tern-tv-beta-20270101-uiux30`, `seq=30`, `version=2027.01.01`, `label=uiux30`, `commit=b095fc1`. Content: **About 系统 `播放器` row mpv custom-build label** + raw provenance in diagnostics; 3 new tests; year-bump test expectations for 2027; version/docs. Hardware bundle and old-name uiux16 source archive unchanged.
+
+**History:** uiux29 was the update staging false-error fix (published 2026-12-20T01:12:30Z; release 489600798; tag `uiux29` = `8f5d383`; build `3a052e0`; device validation PASS-with-caveat — staging/recovery PASS, old-uiux28-updater false-error caveat confirmed, fixed updater files + sandbox PASS, features PASS; normal 立即重启 from old uiux28 updater not exercised). uiux28 is historical partial (feature checks PASS; update-UI anomaly fixed uiux29); uiux27 ALL PASS history unchanged.
+
+## Final artifacts
+
+| Asset | Payload | Size | SHA-256 |
+|---|---|---:|---|
+| `tern-tv-beta-20270101-uiux30-full.zip` | 300 payload files | **27,870,353 B** | `36f717c93c85c61a73c9f572dbff7aa3f7cff5a28a5140b3d4ee5cfa79052cab` |
+| `tern-tv-beta-20270101-uiux30-lean.zip` | 130 payload files | **4,020,021 B** | `c43d58573298a31fe6fa6d99f50dfacb0a57e285f66e12029751c9bd8253d311` |
+| `tern-update.json` | metadata | **906 B** | `1d99eab4b783c5834e4f888fbb24716accb3a8653059d2508f0bc86b1de49525` |
+| `tern-tv-beta-20261218-uiux16-source.tar` | reused old-name source archive | 281,842,225 B | `0fee7eee1634a1905d608d217188e0f9f10f5c4839d5d2004ef3ee4fae30a3d2` |
+
+- Both zips: `--verify` OK (300 full / 130 lean payload files); `tern-update.json`: `--verify-update-json` OK. Full zip 302 / lean zip 132 entries including `manifest.json` + `manifest.sha256`; manifest created `2026-12-20T01:46:59Z`; VERSION commit `b095fc1`.
+- `tern-update.json`: schema 1, seq 30, version 2027.01.01, label uiux30, min_seq 18, `published=2026-12-20T01:47:06Z` (build time), `bundle_id=e02791f8e6bf`, tag-pinned uiux30 URLs; `notes_zh` = `关于系统页的播放器版本改为 mpv v0.42.0 (custom build)，不再显示 -UNKNOWN；原始版本仍保留在诊断信息中。` / `升级到 uiux30。`.
+- `release/SHA256SUMS` now **4,489 B, sha256 `16cf7e059e16edb58da08b0bc45b21b5f61248c93bf62953a070ff8c75fee983`**: **46 lines**; all old lines kept; appends uiux30 full/lean/`tern-update.json`. **`tern-update.json` appears thirteen times:** uiux18 `1b16e638…`, uiux19 `33b75f5c…`, uiux20 `091dd0c6…`, uiux21 `98519f17…`, uiux22 `3df7e05e…`, uiux23 `51b1eba6…`, uiux24 `9caa27ef…`, uiux25 `13590e5f…`, uiux26 `1f06b3c7…`, uiux27 `18722f0d…`, uiux28 `f8ab428d…`, uiux29 `9cf5a84b…`, **uiux30 `1d99eab4…` current** (use the uiux30 line). Prior copies: 997 / 1,288 / 1,579 / 1,870 / 2,161 / 2,452 B (uiux18–uiux23), 2,743 B uiux24, 3,034 B uiux25, 3,325 B uiux26, 3,616 B uiux27, 3,906 B uiux28, 4,198 B uiux29; current is 4,489 B. All three uiux30 lines hash-match locally.
+- Sidecars 104 B each: full sidecar sha256 `973184b160fe0361dcf8782bf86b1461128af690364c2792883f074290dd4f60`; lean sidecar sha256 `d136684d37980e3d8a60a053bcaad061256bbb9ffe54e3c543470bd3317e7f0c`.
+- Release set: **9 assets = 7 uploaded + 2 auto-generated source archives** — full zip, full `.sha256`, lean zip, lean `.sha256`, `SHA256SUMS` 4,489 B, reused old-name source archive, and `tern-update.json` uploaded last while draft. Source archive is identical uiux16 bytes under its original filename; hardware bundle unchanged (`bundle_id e02791f8e6bf`).
+
+## What changed in uiux30 — mpv custom-build label, raw UNKNOWN kept in diagnostics
+
+- **About 系统 `播放器` row:** bundled mpv reports `mpv v0.42.0-UNKNOWN`; the row now shows **`mpv v0.42.0 (custom build)`**. New helper `mpv_label(raw)` strips a trailing `-UNKNOWN` and appends ` (custom build)`; other versions are unchanged; the existing no-prefix normalization (`mpv 0.42.0` → `mpv 0.42.0`) is kept; empty raw → no row.
+- **Why UNKNOWN appears (not an error):** the shipped mpv is a custom build from pinned **`hbiyik/mpv` commit `a803550bc99c8992e48b7f03d76baec3370ca54c`**, built from a GitHub tarball (no `.git` history), so mpv's version generator emits the git-describe suffix `UNKNOWN`. Device `mpv --version` confirms `mpv v0.42.0-UNKNOWN` built Dec 18 2026, libplacebo v7.387.0, FFmpeg a3fb65c.
+- **Raw provenance kept in diagnostics:** `[关于 / 系统]` adds **`播放器原始版本: mpv v0.42.0-UNKNOWN`** when the raw version ends `-UNKNOWN`; the diagnostics `播放器` line follows the System-row custom-build label. Raw string remains available for support/provenance; no bundle, build or licence change.
+- **Tests:** `tests/test_mpv_custom_build_label.py` (3): System row shows custom build/no UNKNOWN; plain `mpv 0.42.0` unchanged; diagnostics has custom build + raw line. Year-bump test-expectation updates: 2026→2027 version regexes in `test_audit.py`, `test_audit2_low.py`, `test_audit5_release.py`, `test_extras.py` (5 assertions; no behaviour change). **628 tests, OK (18 skipped on Windows) = 625 + 3**; **SPDX check OK — all 105 covered files carry SPDX-License-Identifier**; 21 application source modules; `src/tv.lua` 2,400 lines; glyphs 974/974/6588.
+- **Scope:** only `src/about.lua` display/diagnostics + config/version bump/tests/docs; §5.2/§5.4 not requested/not implemented; §5 otherwise §5.1/§5.3 + earlier UX-Z toast; §6 Beyond IPTV/radio deferred — no radio source; `radio-stations.m3u` untracked/not committed.
+
+## Verification
+
+- **628 tests, OK (18 skipped on Windows) = 625 + 3 new** (`tests/test_mpv_custom_build_label.py`), full suite run locally; **SPDX check OK — all 105 covered files**; 21 application source modules; `src/tv.lua` 2,400 lines; glyph atlases 974/974/6588; `deploy/selfupdate.sh` `bash -n`; `tools/build_release.py` SOURCE-full verification.
+- **No uiux30 device verification, CI run, publication, anonymous-URL/digest check or GitHub asset-digest check is claimed yet.** The 65-capture snapshot matrix is not claimed unchanged for uiux30. uiux29 published facts/hashes unchanged (device PASS-with-caveat; old-uiux28 caveat history); uiux28 partial history unchanged; uiux27 ALL PASS unchanged.
+
+## Publication verification (pending)
+
+1. Create tag `uiux30` at the release commit (`b095fc1` final build commit; tag/main release commit per lead) and a **draft** GitHub release; title `Tern TV beta 2027-01-01 — uiux30: About mpv custom-build label (full + lean)`; paste [release/GITHUB_RELEASE_DESCRIPTION.md](../release/GITHUB_RELEASE_DESCRIPTION.md).
+2. Upload the 7 assets: full zip, full `.sha256`, lean zip, lean `.sha256`, `SHA256SUMS` (4,489 B, sha256 `16cf7e05…e983`), reused old-name source archive, and **`tern-update.json` last**; GitHub auto-adds 2 source archives = 9 assets.
+3. `gh release edit uiux30 --draft=false --latest`; verify anonymous `releases/latest/download/…` URLs and SHA-256 for full/lean/update JSON, `SHA256SUMS` 200, source HEAD 200 (281,842,225 B), GitHub asset digests and update JSON seq 30/label uiux30/bundle match; record CI runs at the release commit.
+4. Only after those pass, flip living docs to PUBLISHED with release URL/time/tag/CI facts. No docs-commit CI claim until then.
+
+## Device validation plan (pending; not claimed)
+
+On NGP45HT with state backup + five state-hash restore: **(a) clean uiux29→uiux30 update using the fixed uiux29 updater end-to-end** — About A → available uiux30 4,020,021 B → 下载 → ready → 立即重启; expect **no old `更新未完成` false error** (stdout OK, stderr clean/benign); app/b uiux30 seq30 `b095fc1`; toast/notes dialog `已更新到 Tern TV 2027.01.01 (uiux30)`; trial/resume consumed; About app/b uiux30; (b) About 系统 shows **`mpv v0.42.0 (custom build)`**, no `-UNKNOWN` on screen; diagnostics `[关于 / 系统]` keeps **`播放器原始版本: mpv v0.42.0-UNKNOWN`** and `播放器` follows custom-build label; plain `mpv 0.42.0` stays unchanged (tests cover); (c) re-check What's New dialog/marker/About `查看更新内容：Y`; watch stats; modern log scroll; VOLUME_UP/DOWN; retro mono; (d) boot/migration spot; final state restore; ES active brightness 204; no processes. Planned evidence path `verification/uiux30-update-20261219/` or later dated dir (git-ignored). **Plan only — no uiux30 device PASS is claimed.**
+
+## Limits / history
+
+Update JSON is not signed (HTTPS to GitHub plus sha256 over the same channel); no mirrors; no lean→full hardware-bundle download; no hot reload; GitHub-Releases-only; `published` is informational; `notes_zh` shows at most the first three lines. Hardware decode remains opt-in and default OFF. **uiux29 is the latest published release (release 489600798; 2026-12-20T01:12:30Z; tag `uiux29` = `8f5d383`; build `3a052e0`; device validation PASS-with-caveat; old-uiux28-updater caveat history).** uiux28 remains historical partial (feature checks PASS; update-UI anomaly fixed uiux29); uiux27 ALL PASS history unchanged. §6 Beyond IPTV/radio deferred (no radio source; `radio-stations.m3u` untracked/not committed); §5.2/§5.4 not requested/not implemented; §5 otherwise §5.1/§5.3 + UX-Z toast. Design guide: [LAUNCH-ABOUT-MUTE.md](../LAUNCH-ABOUT-MUTE.md); release notes: [release/tern-tv-beta-20270101-uiux30.release-notes.md](../release/tern-tv-beta-20270101-uiux30.release-notes.md); remediation map: [docs/audit6-remediation.md](audit6-remediation.md); prepared state: [release/README.md](../release/README.md) and [README.md](../README.md).
