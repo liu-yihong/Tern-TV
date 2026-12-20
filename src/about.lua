@@ -218,6 +218,18 @@ function M.overview_rows(ctx, info)
   return rows
 end
 
+-- AUDIT-6 follow-up: the bundled mpv is a custom hbiyik/mpv build from a pinned
+-- commit tarball; without .git history mpv reports the git-describe suffix as
+-- `-UNKNOWN` (e.g. "mpv v0.42.0-UNKNOWN").  That is build provenance, not an
+-- error.  Show it as a custom build while keeping the raw string in diagnostics.
+local function mpv_label(raw)
+  local mv = tostring(raw or "")
+  if mv == "" then return nil end
+  if not mv:match("^mpv[%s%-]") then mv = "mpv " .. mv end
+  if mv:match("%-UNKNOWN$") then mv = mv:gsub("%-UNKNOWN$", "") .. " (custom build)" end
+  return mv
+end
+
 function M.system_rows(ctx, info)
   info = info or M.info(ctx)
   local rows = {}
@@ -245,11 +257,7 @@ function M.system_rows(ctx, info)
   add("显示", info.display)
   add("网络", info.network)
   add("电量", info.battery)
-  if info.mpv_version then
-    local mv = tostring(info.mpv_version)
-    if not mv:match("^mpv[%s%-]") then mv = "mpv " .. mv end
-    add("播放器", mv)
-  end
+  if info.mpv_version then add("播放器", mpv_label(info.mpv_version)) end
   local comps = {}
   if info.ffmpeg_version and info.ffmpeg_version ~= "" then
     local fv = tostring(info.ffmpeg_version):gsub("^ffmpeg%s+version%s+", "")
@@ -487,6 +495,9 @@ function M.diagnostics_text(ctx, info)
   add("[关于 / 系统]")
   for _, r in ipairs(M.overview_rows(ctx, info)) do add(r.label) end
   for _, r in ipairs(M.system_rows(ctx, info)) do add(tostring(r.label) .. ": " .. tostring(r.value)) end
+  if info.mpv_version and tostring(info.mpv_version):match("%-UNKNOWN$") then
+    add("播放器原始版本: " .. tostring(info.mpv_version))
+  end
   add("")
   add("[设置]")
   local stext = read_file(tostring(c.SETTINGS_PATH or (tostring(c.HOME or "") .. "/settings.txt")))

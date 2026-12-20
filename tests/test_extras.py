@@ -96,7 +96,7 @@ class TestF18HardwareLabels(AuditTestCase):
         text = plain(h.screen)
         # AUDIT-2 UX7: About is for viewers: Tern TV's own version/build, then
         # the player version, decoder, data folder, sources and licence pointer.
-        self.assertRegex(text, r"Tern TV 2026\.\d\d\.\d\d \(uiux\d+\)",
+        self.assertRegex(text, r"Tern TV 2027\.\d\d\.\d\d \(uiux\d+\)",
                          "About should lead with the Tern TV app version/build")
         self.assertNotIn("Phase 16", text, "old developer phase label should be gone from About")
         self.assertNotIn("v0.42.0-UNKNOWN", text, "the mpv version must not pose as the app version")

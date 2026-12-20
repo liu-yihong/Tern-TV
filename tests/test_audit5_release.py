@@ -842,7 +842,7 @@ class TestLeanAppEdition(AuditTestCase):
                 h.press("DOWN", 4)
                 h.press("A")
                 text = plain(h.screen)
-                self.assertRegex(text, r"Tern TV 2026\.\d\d\.\d\d \(uiux\d+\) · " + want)
+                self.assertRegex(text, r"Tern TV 2027\.\d\d\.\d\d \(uiux\d+\) · " + want)
                 other = "精简版" if want == "完整版" else "完整版"
                 self.assertNotIn(other, text, "About must show exactly one edition label")
                 h.cleanup()
@@ -860,7 +860,7 @@ class TestLeanAppEdition(AuditTestCase):
                 h.press("DOWN", 4)
                 h.press("A")
                 text = "\n".join(bitmap_texts(h))
-                self.assertRegex(text, r"Tern TV 2026\.\d\d\.\d\d \(uiux\d+\) · " + want)
+                self.assertRegex(text, r"Tern TV 2027\.\d\d\.\d\d \(uiux\d+\) · " + want)
                 other = "精简版" if want == "完整版" else "完整版"
                 self.assertNotIn(other, text, "retro About must show exactly one edition label")
                 h.cleanup()
