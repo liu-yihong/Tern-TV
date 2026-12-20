@@ -1,27 +1,27 @@
 {
   "schema": 1,
-  "build": "tern-tv-26.12.20b",
-  "seq": 26122002,
-  "version": "26.12.20b",
-  "label": "26.12.20b",
-  "published": "2026-12-20T19:59:15Z",
+  "build": "tern-tv-26.12.20c",
+  "seq": 26122003,
+  "version": "26.12.20c",
+  "label": "26.12.20c",
+  "published": "2026-12-20T23:31:31Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "播放返回列表约 1 秒后自动整理内存，长时间使用更省资源。",
-    "未开启硬件解码时，播放也使用更省内存的线程设置。",
+    "电台歌曲标题不再误隐藏含 &、?、#、= 或 Op.9、Vol.3 等名称。",
+    "电台播放时按 START 熄屏，任意键唤醒，B 继续停止。",
     "从 uiux28 或更早版本更新时若提示“更新未完成”，重启即可。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20b/tern-tv-26.12.20b-lean.zip",
-      "size": 3645935,
-      "sha256": "072253e1ed07317a844b7bc3e2c2de3ec167224f14d34f2a7e516c4a922e147d"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20c/tern-tv-26.12.20c-lean.zip",
+      "size": 3648095,
+      "sha256": "d96f819c0e9751bddbb284330b3dc401c06421449da2106579dc1aecbcb1c686"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20b/tern-tv-26.12.20b-full.zip",
-      "size": 27496208,
-      "sha256": "bebe348812b984841b70479307d228133aec65bb594a438d6044ab3ec6503612"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20c/tern-tv-26.12.20c-full.zip",
+      "size": 27498354,
+      "sha256": "e17b1c0e05f3e74af359c2aa004483dc60b2a3685814409f36d5d8cd282a57f1"
     }
   }
 }

@@ -4,6 +4,8 @@
 
 **Second flight — `26.12.20b` (first lettered flight):** **PUBLISHED 2026-12-20T20:19:45Z**, release **490372713**, tag/main `v26.12.20b` = `44ec880`, build commit `d472f65`; seq **26122002**, build `tern-tv-26.12.20b`; `release/cuts.txt` = `26.12.20`, `26.12.20b`; content P0 guarded heap trim + P1 SW-only thread cap ([docs/memory-efficiency.md](../docs/memory-efficiency.md)); CI green at `44ec880` (tag 50674913745, main 50674892184); 7 uploaded assets; anonymous verification PASSED. **device validation Task-156 is PASS with limits (2026-12-20) — real update, P0 production trim timer, P1 SW-only thread cap, radio/listen-only/sleep smoke and 2h10 soak/7×12 s PASS; limits noted; [record](memory-efficiency/device-validation-26.12.20b.md).** Published record: [docs/versioning.md](../docs/versioning.md).
 
+**Third flight — `26.12.20c` (AUDIT-9 W1/W3/W4):** cut/built **2026-12-20T23:31:31Z**, seq **26122003**, build `tern-tv-26.12.20c`, build commit `6126b6e`; `release/cuts.txt` = `26.12.20`, `26.12.20b`, `26.12.20c`; content radio title filter (W1), 20 px retro hints (W3), START radio screen-off (W4); W2 accepted, W4 audio-only detection deferred ([docs/audit9-remediation.md](../docs/audit9-remediation.md)); **pre-publication — no `v26.12.20c` tag/GitHub release/live URL/device PASS claimed yet; device validation pending (Task-163)**. Cut record: [docs/versioning.md](../docs/versioning.md).
+
 ## 1. What's wrong today
 
 Each release carries three names, and none of them says when it came out:
