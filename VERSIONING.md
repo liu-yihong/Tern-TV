@@ -1,6 +1,6 @@
 # Tern TV — "flight numbers": date-based versions
 
-**Implemented, 2026-12-20.** First flight **`26.12.20`** cut and built (build `tern-tv-26.12.20`, seq `26122001`, final build commit `e59d472`; pre-publish — tag `v26.12.20` not yet created). Implementation, usage and first-flight record: [docs/versioning.md](docs/versioning.md). Previous state was `2027.01.07 (uiux36)`, `seq 36`, published 2026-12-20; the first flight is newer than it (`26122001 > 36`) and looks older by design — see §5.
+**Implemented, 2026-12-20.** First flight **`26.12.20`** was cut, built and **PUBLISHED 2026-12-20T08:20:34Z** — release **489830051**, tag `v26.12.20` = main `7557cf2` (final build commit `e59d472`), CI green at `7557cf2` (tag run 50601227332, main run 50601058734); **7 uploaded assets** (the live API has no auto source archives); device validation Task-142 PASS (actual baseline restored; limits noted in [docs/versioning.md](docs/versioning.md)).  Implementation, usage and first-flight record: [docs/versioning.md](docs/versioning.md). Previous state was `2027.01.07 (uiux36)`, `seq 36`, published 2026-12-20; the first flight is newer than it (`26122001 > 36`) and looks older by design — see §5.
 
 ## 1. What's wrong today
 

@@ -46,7 +46,7 @@ uiux30 — user-visible change first, optional upgrade line last:
 ## Where the notes are set
 
 - When cutting: `python tools/build_release.py --cut --update-json --note-zh "…" --note-zh "…" [--note-zh "…"]` writes `notes_zh` to `release/tern-update.json`; `--cut` picks the next flight number, appends `release/cuts.txt` and writes `src/config.lua`. (Before flight numbers, notes were set on a normal build with `--update-json --note-zh`; the flags are the same.)
-- `release/README.md` is the artifact/publish checklist; `release/tern-tv-26.12.20.release-notes.md` and `release/GITHUB_RELEASE_DESCRIPTION.md` are the longer pages that reuse these lines (first flight: pre-publish).
+- `release/README.md` is the artifact/publish checklist; `release/tern-tv-26.12.20.release-notes.md` and `release/GITHUB_RELEASE_DESCRIPTION.md` are the longer pages that reuse these lines (first flight: PUBLISHED 2026-12-20T08:20:34Z; release 489830051; tag/main `v26.12.20` = `7557cf2`).
 - Before publishing, test the dialog at 1024×768 (available, What's New, About Y) and confirm the three-line cap. Keep the old-updater paragraph next to the release's updating instructions when it applies.
 
 ## 5. One-time transition note — 26.12.20 is newer than 2027.01.07

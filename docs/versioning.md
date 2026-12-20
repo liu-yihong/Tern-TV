@@ -1,8 +1,8 @@
 # Versioning — flight numbers in practice (first flight 26.12.20)
 
-**Implemented 2026-12-20.** The scheme in [VERSIONING.md](../VERSIONING.md) is live in the tools and display code, and the first flight **`26.12.20`** has been **cut and built**. **Status: pre-publish** — the tag `v26.12.20` and GitHub release are **not created yet**; the release body/README are prepared. `release/cuts.txt` records the cut. No live/CI/device claim is made here; this page records the implementation, usage and the first cut.
+**Implemented 2026-12-20.** The scheme in [VERSIONING.md](../VERSIONING.md) is live in the tools and display code, and the first flight **`26.12.20`** was **cut, built and PUBLISHED 2026-12-20T08:20:34Z** — release **489830051**, tag/main **`v26.12.20` = `7557cf2`** (build commit `e59d472`). `release/cuts.txt` records the cut. **Device validation Task-142 is PASS (2026-12-20; actual baseline restored; limits noted below — no open failures).** This page records the implementation, usage and the first flight.
 
-## First flight — cut record
+## First flight — published record
 
 | Item | Value |
 |---|---|
@@ -11,7 +11,11 @@
 | `seq` | **`26122001`** |
 | Build id | **`tern-tv-26.12.20`** |
 | Final build commit | **`e59d472`** |
-| Cut / update `published` | **2026-12-20T08:14:01Z** |
+| GitHub PUBLISHED | **2026-12-20T08:20:34Z** |
+| Release | **489830051** |
+| Tag / main | **`v26.12.20`** = **`7557cf2`** |
+| CI at `7557cf2` | **tag run 50601227332**, **main run 50601058734** (both green, 2026-12-20T08:20Z) |
+| Cut / update `published` field | **2026-12-20T08:14:01Z** (build/cut time; GitHub publication is 08:20:34Z) |
 | `release/cuts.txt` | `26.12.20` (one version) |
 | Manifest `created_utc` | `2026-12-20T08:13:55Z` |
 | Bundle / `min_seq` | `e02791f8e6bf` / **18** (unchanged) |
@@ -20,12 +24,12 @@
 | Update JSON | `tern-update.json` — **981 B**, sha256 `733ba31c31cfdde8809caf41227dbbc95945268495ca92dc58a4f3b416a6e536`; schema 1, seq 26122001, version/label 26.12.20, min_seq 18, bundle `e02791f8e6bf`, `published=2026-12-20T08:14:01Z` |
 | Sidecars | 92 B each: full `1644d8ef20ccaad9ec0e7537f1f52865dd065a370fbdd268ee7a089d0a011c7f`; lean `974f9d2c431f4ab0ed2c77ce092e34e37167902b4443bd16d3aae5b85c047238` |
 | Source archive | reused `tern-tv-beta-20261218-uiux16-source.tar` — 281,842,225 B / `0fee7eee…a3d2` (unchanged) |
-| Target tag / title | **`v26.12.20`** / **`Tern TV 26.12.20`** (not created yet) |
-| Target asset URLs | `https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20/tern-tv-26.12.20-{full,lean}.zip`; `…/v26.12.20/tern-update.json`; `…/v26.12.20/SHA256SUMS` |
+| Tag / title | **`v26.12.20`** / **`Tern TV 26.12.20`** (live) |
+| Live asset URLs | `https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20/tern-tv-26.12.20-{full,lean}.zip`; `…/v26.12.20/tern-update.json`; `…/v26.12.20/SHA256SUMS` |
 | `SHA256SUMS` | **6,502 B**, sha256 `addffcc360b0d2d68f1b3247c9d0ae3c5b43b3f3dba89afaf5d9c46a3749e648`; **67 lines**, 20 `tern-update.json` lines ending `733ba31c` (appended first-flight full / lean / update; old lines kept) |
-| Release set | **9 assets = 7 uploaded + 2 auto** once published (full, full sidecar, lean, lean sidecar, `SHA256SUMS`, source archive, `tern-update.json` uploaded last + 2 GitHub auto source archives) |
+| Live asset set | **7 uploaded assets** (full, full sidecar, lean, lean sidecar, `SHA256SUMS`, source archive, `tern-update.json`); the live API has **no auto source archives** — do not claim 9/auto assets |
 
-`VERSION` in both zips: `build=tern-tv-26.12.20`, `seq=26122001`, `version=26.12.20`, `label=26.12.20`, `commit=e59d472`. Both zips verify OK (236 full / 66 lean payload files; 238 / 68 entries including manifest + manifest.sha256); **0 `docs/` entries**. README 5,018 B / 57 lines and INSTALL 3,476 B / 56 lines ship. `--verify-update-json` OK.
+`VERSION` in both zips: `build=tern-tv-26.12.20`, `seq=26122001`, `version=26.12.20`, `label=26.12.20`, `commit=e59d472`. Both zips verify OK (236 full / 66 lean payload files; 238 / 68 entries including manifest + manifest.sha256); **0 `docs/` entries**. README 5,018 B / 57 lines and INSTALL 3,476 B / 56 lines ship. `--verify-update-json` OK. **Live verification:** anonymous `/download/v26.12.20/` full/lean/update 200 + matching sha; `SHA256SUMS` 200 (6,502 B); source HEAD 200; latest/download JSON build `tern-tv-26.12.20`, seq 26122001, label 26.12.20, min_seq 18, full URL under `v26.12.20`.
 
 **Exact update notes (`notes_zh`, 3 lines):**
 
@@ -34,6 +38,18 @@
 3. `从 uiux28 或更早版本更新时若提示“更新未完成”，重启即可。`
 
 The first line is the one-time transition note (26.12.20 looks older than 2027.01.07 but is newer); the third is the **scoped** old-updater warning for uiux28-and-older (`min_seq` 18 still lets them jump to the first flight). See [release-notes-style.md](release-notes-style.md) §5.
+
+## Device validation — PASS (Task-142, 2026-12-20; limits noted)
+
+**Evidence `verification/versioning-26.12.20-20261220/report.md` (git-ignored). Overall PASS — old uiux36 app/a → first flight app/b 26.12.20; actual pre-task baseline restored; 26.12.20 left in app/b.**
+
+- **Update PASS (old updater uiux36 → 26.12.20):** old About `Tern TV 2027.01.07 (uiux36) · 完整版`; About A → old updater dialog **`新版本 26.12.20`** with 3 notes incl. the transition line; download 3.5 MB → ready → restart. **app/b `build=tern-tv-26.12.20 seq=26122001 version=26.12.20 label=26.12.20 commit=e59d472`**; app/a stays uiux36; stub runs app/b; `selfupdate: started updated build 26.12.20 (notes)`; old bundle cleanup OK; app/trial absent; no app.zip; lua_errors=0 hw_fallback=0 new_cmp=0. update.json **981 B `733ba31c…`**; app/b/WHATS_NEW.json **981 B same sha**; marker `tern-tv-26.12.20`; SOURCE app/b full; resume_once captured old uiux36 list.
+- **What's New / About / diagnostics PASS:** `06` title **`已更新到 Tern TV 26.12.20`** (no uiux/parentheses) + exact 3 notes; About Y `更新内容 · 26.12.20`; `08` overview **`Tern TV 26.12.20 · 完整版`**, **`发布于 2026-12-20`**, `程序: app/b · 26.12.20` — no `uiux36`, no `2027.01.07`, no `+dev`; exported diagnostics line 34 **`版本详情: 26.12.20 · seq 26122001 · 构建 tern-tv-26.12.20 · commit e59d472`**; About latest actual **`已是最新版本 · 26.12.20`** (literal includes 版本; superset of the planned wording).
+- **Rollback dialog PASS (cancelled):** `回退到 uiux36？` + `当前版本 26.12.20 将不再自动启动。` — old target keeps old label `uiux36` while current is `26.12.20`; B cancelled, no rollback; app/a uiux36 still, app/b still 26.12.20 seq 26122001.
+- **Start log + second launch PASS:** start log **`Tern TV 26.12.20 start — source=/storage/roms/TV/radio-stations.m3u …`** (no `(uiux36)`); second launch boots straight to the list, **no auto What's New**, no new `started updated` line, marker remains `tern-tv-26.12.20`.
+- **Spot radio/TV PASS:** radio-acceptance 23 channels/9 groups; **RP-AAC320** real ICY **`Parra for Cuva - Luhya`**; **SomaFM MP3 + PLS** full radio screen + waiting, `TernTV/1.0` UA (PLS 1100 ms); radio `vid="no"`; TV guovin_full 1584 channels → CCTV-1 video (1280×720 H.264, `vid="auto"`); `play_info=on` shows the TV overlay per actual baseline.
+- **Final state PASS — actual baseline restored:** **actual pre-task state differed from the Task-136 snapshot:** settings **`932791e6…`**, source **`/storage/roms/TV/radio-stations.m3u`** (`f2556189…`), **`play_info=on`**, `watch 2026-12-20 seconds=28` + `history=2026-12-19=3590`, recents **`3660f2f6…`**, resume **`f5e8ba6f…`**. The run backed up/restored this **actual** state (backup sha **`35d5a24b…59fc`**) — not the old `8bdcec…`/`iptv4_2`/3590 snapshot; all five `sha256sum -c` checks OK; theme dos386, vol 70. Final: app/a uiux36, **app/b 26.12.20 seq26122001 commit e59d472**, base uiux18; update.json/WHATS_NEW 981 B `733ba31c…`; marker `tern-tv-26.12.20`; no app.zip; SOURCE app/b full; trial/bad/rolled/resume/gate3a-mpv.old absent; gate3a-mpv `e02791f8…` / 15 files; `radio-acceptance.m3u` 6,793 B `5a2520f5…`; `radio-stations.m3u` `f2556189…`; WAV hashes unchanged; ES active, brightness 204, no Tern/mpv/gptokeyb; no repo/git edits.
+- **Limits / notes:** actual pre-task baseline was not the task-text snapshot; restored actual per report (a Task-136-snapshot restore would be a separate decision); About latest literal is `已是最新版本 · 26.12.20`; diagnostics version/seq/build/commit is in the exported diagnostics file (line 34) — the on-screen 系统 tab lists hardware/software fields + export hint; boot animation/DOS boot line was skipped for capture (start log verified); actual baseline restored, not the stale snapshot. **No open failures.**
 
 ## The scheme at a glance
 
@@ -94,12 +110,12 @@ The full label↔version map is in [CHANGELOG.md](../CHANGELOG.md) (`## Old → 
 - **Glyphs 978 / 978 / 6585** — first-flight glyph changes promote `期`/`构` to unifont+fusion and drop those two from fallback; 21 application modules; `src/tv.lua` 2,400 lines. No new third-party component, licence text, hardware bundle or source archive.
 - README **57 lines / 5,018 B** (cap 16,384; pointer minimal); INSTALL untouched **56 lines / 3,476 B**; both shipped short pages keep no release logs/hashes. `docs/` is repo-only.
 
-## Limits / pre-publish state
+## Limits / publication state
 
-- **Tag `v26.12.20`, GitHub release, live asset URLs, CI runs and device validation are NOT claimed yet.** The release is prepared; complete [release/README.md](../release/README.md) and the publication checklist before calling it published. `published=2026-12-20T08:14:01Z` in `tern-update.json` is the cut/build timestamp, not a GitHub publication claim.
+- **Published facts:** release **489830051**, PUBLISHED **2026-12-20T08:20:34Z**, not draft/prerelease, latest; live title `Tern TV 26.12.20`; tag/main `v26.12.20` = `7557cf2`; build `e59d472`; CI green at `7557cf2` (tag 50601227332, main 50601058734); **7 uploaded assets** (no auto source archives), all sizes/digests verified live. `published=2026-12-20T08:14:01Z` in `tern-update.json` is the cut/build timestamp; GitHub publication is 08:20:34Z. **Device validation Task-142 is PASS (update, What's New/About/diagnostics, rollback dialog, start log/second launch, radio/TV spots; actual baseline restored) — limits noted in the Task-142 section; no open failures.**
 - `release/cuts.txt` is append-only history; never delete a cut to reuse a version. `--allow-published` is for re-verification only; it does not erase the duplicate-tag rule for new versions.
 - The same-day letter scheme has at most 26 flights; `--cut` refuses after `z`. A version cut but not published still consumes its version. Publication date >1 day from version date is a warning only (rule 5).
 - Old releases/notes/README logs remain historical and keep their old labels; no retroactive rename. `AUDIT-8.md`, `audit8-evidence/`, `audit8-ui-evidence.png` and `radio-stations.m3u` remain untracked. No code/tests/tools/SHA/sidecars/JSON/zips edits in this docs task beyond the cut already in the working tree; docs + `SHA256SUMS` + new release-note files are for commit.
-- **Commit guide:** commit `VERSIONING.md`, `docs/versioning.md`, `docs/release-notes-style.md`, `docs/selfupdate.md`, this release's CHANGELOG/README/release body/notes/README/SHA changes, `release/cuts.txt` and the two `.zip.sha256` sidecars (plus existing code/tests/artifacts from the cut); do **not** commit `AUDIT-8.md` / `audit8-evidence/` / `audit8-ui-evidence.png` / `radio-stations.m3u`. Then create tag `v26.12.20` at the release commit and publish per [release/README.md](../release/README.md); after live verification flip status to PUBLISHED.
+- **Commit guide:** commit `VERSIONING.md`, `docs/versioning.md`, `docs/release-notes-style.md`, `docs/selfupdate.md`, this release's CHANGELOG/README/release body/notes/README/SHA changes, `release/cuts.txt` and the two `.zip.sha256` sidecars (plus existing code/tests/artifacts from the cut); do **not** commit `AUDIT-8.md` / `audit8-evidence/` / `audit8-ui-evidence.png` / `radio-stations.m3u`. Tag `v26.12.20` = main `7557cf2`; publication is recorded in [release/README.md](../release/README.md) and the live body in [release/GITHUB_RELEASE_DESCRIPTION.md](../release/GITHUB_RELEASE_DESCRIPTION.md).
 
 **Related:** [VERSIONING.md](../VERSIONING.md) · [release-notes-style.md](release-notes-style.md) · [selfupdate.md](selfupdate.md) · [CHANGELOG.md](../CHANGELOG.md) · [release/README.md](../release/README.md) · [release/GITHUB_RELEASE_DESCRIPTION.md](../release/GITHUB_RELEASE_DESCRIPTION.md) · [docs/releases/README.md](releases/README.md) · [tests/README.md](../tests/README.md) · [audit8-remediation.md](audit8-remediation.md).
