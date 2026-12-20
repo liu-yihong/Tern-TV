@@ -18,6 +18,7 @@ function M.new(env)
   env = env or {}
   local state = env.state or {}
   local stats = { scheduled = 0, skipped = 0, trimmed = 0, unavailable = 0 }
+  local generation = 0  -- stale timers from an earlier stop are superseded by a newer stop
 
   local function log_line(msg)
     local fn = env.log
@@ -78,7 +79,13 @@ function M.new(env)
     local d = tonumber(delay)
     if d == nil then d = DEFAULT_DELAY end
     stats.scheduled = stats.scheduled + 1
+    generation = generation + 1
+    local gen = generation
     add(d, function()
+      if gen ~= generation then
+        stats.skipped = stats.skipped + 1
+        return
+      end
       local live = env.state or state
       if live.playing or live.connecting or live.stopping then
         stats.skipped = stats.skipped + 1

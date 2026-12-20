@@ -419,6 +419,27 @@ api.MemTrim.reset_stats()
         self.assertEqual(self._stats(h), (2, 1, 1, 0))
         self.assertEqual(self._trim_logs(h), ["ok freed=1"])
 
+    def test_rapid_stop_replay_stop_supersedes_stale_timer(self):
+        # stop #1 at t0, replay at t0+0.2, stop #2 at t0+0.4: the t0+1.0 timer
+        # must be superseded (not trim early), and only the t0+1.4 timer trims.
+        h = self._boot()
+        self.addCleanup(h.cleanup)
+        self._inject(h)
+        self._play(h)
+        h.press("B")
+        h.advance(0.2)
+        h.press("A"); h.finish_load()
+        h.advance(0.2)
+        h.press("B")
+        self.assertEqual(self._stats(h), (2, 0, 0, 0))
+        h.advance(0.7)  # t0 + 1.1: old timer due t0 + 1.0 is stale
+        self.assertEqual(self._calls(h), 0, "a stale timer must not trim early after a newer stop")
+        self.assertEqual(self._stats(h), (2, 1, 0, 0))
+        h.advance(0.4)  # t0 + 1.5: new timer due t0 + 1.4 trims once
+        self.assertEqual(self._calls(h), 1)
+        self.assertEqual(self._stats(h), (2, 1, 1, 0))
+        self.assertEqual(self._trim_logs(h), ["ok freed=1"])
+
     def test_guard_tern_mem_trim_zero_from_boot_env(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=dict(FAST),
                       env={"TERN_SELFUPDATE_AUTOCHECK": "0", "TERN_MEM_TRIM": "0"})
