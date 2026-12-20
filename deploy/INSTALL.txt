@@ -5,35 +5,57 @@ Tern TV is a separate EmuELEC port. The old TVLive port is not touched.
 BUILD NAME
   Every release is built in two variants: <build-id>-full.zip (with the
   hardware-decode bundle) and <build-id>-lean.zip (about 3.7 MB, without it),
-  e.g. tern-tv-beta-20261230-uiux28-full.zip and ...-lean.zip (uiux28 release prepared example; uiux27 is the latest published build). The build id is
+  e.g. tern-tv-beta-20261230-uiux28-full.zip and ...-lean.zip (uiux28 published example; uiux29 is the pre-build in progress; uiux27 is the previous published build). The build id is
   the UTC timestamp tern-tv-beta-<YYYYMMDD-HHMMSS>, or the id passed to
   tools/build_release.py (--build-id / TERN_BUILD_ID). The builder refuses to
   overwrite an existing zip or .zip.sha256 sidecar for a requested id, and
   bumps automatic ids with -2, -3, ...; keep the previous zip for rollback.
 
-  UIUX28 RELEASE PREPARED — awaiting publication (2026-12-30; not yet
-  published; no uiux28 CI/device claim): version 2026.12.30 / uiux28 / seq 28,
-  min_seq 18, final build commit 82999e3, build id tern-tv-beta-20261230-uiux28,
-  target tag uiux28 (not created yet). Content: modern log scroll fix (U.window
-  clamps positive focus only; modern log focus=0 keeps top; UP/DOWN/L1/R1;
-  retro unchanged); VOLUME_UP/VOLUME_DOWN in Config.ALL_KEYS (21 keys) forced
-  bindings, routed globally to Volume.volume_key (chord-aware +5/-5 as R2/L2;
-  no unbound warnings in log); §5.1 What's New (notes_zh dialog after update,
-  once per build via .selfupdate/whats_new_seen; plain toast when no notes;
-  About 查看更新内容：Y re-show; resume deferred until notes closed); §5.3 7-day
-  watch stats (watch_time.txt history=YYYY-MM-DD=seconds prior 0..6 days
-  ascending, prune 7 dates, old-date migration, midnight split; About
+  UIUX29 PRE-BUILD (2026-12-31; not yet built or published): target version
+  2026.12.31 / uiux29 / seq 29, min_seq 18, build id tern-tv-beta-20261231-uiux29
+  (config bump in working tree). Content: update-UI false-error fix after a
+  committed stage-app — deploy/selfupdate.sh stage-app nested sha256sum
+  _newsha/_oldsha hash compare for the stub (no cmp); src/selfupdate.lua
+  script() success from last stdout OK line, stderr only error detail
+  (committed stage-app with benign stderr warning now reaches ready; real
+  failure still error); 3 new tests tests/test_uiux29_update_fix.py. Expected
+  625 tests OK (18 skipped) = 622 + 3; 21 modules; tv.lua 2,400; SPDX check
+  OK all 104 covered files; glyphs 974/974/6588. No uiux29 hashes/zips/notes/
+  GITHUB body/tag/CI/device claim; uiux28 remains latest published (device
+  partial: feature checks PASS; update-UI anomaly fixed here); uiux27 ALL PASS
+  history unchanged. §5.2/§5.4 not requested/not implemented; §6 radio deferred
+  (radio-stations.m3u untracked); §5 otherwise §5.1/§5.3 + UX-Z toast. See
+  README What changed in uiux29, docs/selfupdate.md and docs/uiux28-release.md.
+
+
+  UIUX28 PUBLISHED 2026-12-20T00:50:16Z (2026-12-30; release 489588807; tag
+  uiux28 = 7339e91; build commit 82999e3; not draft/prerelease; latest; 9
+  assets = 7 uploaded + 2 auto): version 2026.12.30 / uiux28 / seq 28, min_seq
+  18, build id tern-tv-beta-20261230-uiux28. Content: modern log scroll fix
+  (U.window clamps positive focus only; modern log focus=0 keeps top;
+  UP/DOWN/L1/R1; retro unchanged); VOLUME_UP/VOLUME_DOWN in Config.ALL_KEYS (21
+  keys) forced bindings, routed globally to Volume.volume_key (chord-aware +5/-5
+  as R2/L2; no unbound warnings in log); §5.1 What's New (notes_zh dialog after
+  update, once per build via .selfupdate/whats_new_seen; plain toast when no
+  notes; About 查看更新内容：Y re-show; resume deferred until notes closed);
+  §5.3 7-day watch stats (watch_time.txt history=YYYY-MM-DD=seconds prior 0..6
+  days ascending, prune 7 dates, old-date migration, midnight split; About
   观看: 今天 … · 本周 …). 622 tests OK (18 skipped) = 584 + 38 new; 21 modules;
   tv.lua 2,400; SPDX check OK all 103 covered files; glyphs 974/974/6588.
   Final full (298 payload files, 27,835,753 B, sha256 d82b74b5…708e) and lean
-  (128 files, 3,985,441 B, sha256 84e2a9d0…b220) zips, tern-update.json (919 B,
-  sha256 f8ab428d…3eaf) and SHA256SUMS (3,906 B, sha256 5aa3527d…4a94; 40
-  lines, eleven tern-update lines, current f8ab428d) are in release/ and
-  verified locally (--verify / --verify-update-json OK; VERSION commit=82999e3;
-  manifest 2026-12-20T00:47:27Z). Release set 9 assets = 7 uploaded + 2 auto;
-  tern-update.json last. No uiux28 tag/release/published URL/CI/device PASS
-  claimed. uiux27 remains latest published with device validation ALL PASS
-  (Task-80); uiux26 historical partial. §5.2/§5.4 not requested/not implemented;
+  (128 files, 3,985,441 B, sha256 84e2a9d0…b220), tern-update.json (919 B, sha256
+  f8ab428d…3eaf) and SHA256SUMS (3,906 B, sha256 5aa3527d…4a94; 40 lines, eleven
+  tern-update lines, current f8ab428d) are in release/ and verified locally
+  (--verify / --verify-update-json OK; VERSION commit=82999e3; manifest
+  2026-12-20T00:47:27Z). Anonymous latest/download URLs/hashes, SHA256SUMS,
+  source HEAD and GitHub asset digests verified; CI green at 7339e91: uiux28 run
+  50561520531, main run 50561517907 (both success 2026-12-20T00:50Z). Release
+  set 9 assets = 7 uploaded + 2 auto; tern-update.json last. Device validation
+  (Task-88) is partial: feature checks PASS (What's New, watch stats, modern log
+  scroll, VOLUME keys, retro mono); update-UI anomaly fixed in uiux29 (hash stub
+  compare + stdout-OK parser; normal 立即重启 not exercised); no full uiux28
+  update PASS claimed. uiux27 is the previous published release with device ALL
+  PASS (Task-80); uiux26 historical partial. §5.2/§5.4 not requested/not implemented;
   §6 radio deferred (radio-stations.m3u untracked); no other §5 beyond §5.1/
   §5.3 + earlier UX-Z toast. See README What changed in uiux28,
   docs/uiux28-release.md, docs/audit6-remediation.md, docs/selfupdate.md and

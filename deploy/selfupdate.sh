@@ -125,9 +125,19 @@ stage-app)
     fi
     rm -f "$SU_DIR/SOURCE-full.staged"
     # The stub only changes when the release changes it; replace by rename.
+    # AUDIT-6 update fix: compare hashes in a nested if instead of `&& ! cmp -s`.
+    # On the NGP45HT's /bin/sh the old one-line chain passed a stray ']' token
+    # to cmp (`cmp: invalid --ignore-initial value ']'`), so stage-app wrote a
+    # warning to stderr after committing; selfupdate.lua's last-line parser then
+    # reported "download failed" even though the new slot was already staged.
     stub="${TERN_STUB_PATH:-$(dirname "$GAMEDIR")/../ports_scripts/tern-tv.sh}"
-    if [ -f "$stub" ] && [ -f "$tmp/ports_scripts/tern-tv.sh" ] && ! cmp -s "$tmp/ports_scripts/tern-tv.sh" "$stub" ]; then
-        cp "$tmp/ports_scripts/tern-tv.sh" "$stub.new" && mv -f "$stub.new" "$stub"; fi
+    if [ -f "$stub" ] && [ -f "$tmp/ports_scripts/tern-tv.sh" ]; then
+        _newsha=$(sha256sum "$tmp/ports_scripts/tern-tv.sh" | cut -d' ' -f1)
+        _oldsha=$(sha256sum "$stub" | cut -d' ' -f1)
+        if [ "$_newsha" != "$_oldsha" ]; then
+            cp "$tmp/ports_scripts/tern-tv.sh" "$stub.new" && mv -f "$stub.new" "$stub"
+        fi
+    fi
     rm -rf "$tmp"
     # T4: after the commit point the downloaded app zip is no longer needed;
     # also drop any stale full zip from an earlier failed bundle attempt.

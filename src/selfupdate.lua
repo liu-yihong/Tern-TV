@@ -131,10 +131,19 @@ function M.new(env)
     local cmd = { "sh", Config.APP_DIR .. "/selfupdate.sh" }
     for _, a in ipairs(args) do cmd[#cmd + 1] = tostring(a) end
     Util.run_subprocess_async(cmd, function(ok, res, err)
-      local out = tostring(res and res.stdout or "") .. "\n" .. tostring(res and res.stderr or "")
-      local last = ""
+      local so = tostring(res and res.stdout or "")
+      local se = tostring(res and res.stderr or "")
+      local out = so .. "\n" .. se
+      local last, last_out, last_err = "", "", ""
       for l in out:gmatch("[^\r\n]+") do last = l end
-      cb(last:match("^OK") ~= nil, last)
+      for l in so:gmatch("[^\r\n]+") do last_out = l end
+      for l in se:gmatch("[^\r\n]+") do last_err = l end
+      -- AUDIT-6 update fix: success is the script's stdout OK line, not the very
+      -- last line of combined stdout+stderr.  A benign stderr warning from the
+      -- shell (e.g. cmp) used to turn a committed stage-app into a false error.
+      local success = last_out:match("^OK") ~= nil
+      local detail = success and last_out or ((last_err ~= "" and last_err) or last or last_out)
+      cb(success, detail)
     end, log)
   end
 
