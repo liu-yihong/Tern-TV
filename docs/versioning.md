@@ -1,7 +1,7 @@
-# Versioning — flight numbers in practice (26.12.20 first flight; 26.12.20b second flight PUBLISHED; 26.12.20c third flight, cut/built pre-publication)
+# Versioning — flight numbers in practice (26.12.20 first flight; 26.12.20b second flight PUBLISHED; 26.12.20c third flight PUBLISHED)
 
-**Current flight: `26.12.20c`** — cut/built **2026-12-20T23:31:31Z**, seq **26122003**, build `tern-tv-26.12.20c` (commit `6126b6e`); **PRE-PUBLICATION — no tag/GitHub/live/CI/device PASS claimed yet; device validation pending (Task-163)**. Cuts `[26.12.20, 26.12.20b, 26.12.20c]`. Previous published: 26.12.20b (release 490372713; tag/main `v26.12.20b` = `44ec880`; Task-156 device PASS with limits). Cut record below; prior records kept.
-**Current flight: `26.12.20b`** — PUBLISHED **2026-12-20T20:19:45Z** (release **490372713**; tag/main `v26.12.20b` = `44ec880`; build commit `d472f65`; CI green at `44ec880`: tag 50674913745, main 50674892184; 7 uploaded assets; anonymous verification PASSED); seq **26122002**; **device validation PASS with limits (Task-156, 2026-12-20)** — real update, P0 production timer, P1 SW-only thread cap, radio/listen-only/sleep smoke, 2h10 soak/7×12 s; limits noted (record below). Previous published flight is 26.12.20.
+**Current flight: `26.12.20c`** — PUBLISHED **2026-12-20T23:46:08Z** (release **490515773**; tag/main `v26.12.20c` = `9969790`; build commit `6126b6e`; CI green at `9969790`: tag 50696451646, main 50696448810; 7 uploaded assets; anonymous verification PASSED); seq **26122003**; **device validation PENDING (Task-163 in progress) — no 26.12.20c PASS claimed**. Cuts `[26.12.20, 26.12.20b, 26.12.20c]`. Previous published: 26.12.20b (release 490372713; tag/main `v26.12.20b` = `44ec880`; Task-156 device PASS with limits). Published record below; prior records kept.
+
 **Implemented 2026-12-20.** The scheme in [VERSIONING.md](../reports/VERSIONING.md) is live in the tools and display code, and the first flight **`26.12.20`** was **cut, built and PUBLISHED 2026-12-20T08:20:34Z** — release **489830051**, tag/main **`v26.12.20` = `7557cf2`** (build commit `e59d472`). `release/cuts.txt` records the cut. **Device validation Task-142 is PASS (2026-12-20; actual baseline restored; limits noted below — no open failures).** This page records the implementation, usage and the first flight.
 
 ## First flight — published record
@@ -103,15 +103,20 @@ The third line is the **scoped** old-updater warning (uiux28-and-older; min_seq 
 
 **Limits:** soak pre-trim sample missed (use P0 for isolated trim deltas; trim count=1 and post-trim valid); single soak; quick-replay follow-up stop 100 ms and P1b stop 100 ms outliers (cycles 80/60/50; no consistent regression); terminal fail_list harness-only, five-theme and real Wi-Fi radio-off not re-run; P1 first-run IPC dict cleared and p1b first 12 s 720p30; upstream occasionally 720p25/30; sleep 1 min synthetic test-only (menu min 15); ES stopped and IPC stats-only; no battery/energy; temp max 65.7 °C in soak only.
 
-## 26.12.20c — third flight of 2026-12-20: AUDIT-9 W1/W3/W4 (cut record; pre-publication)
+## 26.12.20c — third flight of 2026-12-20: AUDIT-9 W1/W3/W4 (published record)
 
-**Status: cut and built — pre-publication. No `v26.12.20c` tag, GitHub release, live asset URL, release CI run or device/UX validation is claimed yet. Device validation pending (Task-163) — no 26.12.20c PASS.** **26.12.20b is the previous published flight** (release 490372713; PUBLISHED 2026-12-20T20:19:45Z; tag/main `v26.12.20b` = `44ec880`; build `d472f65`; CI 50674913745/50674892184; 7 uploaded assets; anonymous verification PASSED; Task-156 device PASS with limits). **26.12.20** previous published Task-142 PASS; **uiux36** previous published Task-136 PASS with limits.
+**Status: PUBLISHED 2026-12-20T23:46:08Z** — release **490515773**; tag/main **`v26.12.20c` = `9969790`**; build commit `6126b6e`; not draft/prerelease; latest; live title **`Tern TV 26.12.20c`**; **7 uploaded assets** (live API has no auto source archives); **anonymous verification PASSED**; **CI green at `9969790`:** tag run **50696451646**, main run **50696448810**. **Device validation Task-163 is PENDING/in progress — no 26.12.20c PASS claimed.** `published=2026-12-20T23:31:31Z` in `tern-update.json` is the cut/build time; GitHub publication is 23:46:08Z. **26.12.20b is the previous published flight** (release 490372713; PUBLISHED 2026-12-20T20:19:45Z; tag/main `v26.12.20b` = `44ec880`; build `d472f65`; CI 50674913745/50674892184; 7 uploaded assets; anonymous verification PASSED; Task-156 device PASS with limits). **26.12.20** previous published Task-142 PASS; **uiux36** previous published Task-136 PASS with limits.
 
 | Item | Value |
 |---|---|
 | Version / label | **`26.12.20c`** — third flight of 2026-12-20 |
 | `seq` / build id / build commit | **`26122003`** / **`tern-tv-26.12.20c`** / **`6126b6e`** |
-| Cut / update `published` | **2026-12-20T23:31:31Z** (cut/build time; no GitHub publication yet) |
+| GitHub PUBLISHED | **2026-12-20T23:46:08Z** |
+| Release | **490515773** |
+| Tag / main | **`v26.12.20c`** = **`9969790`** |
+| CI at `9969790` | **tag run 50696451646**, **main run 50696448810** |
+| Device validation | **PENDING — Task-163 in progress; no 26.12.20c PASS claimed** |
+| Cut / update `published` field | **2026-12-20T23:31:31Z** (cut/build time; GitHub publication is 23:46:08Z) |
 | `release/cuts.txt` | `26.12.20`, `26.12.20b`, `26.12.20c` |
 | Bundle / `min_seq` | `e02791f8e6bf` / **18** |
 | Manifest `created_utc` | `2026-12-20T23:31:24Z` |
@@ -121,8 +126,8 @@ The third line is the **scoped** old-updater warning (uiux28-and-older; min_seq 
 | Sidecars | 93 B each: full `361a88fb2be1979579ff0c2d806f57ecbe09f10d018bbddc0cac3bdb775210ee`; lean `a4893bea1f1c568b9201ce07e2e9e00a098099ecb6c6476ebeacb44a0ccad59e` |
 | VERSION / payload | `build=tern-tv-26.12.20c seq=26122003 version=26.12.20c label=26.12.20c commit=6126b6e`; 0 `docs/` entries; README 5,018 B / 57 lines; INSTALL 3,476 B / 56 lines ship |
 | `SHA256SUMS` | **7,040 B**, sha256 `2046f1a68d22f2aaf0d53f2c5b8facf3abf763e35a52b57b5df09f3de00b43ed`; **73 lines**, **22 `tern-update.json` lines ending `8ab4acb7`** (appended 26.12.20c full/lean/update; 70 lines before) |
-| Tag / title / target URLs | **pending** `v26.12.20c` / `Tern TV 26.12.20c` / `https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20c/tern-tv-26.12.20c-{full,lean}.zip` and `…/v26.12.20c/tern-update.json` |
-| Target release set | **7 uploaded assets** (full, full sidecar, lean, lean sidecar, `SHA256SUMS`, reused source archive 281,842,225 B / `0fee7eee…a3d2`, `tern-update.json` uploaded last) — no auto source archives |
+| Tag / title / live asset URLs | **`v26.12.20c`** / **`Tern TV 26.12.20c`** / `https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20c/tern-tv-26.12.20c-{full,lean}.zip` and `…/v26.12.20c/tern-update.json` |
+| Live asset set | **7 uploaded assets** (full, full sidecar, lean, lean sidecar, `SHA256SUMS`, reused source archive 281,842,225 B / `0fee7eee…a3d2`, `tern-update.json` uploaded last) — no auto source archives; anonymous verification PASSED |
 
 **Exact cut / notes:** this is the third flight of 2026-12-20; it does not re-cut or rename 26.12.20 / 26.12.20b. `release/cuts.txt` now has all three. `--verify` OK for full (237 payload), lean (67 payload), update JSON (`tern-tv-26.12.20c seq 26122003`). **Exact `notes_zh`:**
 
@@ -199,7 +204,7 @@ The full label↔version map is in [CHANGELOG.md](../CHANGELOG.md) (`## Old → 
 
 ## Limits / publication state
 
-- **26.12.20c is cut/built — PRE-PUBLICATION; no v26.12.20c tag/release/live URL/CI/device claim; device validation pending (Task-163).** **26.12.20b is PUBLISHED (release 490372713; tag/main `v26.12.20b` = `44ec880`; CI green at `44ec880`; 7 uploaded assets; anonymous verification PASSED); device validation Task-156 is PASS with limits (2026-12-20) — real update, P0 timer, P1 SW cap, smoke, 2h10 soak/7×12 s.** **26.12.20 published facts:** release **489830051**, PUBLISHED **2026-12-20T08:20:34Z**, not draft/prerelease, latest; live title `Tern TV 26.12.20`; tag/main `v26.12.20` = `7557cf2`; build `e59d472`; CI green at `7557cf2` (tag 50601227332, main 50601058734); **7 uploaded assets** (no auto source archives), all sizes/digests verified live. `published=2026-12-20T08:14:01Z` in `tern-update.json` is the cut/build timestamp; GitHub publication is 08:20:34Z. **Device validation Task-142 is PASS (update, What's New/About/diagnostics, rollback dialog, start log/second launch, radio/TV spots; actual baseline restored) — limits noted in the Task-142 section; no open failures.**
+- **26.12.20c is PUBLISHED (release 490515773; tag/main `v26.12.20c` = `9969790`; CI green at `9969790`; 7 uploaded assets; anonymous verification PASSED); device validation Task-163 is PENDING/in progress — no 26.12.20c PASS claimed.** **26.12.20b is PUBLISHED (release 490372713; tag/main `v26.12.20b` = `44ec880`; CI green at `44ec880`; 7 uploaded assets; anonymous verification PASSED); device validation Task-156 is PASS with limits (2026-12-20) — real update, P0 timer, P1 SW cap, smoke, 2h10 soak/7×12 s.** **26.12.20 published facts:** release **489830051**, PUBLISHED **2026-12-20T08:20:34Z**, not draft/prerelease, latest; live title `Tern TV 26.12.20`; tag/main `v26.12.20` = `7557cf2`; build `e59d472`; CI green at `7557cf2` (tag 50601227332, main 50601058734); **7 uploaded assets** (no auto source archives), all sizes/digests verified live. `published=2026-12-20T08:14:01Z` in `tern-update.json` is the cut/build timestamp; GitHub publication is 08:20:34Z. **Device validation Task-142 is PASS (update, What's New/About/diagnostics, rollback dialog, start log/second launch, radio/TV spots; actual baseline restored) — limits noted in the Task-142 section; no open failures.**
 - `release/cuts.txt` is append-only history; never delete a cut to reuse a version. `--allow-published` is for re-verification only; it does not erase the duplicate-tag rule for new versions.
 - The same-day letter scheme has at most 26 flights; `--cut` refuses after `z`. A version cut but not published still consumes its version. Publication date >1 day from version date is a warning only (rule 5).
 - Old releases/notes/README logs remain historical and keep their old labels; no retroactive rename. Audits, guides, evidence and `radio-stations.m3u` now live under [reports/](../reports/README.md) and are committed documentation; `reports/` and `docs/` are never shipped in release zips.

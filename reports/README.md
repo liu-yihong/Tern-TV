@@ -16,7 +16,7 @@ Audits, design guides and investigations for Tern TV, with the screenshots and e
 | [AUDIT-8.md](AUDIT-8.md) | uiux33, radio mode | `audit8-ui-evidence.png`, `audit8-evidence/` |
 | [AUDIT-9.md](AUDIT-9.md) | 26.12.20b, versioning, memory | `audit9-ui-evidence.png`, `audit9-evidence/` |
 
-**AUDIT-9 remediation (26.12.20c, pre-publication):** [docs/audit9-remediation.md](../docs/audit9-remediation.md) — W1 radio title filter, W3 retro 20 px hints and W4 START radio screen-off fixed; W2 accepted/deferred; W4 audio-only detection deferred; tests 854 OK / 30 skipped; device validation pending (Task-163).
+**AUDIT-9 remediation (26.12.20c, PUBLISHED 2026-12-20T23:46:08Z — release 490515773; tag/main `v26.12.20c` = `9969790`; CI green at `9969790`: tag 50696451646, main 50696448810; 7 uploaded assets; anonymous verification PASSED):** [docs/audit9-remediation.md](../docs/audit9-remediation.md) — W1 radio title filter, W3 retro 20 px hints and W4 START radio screen-off fixed; W2 accepted/deferred; W4 audio-only detection deferred; tests 854 OK / 30 skipped; **device validation Task-163 is PENDING/in progress — no 26.12.20c PASS claimed**.
 
 ## Guides and investigations
 

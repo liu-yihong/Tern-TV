@@ -1,6 +1,6 @@
 # AUDIT-9 remediation — 26.12.20c: radio title filter, retro hint size, START radio screen-off
 
-**Status: implemented in flight `26.12.20c` — cut/built 2026-12-20T23:31:31Z; seq 26122003; build id `tern-tv-26.12.20c`; build commit `6126b6e` — PRE-PUBLICATION (no `v26.12.20c` tag/GitHub release/live URL/CI or device PASS claimed yet). Device validation pending (Task-163).** Previous published flight: **26.12.20b** (release 490372713; PUBLISHED 2026-12-20T20:19:45Z; tag/main `v26.12.20b` = `44ec880`; Task-156 device PASS with limits). Audit report: [reports/AUDIT-9.md](../reports/AUDIT-9.md); UI evidence: [reports/audit9-ui-evidence.png](../reports/audit9-ui-evidence.png) + [reports/audit9-evidence/](../reports/audit9-evidence/). Flight record: [docs/versioning.md](versioning.md); radio behavior: [docs/radio-mode.md](radio-mode.md) · [docs/radio-acceptance.md](radio-acceptance.md).
+**Status: implemented in flight `26.12.20c` — **PUBLISHED 2026-12-20T23:46:08Z** (release **490515773**; tag/main `v26.12.20c` = `9969790`; build commit `6126b6e`; seq 26122003; build id `tern-tv-26.12.20c`; CI green at `9969790`: tag 50696451646, main 50696448810; 7 uploaded assets; anonymous verification PASSED). Device validation Task-163 is PENDING/in progress — no 26.12.20c PASS claimed.** Previous published flight: **26.12.20b** (release 490372713; PUBLISHED 2026-12-20T20:19:45Z; tag/main `v26.12.20b` = `44ec880`; Task-156 device PASS with limits). Audit report: [reports/AUDIT-9.md](../reports/AUDIT-9.md); UI evidence: [reports/audit9-ui-evidence.png](../reports/audit9-ui-evidence.png) + [reports/audit9-evidence/](../reports/audit9-evidence/). Flight record: [docs/versioning.md](versioning.md); radio behavior: [docs/radio-mode.md](radio-mode.md) · [docs/radio-acceptance.md](radio-acceptance.md).
 
 ## Disposition
 
@@ -44,7 +44,7 @@
 - **No mid-play trim this flight:** the optional trim-after-stable-reconnect experiment (log trim ms, 20 zaps, 0 extra drops, sub-10 ms) was **not run**. No change to MemTrim timing (still only after stop/terminal fail). No new allocator/GC/cache tuning. Revisit only if a real long-play memory issue is reported; no user-facing change.
 - **Evidence:** [reports/memory-efficiency/device-validation-26.12.20b.md](../reports/memory-efficiency/device-validation-26.12.20b.md) + [reports/AUDIT-9.md](../reports/AUDIT-9.md) §W2. [docs/memory-efficiency.md](memory-efficiency.md) remains the implementation record.
 
-## Tests / counts (pre-cut, 26.12.20c)
+## Tests / counts (post-cut, 26.12.20c)
 
 - **Full suite: 854 OK / 30 skipped** (post-cut; previous 811 + new `test_audit9_regressions.py` **26** + independent `test_audit9_acceptance.py` **16**). `test_radio_mode_ui.py` **21** updated; `test_audit8_regressions.py` 7, `test_audit3_power.py` 22 (1 skip), `test_audit2` 12 unchanged.
 - **SPDX local 121** covered files (tool OK; tracked clean **99 after commit**; includes 22 untracked `github-build/` scripts); **22 application modules**; `src/tv.lua` **2,400 lines**; glyphs **978/978/6585** unchanged. No new third-party component, licence text, hardware bundle or source archive. Reports/fixtures/docs remain repo-only.
@@ -60,4 +60,4 @@
 
 - **W4 detection deferred**, W2 accepted; START radio screen-off is one-shot per playback and owned by the radio playing screen only. The radio START trade-off (no previous-channel switch / no `上一台` chip) is intentional; TV behavior is unchanged.
 - **Sleep/quit/listen-only:** radioDark is cleared/restored on all stop paths; listen-only keeps its own warning text `只听模式 · 屏幕将在 3 秒后关闭 · B 停止` and peek behavior. `settings.listen_only` still applies to radio as before; START is a no-op while listen-only owns the screen-off state.
-- **Device validation pending (Task-163)** — no 26.12.20c device/UX PASS claimed; UI evidence in this report is pre-device harness/screenshot evidence from `reports/audit9-*`. 26.12.20b previous published remains release 490372713 / tag/main `v26.12.20b` = `44ec880` / Task-156 device PASS with limits.
+- **Device validation Task-163 is PENDING/in progress** — no 26.12.20c device/UX PASS claimed; UI evidence in this report is pre-device harness/screenshot evidence from `reports/audit9-*`. 26.12.20b previous published remains release 490372713 / tag/main `v26.12.20b` = `44ec880` / Task-156 device PASS with limits.
