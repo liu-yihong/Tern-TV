@@ -1,0 +1,554 @@
+{
+  "schema": 1,
+  "name": "Tern TV radio acceptance corpus",
+  "curated_utc": "2026-12-20",
+  "device": "NGP45HT handheld",
+  "list_file": "radio-acceptance.m3u",
+  "probe_report": "verification/radio-acceptance-20261220/report.md (git-ignored evidence)",
+  "probe_method": "Host ffprobe first pass for codec identification; every listed URL then probed from the handheld network with curl (HTTP status/content-type) + bundled gate3a-mpv ffprobe (audio codec/profile/sample_rate/channels/bitrate/format). Device probe 2026-12-20 04:13–04:17 UTC; app was in use and was not stopped or modified.",
+  "expected_groups": [
+    "验收·MP3",
+    "验收·AAC-LC",
+    "验收·AAC+",
+    "验收·Ogg Vorbis",
+    "验收·Opus",
+    "验收·FLAC",
+    "验收·HLS-AAC-LC",
+    "验收·HLS-HE-AAC",
+    "验收·包装-M3U-PLS"
+  ],
+  "entries": [
+    {
+      "id": "replay-news-zh-mp3",
+      "name": "REPLAY NEWS 中文",
+      "group": "验收·MP3",
+      "fmt": "MP3",
+      "url": "https://replaynewszh.ice.infomaniak.ch/replaynewszh-128.mp3",
+      "src": "Radio Browser (country CN, codec MP3) / Radio Browser API",
+      "probe": {
+        "format": "mp3",
+        "codec": "mp3",
+        "profile": "",
+        "rate": "44100",
+        "ch": 2,
+        "br": "128000"
+      },
+      "note": "中文新闻，每 5 分钟播报"
+    },
+    {
+      "id": "soma-groove-mp3",
+      "name": "SomaFM Groove Salad",
+      "group": "验收·MP3",
+      "fmt": "MP3",
+      "url": "http://ice1.somafm.com/groovesalad-128-mp3",
+      "src": "SomaFM / existing radio-stations.m3u",
+      "probe": {
+        "format": "mp3",
+        "codec": "mp3",
+        "profile": "",
+        "rate": "44100",
+        "ch": 2,
+        "br": "128000"
+      },
+      "note": "音乐；既有列表中已验证"
+    },
+    {
+      "id": "swr3-mp3",
+      "name": "SWR3",
+      "group": "验收·MP3",
+      "fmt": "MP3",
+      "url": "https://liveradio.swr.de/sw282p3/swr3/play.mp3",
+      "src": "Radio Browser top MP3",
+      "probe": {
+        "format": "mp3",
+        "codec": "mp3",
+        "profile": "",
+        "rate": "48000",
+        "ch": 2,
+        "br": "128000"
+      },
+      "note": "德国公共广播"
+    },
+    {
+      "id": "fip-aac",
+      "name": "FIP",
+      "group": "验收·AAC-LC",
+      "fmt": "AAC-LC",
+      "url": "https://icecast.radiofrance.fr/fip-hifi.aac?id=radiofrance",
+      "src": "Radio France Icecast / existing radio-stations.m3u",
+      "probe": {
+        "format": "aac",
+        "codec": "aac",
+        "profile": "LC",
+        "rate": "48000",
+        "ch": 2,
+        "br": "194577"
+      },
+      "note": "法国音乐台"
+    },
+    {
+      "id": "rp-aac320",
+      "name": "Radio Paradise Main Mix",
+      "group": "验收·AAC-LC",
+      "fmt": "AAC-LC",
+      "url": "http://stream-uk1.radioparadise.com/aac-320",
+      "src": "Radio Browser top AAC",
+      "probe": {
+        "format": "aac",
+        "codec": "aac",
+        "profile": "LC",
+        "rate": "44100",
+        "ch": 2,
+        "br": "319947"
+      },
+      "note": "AAC-LC 320k 高码率"
+    },
+    {
+      "id": "fox-aacplus",
+      "name": "Fox News Radio",
+      "group": "验收·AAC+",
+      "fmt": "AAC+ (HE-AAC)",
+      "url": "https://live.amperwave.net/direct/foxnewsradio-foxnewsradioaac-imc?source=fnr.web",
+      "src": "Radio Browser top AAC+",
+      "probe": {
+        "format": "aac",
+        "codec": "aac",
+        "profile": "HE-AAC",
+        "rate": "44100",
+        "ch": 2,
+        "br": "64192"
+      },
+      "note": "AAC+ / HE-AAC 64k"
+    },
+    {
+      "id": "asiafm-hd",
+      "name": "AsiaFM HD 音樂臺",
+      "group": "验收·AAC+",
+      "fmt": "AAC+ (HE-AAC)",
+      "url": "http://asiafm.hk:8000/asiahd",
+      "src": "Radio Browser (country CN/HK) / radio-playlists cn.m3u",
+      "probe": {
+        "format": "aac",
+        "codec": "aac",
+        "profile": "HE-AAC",
+        "rate": "48000",
+        "ch": 2,
+        "br": "262229"
+      },
+      "note": "中文音乐；HE-AAC 262k"
+    },
+    {
+      "id": "dancewave-ogg",
+      "name": "Dance Wave!",
+      "group": "验收·Ogg Vorbis",
+      "fmt": "Ogg Vorbis",
+      "url": "https://dancewave.online/dance.ogg",
+      "src": "Radio Browser OGG",
+      "probe": {
+        "format": "ogg",
+        "codec": "vorbis",
+        "profile": "",
+        "rate": "44100",
+        "ch": 2,
+        "br": "160000"
+      },
+      "note": "Ogg Vorbis 160k"
+    },
+    {
+      "id": "lazaradio-ogg",
+      "name": "Laza Rádió",
+      "group": "验收·Ogg Vorbis",
+      "fmt": "Ogg Vorbis",
+      "url": "http://stream.lazaradio.com:8100/live.ogg",
+      "src": "Radio Browser OGG",
+      "probe": {
+        "format": "ogg",
+        "codec": "vorbis",
+        "profile": "",
+        "rate": "44100",
+        "ch": 2,
+        "br": "320000"
+      },
+      "note": "Ogg Vorbis 320k 高码率"
+    },
+    {
+      "id": "chinese-music-world-ogg",
+      "name": "Chinese Music World",
+      "group": "验收·Ogg Vorbis",
+      "fmt": "Ogg Vorbis",
+      "url": "http://radio.chinesemusicworld.com/chinesemusic.ogg",
+      "src": "Radio Browser (country CN) / radio-playlists cn.m3u",
+      "probe": {
+        "format": "ogg",
+        "codec": "vorbis",
+        "profile": "",
+        "rate": "44100",
+        "ch": 2,
+        "br": "64000"
+      },
+      "note": "中文音乐；Ogg Vorbis 64k"
+    },
+    {
+      "id": "dlf-opus",
+      "name": "Deutschlandfunk",
+      "group": "验收·Opus",
+      "fmt": "Opus",
+      "url": "https://st01.sslstream.dlf.de/dlf/01/low/opus/stream.opus?aggregator=web",
+      "src": "Radio Browser OGG/Opus",
+      "probe": {
+        "format": "ogg",
+        "codec": "opus",
+        "profile": "",
+        "rate": "48000",
+        "ch": 1,
+        "br": ""
+      },
+      "note": "Opus 单声道（mono）"
+    },
+    {
+      "id": "listenmoe-opus",
+      "name": "LISTEN.moe Jpop",
+      "group": "验收·Opus",
+      "fmt": "Opus",
+      "url": "https://listen.moe/opus",
+      "src": "Radio Browser OGG/Opus",
+      "probe": {
+        "format": "ogg",
+        "codec": "opus",
+        "profile": "",
+        "rate": "48000",
+        "ch": 2,
+        "br": ""
+      },
+      "note": "Opus 立体声；J-pop"
+    },
+    {
+      "id": "rp-mellow-flac",
+      "name": "Radio Paradise Mellow",
+      "group": "验收·FLAC",
+      "fmt": "FLAC (Ogg)",
+      "url": "http://stream.radioparadise.com/mellow-flac",
+      "src": "existing radio-stations.m3u",
+      "probe": {
+        "format": "ogg",
+        "codec": "flac",
+        "profile": "",
+        "rate": "44100",
+        "ch": 2,
+        "br": ""
+      },
+      "note": "FLAC-in-Ogg；约 1 Mbit/s"
+    },
+    {
+      "id": "iradio-klasu-flac",
+      "name": "Rondo Classic Klasu",
+      "group": "验收·FLAC",
+      "fmt": "FLAC (native)",
+      "url": "https://iradio.fi/klasu.flac",
+      "src": "Radio Browser FLAC",
+      "probe": {
+        "format": "flac",
+        "codec": "flac",
+        "profile": "",
+        "rate": "44100",
+        "ch": 2,
+        "br": ""
+      },
+      "note": "原生 FLAC 容器"
+    },
+    {
+      "id": "cnr1-hls",
+      "name": "CNR-1 中国之声",
+      "group": "验收·HLS-AAC-LC",
+      "fmt": "HLS / AAC-LC",
+      "url": "http://ngcdn002.cnr.cn/live/zgzs/index.m3u8",
+      "src": "radio-playlists countries/cn.m3u (CNR official CDN)",
+      "probe": {
+        "format": "hls",
+        "codec": "aac",
+        "profile": "LC",
+        "rate": "48000",
+        "ch": 2,
+        "br": ""
+      },
+      "note": "中文；CNR 官方 HLS"
+    },
+    {
+      "id": "cnr3-music-hls",
+      "name": "CNR-3 音乐之声",
+      "group": "验收·HLS-AAC-LC",
+      "fmt": "HLS / AAC-LC",
+      "url": "https://ngcdn001.cnr.cn/live/yyzs/index.m3u8",
+      "src": "radio-playlists countries/cn.m3u (CNR official CDN)",
+      "probe": {
+        "format": "hls",
+        "codec": "aac",
+        "profile": "LC",
+        "rate": "48000",
+        "ch": 2,
+        "br": ""
+      },
+      "note": "中文音乐；CNR 官方 HLS"
+    },
+    {
+      "id": "cri-world-hls",
+      "name": "CRI 环球资讯",
+      "group": "验收·HLS-AAC-LC",
+      "fmt": "HLS / AAC-LC",
+      "url": "http://sk.cri.cn/hxfh.m3u8",
+      "src": "Radio Browser (country CN) / radio-playlists cn.m3u",
+      "probe": {
+        "format": "hls",
+        "codec": "aac",
+        "profile": "LC",
+        "rate": "48000",
+        "ch": 2,
+        "br": ""
+      },
+      "note": "中文；CRI HLS"
+    },
+    {
+      "id": "soma-groove-hls",
+      "name": "SomaFM Groove Salad HLS",
+      "group": "验收·HLS-AAC-LC",
+      "fmt": "HLS / AAC-LC",
+      "url": "https://hls.somafm.com/hls/groovesalad/128k/program.m3u8",
+      "src": "existing radio-stations.m3u",
+      "probe": {
+        "format": "hls",
+        "codec": "aac",
+        "profile": "LC",
+        "rate": "48000",
+        "ch": 2,
+        "br": "127919"
+      },
+      "note": "HLS AAC-LC 128k；fMP4 分片"
+    },
+    {
+      "id": "bbc-ws-hls",
+      "name": "BBC World Service",
+      "group": "验收·HLS-HE-AAC",
+      "fmt": "HLS / HE-AAC",
+      "url": "http://as-hls-ww-live.akamaized.net/pool_87948813/live/ww/bbc_world_service/bbc_world_service.isml/bbc_world_service-audio%3d96000.norewind.m3u8",
+      "src": "existing radio-stations.m3u",
+      "probe": {
+        "format": "hls",
+        "codec": "aac",
+        "profile": "HE-AAC",
+        "rate": "48000",
+        "ch": 2,
+        "br": ""
+      },
+      "note": "英语新闻；HLS HE-AAC"
+    },
+    {
+      "id": "rtl-hls",
+      "name": "RTL",
+      "group": "验收·HLS-HE-AAC",
+      "fmt": "HLS / HE-AACv2",
+      "url": "https://live.m6radio.quortex.io/webM89Hc99XApzgfhXNX8ASN5/grouprtl/national/short/audio-64000/index.m3u8",
+      "src": "Radio Browser hls=1",
+      "probe": {
+        "format": "hls",
+        "codec": "aac",
+        "profile": "HE-AACv2",
+        "rate": "48000",
+        "ch": 2,
+        "br": ""
+      },
+      "note": "法语；HLS HE-AACv2"
+    },
+    {
+      "id": "henan-news-hls",
+      "name": "河南新闻广播",
+      "group": "验收·HLS-HE-AAC",
+      "fmt": "HLS / HE-AACv2",
+      "url": "https://stream.hndt.com/live/xinwen/playlist.m3u8",
+      "src": "jiexiang-radio presets/china-radio.m3u",
+      "probe": {
+        "format": "hls",
+        "codec": "aac",
+        "profile": "HE-AACv2",
+        "rate": "44100",
+        "ch": 2,
+        "br": "63839"
+      },
+      "note": "中文新闻；HLS HE-AACv2"
+    },
+    {
+      "id": "rthk1-m3u",
+      "name": "香港电台第一台",
+      "group": "验收·包装-M3U-PLS",
+      "fmt": "M3U → MP3",
+      "url": "http://rthk.hk/live1.m3u",
+      "src": "RTHK FAQ / existing radio-stations.m3u",
+      "probe": {
+        "format": "mp3",
+        "codec": "mp3",
+        "profile": "",
+        "rate": "22050",
+        "ch": 2,
+        "br": "32000"
+      },
+      "note": "M3U 包装（裸 URL）→ https://stm.rthk.hk/radio1；MP3 32k"
+    },
+    {
+      "id": "soma-pls",
+      "name": "SomaFM Groove Salad PLS",
+      "group": "验收·包装-M3U-PLS",
+      "fmt": "PLS → MP3",
+      "url": "https://somafm.com/groovesalad.pls",
+      "src": "SomaFM official PLS",
+      "probe": {
+        "format": "mp3",
+        "codec": "mp3",
+        "profile": "",
+        "rate": "44100",
+        "ch": 2,
+        "br": "128000"
+      },
+      "note": "PLS 包装（4 个 MP3 镜像）→ File1 128k"
+    }
+  ],
+  "excluded": [
+    {
+      "id": "cnr1-mp3",
+      "name": "CNR-1 中国之声 (qingting)",
+      "fmt": "MP3",
+      "url": "https://lhttp.qtfm.cn/live/15318317/64k.mp3",
+      "reason": "Device: TCP connects to 123.60.16.94 but TLS handshake stalls (curl SSL connection timeout, HTTP 000; ffprobe connection timed out)."
+    },
+    {
+      "id": "gdmusic-mp3",
+      "name": "广东音乐之声 (qingting)",
+      "fmt": "MP3",
+      "url": "https://lhttp.qtfm.cn/live/1260/64k.mp3",
+      "reason": "Device: same qingting TLS timeout. Replaced by official CNR HLS and other Chinese sources."
+    },
+    {
+      "id": "soma-groove-ogg",
+      "name": "SomaFM Groove Salad OGG (guessed URL)",
+      "fmt": "Ogg Vorbis",
+      "url": "https://ice1.somafm.com/groovesalad-128-ogg",
+      "reason": "404 Not Found; SomaFM PLS lists MP3 mirrors only. Use Dance Wave!/Laza/Chinese Music World for Vorbis."
+    }
+  ],
+  "backups": [
+    {
+      "id": "rp-mp3",
+      "name": "Radio Paradise",
+      "fmt": "MP3",
+      "url": "https://stream.radioparadise.com/mp3-128",
+      "probe": "mp3 44100Hz 128k 2ch",
+      "status": "PASS (not in main list; existing radio-stations.m3u has it)"
+    },
+    {
+      "id": "franceinfo-aac",
+      "name": "France Info",
+      "fmt": "AAC-LC",
+      "url": "http://icecast.radiofrance.fr/franceinfo-hifi.aac",
+      "probe": "aac LC 48000Hz ~195k 2ch",
+      "status": "PASS backup"
+    },
+    {
+      "id": "superfm-aacplus",
+      "name": "Süper FM",
+      "fmt": "AAC+",
+      "url": "http://27743.live.streamtheworld.com/SUPER_FMAAC_SC",
+      "probe": "aac HE-AAC 44100Hz ~65k 2ch",
+      "status": "PASS backup"
+    },
+    {
+      "id": "radio1rock-ogg",
+      "name": "Radio 1 Rock",
+      "fmt": "Ogg Vorbis",
+      "url": "http://stream.metacast.eu/radio1rock.ogg",
+      "probe": "vorbis 44100Hz 96k 2ch",
+      "status": "PASS backup"
+    },
+    {
+      "id": "nightwave-opus",
+      "name": "Nightwave Plaza Opus",
+      "fmt": "Opus",
+      "url": "http://radio.plaza.one/opus",
+      "probe": "opus 48000Hz 2ch",
+      "status": "PASS backup"
+    },
+    {
+      "id": "rp-rock-flac",
+      "name": "Radio Paradise Rock Mix",
+      "fmt": "FLAC",
+      "url": "https://stream.radioparadise.com/rock-flac",
+      "probe": "flac 44100Hz 2ch (Ogg)",
+      "status": "PASS backup"
+    },
+    {
+      "id": "cri-hls",
+      "name": "CRI中文环球广播",
+      "fmt": "HLS/AAC-LC",
+      "url": "http://sk.cri.cn/hyhq.m3u8",
+      "probe": "hls aac LC 48000Hz 2ch",
+      "status": "PASS backup; existing list"
+    },
+    {
+      "id": "rthk1-direct",
+      "name": "RTHK Radio 1 direct",
+      "fmt": "MP3",
+      "url": "https://stm.rthk.hk/radio1",
+      "probe": "mp3 22050Hz 32k 2ch",
+      "status": "PASS (resolved target of the M3U wrapper)"
+    }
+  ],
+  "playlist_formats": {
+    "note": "Source/playlist-format acceptance is a separate appendix for future adapters; it is NOT required for the first radio-mode pass, which keeps M3U/TXT as the canonical source format.",
+    "fixtures_dir": "tests/fixtures/radio/",
+    "fixtures": [
+      {
+        "format": "M3U (Radio Browser export)",
+        "file": "radio-browser-m3u-limit3.m3u",
+        "source": "https://de1.api.radio-browser.info/m3u/stations/search?codec=MP3&limit=3&hidebroken=true"
+      },
+      {
+        "format": "M3U (real-world, CC0)",
+        "file": "alondrilich-hk.m3u",
+        "source": "AlonDrilich/radio-playlists countries/hk.m3u (main @ eedd3c4, 2026-12-14)"
+      },
+      {
+        "format": "M3U (real-world, CC0, Chinese)",
+        "file": "alondrilich-cn.m3u",
+        "source": "AlonDrilich/radio-playlists countries/cn.m3u"
+      },
+      {
+        "format": "PLS (Radio Browser export)",
+        "file": "radio-browser-pls-limit3.pls",
+        "source": "https://de1.api.radio-browser.info/pls/stations/search?codec=MP3&limit=3&hidebroken=true"
+      },
+      {
+        "format": "PLS (real-world, CC0 data)",
+        "file": "alondrilich-hk-radio_pls.txt",
+        "source": "AlonDrilich/radio-playlists countries/hk-radio_pls.txt"
+      },
+      {
+        "format": "XSPF (Radio Browser export)",
+        "file": "radio-browser-xspf-limit3.xspf",
+        "source": "https://de1.api.radio-browser.info/xspf/stations/search?codec=MP3&limit=3&hidebroken=true"
+      },
+      {
+        "format": "JSON (Radio Browser export)",
+        "file": "radio-browser-json-limit3.json",
+        "source": "https://de1.api.radio-browser.info/json/stations/search?codec=MP3&limit=3&hidebroken=true"
+      },
+      {
+        "format": "plain text (derived public-domain)",
+        "file": "plain-text-radio-browser-limit3.txt",
+        "source": "derived from Radio Browser limit=3 JSON; mixed name,url and bare-URL grammar"
+      },
+      {
+        "format": "ASX (real-world, reference only; not copied)",
+        "file": "http://www.raadio7.ee/raadio7.asx",
+        "source": "Raadio 7; HTTP 200 video/x-ms-asf, ASX 3.0, contains mms:// and http:// refs; Latin-1 bytes; no Radio Browser /asx export (406)."
+      }
+    ],
+    "jiexiang_radio": "README and server.js implement M3U/M3U8/PLS/ASX/XSPF/JSON/plain; repo has only M3U presets and no licence file (package.json says MIT; GitHub API license null) -> do not copy code or presets."
+  }
+}

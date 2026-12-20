@@ -1,0 +1,135 @@
+{
+  "captured_utc": "2026-12-20T04:15:42Z",
+  "user_agent": "TernTV-radio-research/0.1 (local acceptance research)",
+  "mirror": "https://de1.api.radio-browser.info",
+  "entries": [
+    {
+      "file": "radio-browser-m3u-limit3.m3u",
+      "kind": "Radio Browser API export",
+      "url": "https://de1.api.radio-browser.info/m3u/stations/search?codec=MP3&limit=3&hidebroken=true",
+      "method": "GET",
+      "status": 200,
+      "captured_utc": "2026-12-20T04:15:42Z",
+      "content_type": "audio/mpegurl",
+      "content_disposition": "inline; filename=\"playlist.m3u\"",
+      "bytes": 425,
+      "sha256": "94c806ef1e1d679341e39ba94a825a26f55a25f7a361809ef050366fd6ad0c60",
+      "station_uuids": [
+        "ffc0d701-f43b-4232-8be6-f7ff72add8ef",
+        "9afeaf65-bb57-4d76-892d-c7a39fc6c805",
+        "05eb782e-e789-4573-9771-27bfa417655c"
+      ]
+    },
+    {
+      "file": "radio-browser-pls-limit3.pls",
+      "kind": "Radio Browser API export",
+      "url": "https://de1.api.radio-browser.info/pls/stations/search?codec=MP3&limit=3&hidebroken=true",
+      "method": "GET",
+      "status": 200,
+      "captured_utc": "2026-12-20T04:15:42Z",
+      "content_type": "audio/x-scpls",
+      "content_disposition": "inline; filename=\"playlist.pls\"",
+      "bytes": 288,
+      "sha256": "d3ffb754c7257748b815fa83398cbae79374da9d6b1dfb129b36b6713017563f",
+      "station_uuids": []
+    },
+    {
+      "file": "radio-browser-xspf-limit3.xspf",
+      "kind": "Radio Browser API export",
+      "url": "https://de1.api.radio-browser.info/xspf/stations/search?codec=MP3&limit=3&hidebroken=true",
+      "method": "GET",
+      "status": 200,
+      "captured_utc": "2026-12-20T04:15:42Z",
+      "content_type": "application/xspf+xml",
+      "content_disposition": "inline; filename=\"playlist.xspf\"",
+      "bytes": 1008,
+      "sha256": "1179d27c6acaa0df744195a2342bca6556ae0e45de00f55f5a919de48a064b8e",
+      "station_uuids": [
+        "ffc0d701-f43b-4232-8be6-f7ff72add8ef",
+        "9afeaf65-bb57-4d76-892d-c7a39fc6c805",
+        "05eb782e-e789-4573-9771-27bfa417655c"
+      ]
+    },
+    {
+      "file": "radio-browser-json-limit3.json",
+      "kind": "Radio Browser API export",
+      "url": "https://de1.api.radio-browser.info/json/stations/search?codec=MP3&limit=3&hidebroken=true",
+      "method": "GET",
+      "status": 200,
+      "captured_utc": "2026-12-20T04:15:42Z",
+      "content_type": "application/json",
+      "content_disposition": null,
+      "bytes": 3532,
+      "sha256": "0240eeba392eb3982794998c7d676539549ea2a42f41c4d492230ce97a033409",
+      "station_uuids": [
+        "ffc0d701-f43b-4232-8be6-f7ff72add8ef",
+        "9afeaf65-bb57-4d76-892d-c7a39fc6c805",
+        "05eb782e-e789-4573-9771-27bfa417655c"
+      ]
+    },
+    {
+      "file": "raadio7.asx",
+      "kind": "real public ASX playlist",
+      "url": "http://www.raadio7.ee/raadio7.asx",
+      "method": "GET",
+      "status": 200,
+      "captured_utc": "2026-12-20T04:15:42Z",
+      "content_type": "video/x-ms-asf",
+      "last_modified": "Sat, 05 Sep 2015 15:10:54 GMT",
+      "bytes": 1140,
+      "sha256": "c4b6065a132c3ea51b896c4d8114b7ba50d7f85b4d2076503e91b554c0e87482",
+      "encoding": "raw bytes; title text is Latin-1/Windows-1252 (non-UTF-8)",
+      "note": "Real ASX 3.0 with two <entry>; refs mms://raadio7.ee/r7 and http://213.35.156.115/raadio7. Content (c) MTU Raadio 7 / station; playlist is publicly fetched for parser acceptance only."
+    },
+    {
+      "file": "alondrilich-hk.m3u",
+      "kind": "copied from radio-playlists checkout",
+      "source_path": ".tools/tmp/radio-playlists/countries/hk.m3u",
+      "captured_utc": "2026-12-20T04:15:42Z",
+      "bytes": 19158,
+      "sha256": "d51ad25db09932bf7d2ec4377da718671fac07eba3570b9837fe8986225e451f",
+      "note": "AlonDrilich radio-playlists countries/hk.m3u (CC0 data); see repo LICENSE-DATA (CC0 1.0) and README build 2026-12-14"
+    },
+    {
+      "file": "alondrilich-cn.m3u",
+      "kind": "copied from radio-playlists checkout",
+      "source_path": ".tools/tmp/radio-playlists/countries/cn.m3u",
+      "captured_utc": "2026-12-20T04:15:42Z",
+      "bytes": 67367,
+      "sha256": "ce05cc12cb4a7396947079496d9c761dcfe26f528dc18c1978f535f50c0812fc",
+      "note": "AlonDrilich radio-playlists countries/cn.m3u (CC0 data); see repo LICENSE-DATA (CC0 1.0) and README build 2026-12-14"
+    },
+    {
+      "file": "alondrilich-hk-radio_pls.txt",
+      "kind": "copied from radio-playlists checkout",
+      "source_path": ".tools/tmp/radio-playlists/garrys-mod/hk-radio_pls.txt",
+      "captured_utc": "2026-12-20T04:15:42Z",
+      "bytes": 2334,
+      "sha256": "91ce54d368a0f139fcb08de447253488b64b1023e549ce518b4764ab4ca0314f",
+      "note": "AlonDrilich radio-playlists garrys-mod/hk-radio_pls.txt (CC0 data; PLS Version=2); see repo LICENSE-DATA (CC0 1.0) and README build 2026-12-14"
+    },
+    {
+      "file": "plain-text-radio-browser-limit3.txt",
+      "kind": "proposed/derived plain-text fixture",
+      "captured_utc": "2026-12-20T04:15:42Z",
+      "bytes": 532,
+      "sha256": "d1b675ab8440421b6d6c267ff9b752ba74c89bc842dd95ee3c8ac261da4b9ffd",
+      "source": "derived from radio-browser-json-limit3.json (Radio Browser public-domain data)",
+      "note": "Format per HiBy radio.txt docs: UTF-8, one station per line, name,url; also tests bare URL line and # comments."
+    },
+    {
+      "file": "hi5-rpyradio-stations.txt",
+      "kind": "real-world plain-text radio list (reference)",
+      "url": "https://raw.githubusercontent.com/hi5/RPyRadio/master/stations.txt",
+      "method": "GET",
+      "status": 200,
+      "captured_utc": "2026-12-20T04:16:16Z",
+      "content_type": "text/plain; charset=utf-8",
+      "bytes": 127,
+      "sha256": "d356e5b7b6a1dada7bc3a38f54ffe6ea6bfa5d4797bdd747b7e72dee5bd64cdf",
+      "encoding": "UTF-8",
+      "license": "NO explicit license: GitHub API license=null, readme has no licence statement",
+      "note": "hi5/RPyRadio stations.txt: tab-separated No Name<TAB>url; not the jiexiang name,url grammar; reference only, do not ship/redistribute."
+    }
+  ]
+}

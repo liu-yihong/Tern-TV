@@ -1,0 +1,7 @@
+# Tern TV radio acceptance fixture: plain-text station list (not M3U / not PLS)
+# Derived from Radio Browser public-domain data (same 3 stations as radio-browser-json-limit3.json).
+# Grammar: name,url per line (HiBy radio.txt / jiexiang parseTextLines), plus one bare-URL line.
+# Lines starting with # are comments.  Names/streams belong to their stations.
+Blasmusikradio mit Bernd,https://stream.laut.fm/blasmusikradio_mit_bernd
+Hard Rock Radio FM,http://67.249.184.45:8015/listen.pls
+http://streamer.psyradio.org:8010/;listen.mp3

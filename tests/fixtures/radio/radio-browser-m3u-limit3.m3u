@@ -1,0 +1,13 @@
+#EXTM3U
+#RADIOBROWSERUUID:ffc0d701-f43b-4232-8be6-f7ff72add8ef
+#EXTINF:1,	Blasmusikradio mit Bernd
+https://stream.laut.fm/blasmusikradio_mit_bernd
+
+#RADIOBROWSERUUID:9afeaf65-bb57-4d76-892d-c7a39fc6c805
+#EXTINF:1,	Hard Rock Radio FM
+http://67.249.184.45:8015/listen.pls
+
+#RADIOBROWSERUUID:05eb782e-e789-4573-9771-27bfa417655c
+#EXTINF:1,	psyradio * fm - progressive
+http://streamer.psyradio.org:8010/;listen.mp3
+

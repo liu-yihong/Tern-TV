@@ -1,0 +1,87 @@
+#EXTM3U
+# Tern TV — radio acceptance corpus (radio-mode follow-up; curated 2026-12-20)
+# 23 entries / 9 groups. Group names are EXPECTED stream formats/wrappers (验收·...).
+# Every URL was probed from the NGP45HT handheld network (curl + bundled ffprobe); all PASS.
+# Sources: public broadcaster links, Radio Browser (public-domain directory), AlonDrilich/radio-playlists (CC0 data),
+# jiexiang-radio presets (MIT project; link-only) and the earlier radio-stations.m3u. Streams remain broadcasters' property.
+# Host-side ffprobe was used for first pass; device probe is authoritative (verification/radio-acceptance-20261220/report.md).
+# Detail/provenance: docs/radio-acceptance.md
+
+
+# MP3 | replay-news-zh-mp3 | source: Radio Browser (country CN, codec MP3) / Radio Browser API | device: mp3 44100Hz 128000bps 2ch | 中文新闻，每 5 分钟播报
+#EXTINF:-1 group-title="验收·MP3",REPLAY NEWS 中文 · MP3
+https://replaynewszh.ice.infomaniak.ch/replaynewszh-128.mp3
+# MP3 | soma-groove-mp3 | source: SomaFM / existing radio-stations.m3u | device: mp3 44100Hz 128000bps 2ch | 音乐；既有列表中已验证
+#EXTINF:-1 group-title="验收·MP3",SomaFM Groove Salad · MP3
+http://ice1.somafm.com/groovesalad-128-mp3
+# MP3 | swr3-mp3 | source: Radio Browser top MP3 | device: mp3 48000Hz 128000bps 2ch | 德国公共广播
+#EXTINF:-1 group-title="验收·MP3",SWR3 · MP3
+https://liveradio.swr.de/sw282p3/swr3/play.mp3
+
+# AAC-LC | fip-aac | source: Radio France Icecast / existing radio-stations.m3u | device: aac LC 48000Hz 194577bps 2ch | 法国音乐台
+#EXTINF:-1 group-title="验收·AAC-LC",FIP · AAC-LC
+https://icecast.radiofrance.fr/fip-hifi.aac?id=radiofrance
+# AAC-LC | rp-aac320 | source: Radio Browser top AAC | device: aac LC 44100Hz 319947bps 2ch | AAC-LC 320k 高码率
+#EXTINF:-1 group-title="验收·AAC-LC",Radio Paradise Main Mix · AAC-LC
+http://stream-uk1.radioparadise.com/aac-320
+
+# AAC+ (HE-AAC) | fox-aacplus | source: Radio Browser top AAC+ | device: aac HE-AAC 44100Hz 64192bps 2ch | AAC+ / HE-AAC 64k
+#EXTINF:-1 group-title="验收·AAC+",Fox News Radio · AAC+ (HE-AAC)
+https://live.amperwave.net/direct/foxnewsradio-foxnewsradioaac-imc?source=fnr.web
+# AAC+ (HE-AAC) | asiafm-hd | source: Radio Browser (country CN/HK) / radio-playlists cn.m3u | device: aac HE-AAC 48000Hz 262229bps 2ch | 中文音乐；HE-AAC 262k
+#EXTINF:-1 group-title="验收·AAC+",AsiaFM HD 音樂臺 · AAC+ (HE-AAC)
+http://asiafm.hk:8000/asiahd
+
+# Ogg Vorbis | dancewave-ogg | source: Radio Browser OGG | device: vorbis 44100Hz 160000bps 2ch | Ogg Vorbis 160k
+#EXTINF:-1 group-title="验收·Ogg Vorbis",Dance Wave! · Ogg Vorbis
+https://dancewave.online/dance.ogg
+# Ogg Vorbis | lazaradio-ogg | source: Radio Browser OGG | device: vorbis 44100Hz 320000bps 2ch | Ogg Vorbis 320k 高码率
+#EXTINF:-1 group-title="验收·Ogg Vorbis",Laza Rádió · Ogg Vorbis
+http://stream.lazaradio.com:8100/live.ogg
+# Ogg Vorbis | chinese-music-world-ogg | source: Radio Browser (country CN) / radio-playlists cn.m3u | device: vorbis 44100Hz 64000bps 2ch | 中文音乐；Ogg Vorbis 64k
+#EXTINF:-1 group-title="验收·Ogg Vorbis",Chinese Music World · Ogg Vorbis
+http://radio.chinesemusicworld.com/chinesemusic.ogg
+
+# Opus | dlf-opus | source: Radio Browser OGG/Opus | device: opus 48000Hz 1ch | Opus 单声道（mono）
+#EXTINF:-1 group-title="验收·Opus",Deutschlandfunk · Opus
+https://st01.sslstream.dlf.de/dlf/01/low/opus/stream.opus?aggregator=web
+# Opus | listenmoe-opus | source: Radio Browser OGG/Opus | device: opus 48000Hz 2ch | Opus 立体声；J-pop
+#EXTINF:-1 group-title="验收·Opus",LISTEN.moe Jpop · Opus
+https://listen.moe/opus
+
+# FLAC (Ogg) | rp-mellow-flac | source: existing radio-stations.m3u | device: flac 44100Hz 2ch | FLAC-in-Ogg；约 1 Mbit/s
+#EXTINF:-1 group-title="验收·FLAC",Radio Paradise Mellow · FLAC (Ogg)
+http://stream.radioparadise.com/mellow-flac
+# FLAC (native) | iradio-klasu-flac | source: Radio Browser FLAC | device: flac 44100Hz 2ch | 原生 FLAC 容器
+#EXTINF:-1 group-title="验收·FLAC",Rondo Classic Klasu · FLAC (native)
+https://iradio.fi/klasu.flac
+
+# HLS / AAC-LC | cnr1-hls | source: radio-playlists countries/cn.m3u (CNR official CDN) | device: aac LC 48000Hz 2ch | 中文；CNR 官方 HLS
+#EXTINF:-1 group-title="验收·HLS-AAC-LC",CNR-1 中国之声 · HLS / AAC-LC
+http://ngcdn002.cnr.cn/live/zgzs/index.m3u8
+# HLS / AAC-LC | cnr3-music-hls | source: radio-playlists countries/cn.m3u (CNR official CDN) | device: aac LC 48000Hz 2ch | 中文音乐；CNR 官方 HLS
+#EXTINF:-1 group-title="验收·HLS-AAC-LC",CNR-3 音乐之声 · HLS / AAC-LC
+https://ngcdn001.cnr.cn/live/yyzs/index.m3u8
+# HLS / AAC-LC | cri-world-hls | source: Radio Browser (country CN) / radio-playlists cn.m3u | device: aac LC 48000Hz 2ch | 中文；CRI HLS
+#EXTINF:-1 group-title="验收·HLS-AAC-LC",CRI 环球资讯 · HLS / AAC-LC
+http://sk.cri.cn/hxfh.m3u8
+# HLS / AAC-LC | soma-groove-hls | source: existing radio-stations.m3u | device: aac LC 48000Hz 127919bps 2ch | HLS AAC-LC 128k；fMP4 分片
+#EXTINF:-1 group-title="验收·HLS-AAC-LC",SomaFM Groove Salad HLS · HLS / AAC-LC
+https://hls.somafm.com/hls/groovesalad/128k/program.m3u8
+
+# HLS / HE-AAC | bbc-ws-hls | source: existing radio-stations.m3u | device: aac HE-AAC 48000Hz 2ch | 英语新闻；HLS HE-AAC
+#EXTINF:-1 group-title="验收·HLS-HE-AAC",BBC World Service · HLS / HE-AAC
+http://as-hls-ww-live.akamaized.net/pool_87948813/live/ww/bbc_world_service/bbc_world_service.isml/bbc_world_service-audio%3d96000.norewind.m3u8
+# HLS / HE-AACv2 | rtl-hls | source: Radio Browser hls=1 | device: aac HE-AACv2 48000Hz 2ch | 法语；HLS HE-AACv2
+#EXTINF:-1 group-title="验收·HLS-HE-AAC",RTL · HLS / HE-AACv2
+https://live.m6radio.quortex.io/webM89Hc99XApzgfhXNX8ASN5/grouprtl/national/short/audio-64000/index.m3u8
+# HLS / HE-AACv2 | henan-news-hls | source: jiexiang-radio presets/china-radio.m3u | device: aac HE-AACv2 44100Hz 63839bps 2ch | 中文新闻；HLS HE-AACv2
+#EXTINF:-1 group-title="验收·HLS-HE-AAC",河南新闻广播 · HLS / HE-AACv2
+https://stream.hndt.com/live/xinwen/playlist.m3u8
+
+# M3U → MP3 | rthk1-m3u | source: RTHK FAQ / existing radio-stations.m3u | device: mp3 22050Hz 32000bps 2ch | M3U 包装（裸 URL）→ https://stm.rthk.hk/radio1；MP3 32k
+#EXTINF:-1 group-title="验收·包装-M3U-PLS",香港电台第一台 · M3U → MP3
+http://rthk.hk/live1.m3u
+# PLS → MP3 | soma-pls | source: SomaFM official PLS | device: mp3 44100Hz 128000bps 2ch | PLS 包装（4 个 MP3 镜像）→ File1 128k
+#EXTINF:-1 group-title="验收·包装-M3U-PLS",SomaFM Groove Salad PLS · PLS → MP3
+https://somafm.com/groovesalad.pls

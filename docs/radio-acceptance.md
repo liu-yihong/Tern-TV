@@ -1,0 +1,221 @@
+# Tern TV — radio acceptance corpus (radio-mode follow-up)
+
+**Scope: docs + fixtures only — no radio-mode app code exists yet (uiux32).** `radio-acceptance.m3u` is a link-only acceptance corpus that defines the radio-mode test baseline. It is not shipped in release zips, not wired into the app, and does not replace the original `radio-stations.m3u`. **No radio-mode UX result is claimed here:** the stream-level device probe is PASS; the app-level radio acceptance checklist in §4 is still to run after radio mode is implemented.
+
+**Artifacts**
+
+- Corpus list: [`radio-acceptance.m3u`](../radio-acceptance.m3u) — **23 entries / 9 groups**, 6,666 B, sha256 `0c48c05a0b9756535d277d28f18ab0f5bf74c85930dd74f027e5238395ac07fe` (deployed copy at `/storage/roms/TV/radio-acceptance.m3u`, same hash, 22:20 device local).
+- Corpus metadata: [`radio-acceptance.json`](../radio-acceptance.json) — expected format/source + device actual probe per entry, excluded/backups, playlist formats; 16,712 B, sha256 `07594254f56f12d26f340aa67a1dd720d2ca06b44786c21425d77372781e0948`.
+- Playlist-format fixtures: [`tests/fixtures/radio/README.md`](../tests/fixtures/radio/README.md) (M3U/PLS/XSPF/JSON + CC0 AlonDrilich M3U/PLS + derived plain text; ASX and hi5/RPyRadio are reference-only, not copied).
+- Device evidence (git-ignored, on this workstation): `verification/radio-acceptance-20261220/report.md`, `results.json`, `replacements-results.json`, `candidates.json`, `replacements.json`, `hls-playlists.txt`, `wrapper-rthk1-m3u.txt`, `wrapper-soma-pls.txt`, `radio-probe-raw.tar.gz`, `radio_probe/`, `radio_extra/`, `probe_radio.py`, `probe_radio_extra.py`.
+
+## 1. Purpose and scope
+
+- Build a **stable acceptance corpus BEFORE app features**: when radio mode is implemented it must accept this list, expose its groups, play every entry in the expected format, and survive normal navigation without crashing.
+- **Canonical input for the first pass: M3U** (extended M3U; plain TXT line lists are the other canonical/simple input grammar — see the appendix for future adapters). The corpus deliberately spans the stream formats the player must handle.
+- **Stream formats covered:** MP3; AAC-LC; AAC+ (HE-AAC); Ogg Vorbis; Opus (mono and stereo); FLAC (Ogg-FLAC and native FLAC); HLS with AAC-LC; HLS with HE-AAC (including HE-AACv2); M3U and PLS wrappers that resolve to MP3.
+- **Not in scope:** radio mode UI, now-playing/metadata, recording, EPG, station logos, playlist import beyond M3U/TXT, or any code changes. The playlist-format appendix (§6) is research for future adapters, not a first-pass requirement. **No app code, tests or tools were changed for this corpus.**
+- **`radio-stations.m3u` is the original candidate list and remains untracked/unchanged**; the acceptance list is separate and link-only. No stream audio, station logos or third-party code is copied. The full corpus is in [radio-acceptance.json](../radio-acceptance.json) and [radio-acceptance.m3u](../radio-acceptance.m3u).
+
+## 2. Corpus summary — 23 entries / 9 groups
+
+| Group | Count | Entry ids |
+|---|---:|---|
+| 验收·MP3 | 3 | `replay-news-zh-mp3`, `soma-groove-mp3`, `swr3-mp3` |
+| 验收·AAC-LC | 2 | `fip-aac`, `rp-aac320` |
+| 验收·AAC+ | 2 | `fox-aacplus`, `asiafm-hd` |
+| 验收·Ogg Vorbis | 3 | `dancewave-ogg`, `lazaradio-ogg`, `chinese-music-world-ogg` |
+| 验收·Opus | 2 | `dlf-opus`, `listenmoe-opus` |
+| 验收·FLAC | 2 | `rp-mellow-flac`, `iradio-klasu-flac` |
+| 验收·HLS-AAC-LC | 4 | `cnr1-hls`, `cnr3-music-hls`, `cri-world-hls`, `soma-groove-hls` |
+| 验收·HLS-HE-AAC | 3 | `bbc-ws-hls`, `rtl-hls`, `henan-news-hls` |
+| 验收·包装-M3U-PLS | 2 | `rthk1-m3u`, `soma-pls` |
+
+**Group names are expected stream formats/wrappers** (`验收·…`); they are intentionally visible in the list so each acceptance item maps to what the player is expected to handle.
+
+**Notable curation decisions**
+
+- **Chinese replacements (6, clean PASS):** CNR-1 中国之声 HLS (AAC-LC 48 kHz stereo), CNR-3 音乐之声 HLS (AAC-LC), CRI 环球资讯 HLS (AAC-LC), Chinese Music World (Ogg Vorbis 64k), REPLAY NEWS 中文 (MP3 128k), AsiaFM HD 音樂臺 (HE-AAC 262k). They replaced qingting links that failed on device (see §5).
+- **qingting excluded:** `cnr1-mp3` and `gdmusic-mp3` (`lhttp.qtfm.cn`) failed on device — TCP reached 123.60.16.94 but the TLS handshake stalled (`curl` HTTP 000 / SSL connection timeout; ffprobe connection timeout). Not a codec issue; they are not in the 23. One guessed SomaFM OGG URL (`soma-groove-ogg`) returned 404 and is also excluded.
+- **Wrappers:** RTHK `live1.m3u` (27 B, bare URL) → **`https://stm.rthk.hk/radio1`** (MP3 32k / 22.05 kHz stereo); SomaFM PLS (4 MP3 mirrors) → first mirror **`https://ice4.somafm.com/groovesalad-128-mp3`** (MP3 128k / 44.1 kHz stereo). The player must resolve these wrappers; the actual probe is of the resolved target.
+- **FLAC has two shapes:** `rp-mellow-flac` is **Ogg-FLAC** (ffprobe format `ogg`, codec `flac`), `iradio-klasu-flac` is **native FLAC** (`format flac`, codec `flac`).
+- **Opus has two channel shapes:** `dlf-opus` is **mono** (1ch, 48 kHz, bitrate null); `listenmoe-opus` is **stereo** (2ch, 48 kHz, bitrate null).
+- **HLS profile coverage:** AAC-LC for CNR-1, CNR-3, CRI and SomaFM; HE-AAC for BBC World Service; HE-AACv2 for RTL and 河南新闻广播. HLS bitrate is null where the media playlist has no BANDWIDTH; SomaFM HLS reports 127,919 bps and 河南 reports 63,839 bps.
+- **AAC+ / HE-AAC:** `fox-aacplus` (`audio/aacp`, HE-AAC 64k), `asiafm-hd` (HE-AAC 262k) — AAC+ is reported as HE-AAC by ffprobe. Some AAC-LC/HE-AAC HLS entries report no stream bitrate; this is expected from media playlists without BANDWIDTH.
+
+### Full per-entry table
+
+Device actual is the authoritative handheld probe: ffprobe `format / codec / profile · sample rate · channels · bitrate`; `—` = not reported. URLs are stream/playlist links only — no audio was stored. `replacement` marks the six Chinese replacements.
+
+| id | Group | Station | Expected | Device actual (format / codec / profile · rate · ch · bitrate) | URL | Source / provenance |
+|---|---|---|---|---|---|---|
+| `replay-news-zh-mp3` | 验收·MP3 | REPLAY NEWS 中文 | MP3 | mp3 / mp3 / — · 44100 Hz · 2ch · 128,000 bps | `https://replaynewszh.ice.infomaniak.ch/replaynewszh-128.mp3` | Radio Browser (country CN, codec MP3) / Radio Browser API — replacement |
+| `soma-groove-mp3` | 验收·MP3 | SomaFM Groove Salad | MP3 | mp3 / mp3 / — · 44100 Hz · 2ch · 128,000 bps | `http://ice1.somafm.com/groovesalad-128-mp3` | SomaFM / existing radio-stations.m3u |
+| `swr3-mp3` | 验收·MP3 | SWR3 | MP3 | mp3 / mp3 / — · 48000 Hz · 2ch · 128,000 bps | `https://liveradio.swr.de/sw282p3/swr3/play.mp3` | Radio Browser top MP3 |
+| `fip-aac` | 验收·AAC-LC | FIP | AAC-LC | aac / aac / LC · 48000 Hz · 2ch · 194,577 bps | `https://icecast.radiofrance.fr/fip-hifi.aac?id=radiofrance` | Radio France Icecast / existing radio-stations.m3u |
+| `rp-aac320` | 验收·AAC-LC | Radio Paradise Main Mix | AAC-LC | aac / aac / LC · 44100 Hz · 2ch · 319,947 bps | `http://stream-uk1.radioparadise.com/aac-320` | Radio Browser top AAC |
+| `fox-aacplus` | 验收·AAC+ | Fox News Radio | AAC+ (HE-AAC) | aac / aac / HE-AAC · 44100 Hz · 2ch · 64,192 bps | `https://live.amperwave.net/direct/foxnewsradio-foxnewsradioaac-imc?source=fnr.web` | Radio Browser top AAC+ |
+| `asiafm-hd` | 验收·AAC+ | AsiaFM HD 音樂臺 | AAC+ (HE-AAC) | aac / aac / HE-AAC · 48000 Hz · 2ch · 262,229 bps | `http://asiafm.hk:8000/asiahd` | Radio Browser (country CN/HK) / radio-playlists cn.m3u — replacement |
+| `dancewave-ogg` | 验收·Ogg Vorbis | Dance Wave! | Ogg Vorbis | ogg / vorbis / — · 44100 Hz · 2ch · 160,000 bps | `https://dancewave.online/dance.ogg` | Radio Browser OGG |
+| `lazaradio-ogg` | 验收·Ogg Vorbis | Laza Rádió | Ogg Vorbis | ogg / vorbis / — · 44100 Hz · 2ch · 320,000 bps | `http://stream.lazaradio.com:8100/live.ogg` | Radio Browser OGG |
+| `chinese-music-world-ogg` | 验收·Ogg Vorbis | Chinese Music World | Ogg Vorbis | ogg / vorbis / — · 44100 Hz · 2ch · 64,000 bps | `http://radio.chinesemusicworld.com/chinesemusic.ogg` | Radio Browser (country CN) / radio-playlists cn.m3u — replacement |
+| `dlf-opus` | 验收·Opus | Deutschlandfunk | Opus | ogg / opus / — · 48000 Hz · 1ch · — | `https://st01.sslstream.dlf.de/dlf/01/low/opus/stream.opus?aggregator=web` | Radio Browser OGG/Opus |
+| `listenmoe-opus` | 验收·Opus | LISTEN.moe Jpop | Opus | ogg / opus / — · 48000 Hz · 2ch · — | `https://listen.moe/opus` | Radio Browser OGG/Opus |
+| `rp-mellow-flac` | 验收·FLAC | Radio Paradise Mellow | FLAC (Ogg) | ogg / flac / — · 44100 Hz · 2ch · — | `http://stream.radioparadise.com/mellow-flac` | existing radio-stations.m3u |
+| `iradio-klasu-flac` | 验收·FLAC | Rondo Classic Klasu | FLAC (native) | flac / flac / — · 44100 Hz · 2ch · — | `https://iradio.fi/klasu.flac` | Radio Browser FLAC |
+| `cnr1-hls` | 验收·HLS-AAC-LC | CNR-1 中国之声 | HLS / AAC-LC | hls / aac / LC · 48000 Hz · 2ch · — | `http://ngcdn002.cnr.cn/live/zgzs/index.m3u8` | radio-playlists countries/cn.m3u (CNR official CDN) — replacement |
+| `cnr3-music-hls` | 验收·HLS-AAC-LC | CNR-3 音乐之声 | HLS / AAC-LC | hls / aac / LC · 48000 Hz · 2ch · — | `https://ngcdn001.cnr.cn/live/yyzs/index.m3u8` | radio-playlists countries/cn.m3u (CNR official CDN) — replacement |
+| `cri-world-hls` | 验收·HLS-AAC-LC | CRI 环球资讯 | HLS / AAC-LC | hls / aac / LC · 48000 Hz · 2ch · — | `http://sk.cri.cn/hxfh.m3u8` | Radio Browser (country CN) / radio-playlists cn.m3u — replacement |
+| `soma-groove-hls` | 验收·HLS-AAC-LC | SomaFM Groove Salad HLS | HLS / AAC-LC | hls / aac / LC · 48000 Hz · 2ch · 127,919 bps | `https://hls.somafm.com/hls/groovesalad/128k/program.m3u8` | existing radio-stations.m3u |
+| `bbc-ws-hls` | 验收·HLS-HE-AAC | BBC World Service | HLS / HE-AAC | hls / aac / HE-AAC · 48000 Hz · 2ch · — | `http://as-hls-ww-live.akamaized.net/pool_87948813/live/ww/bbc_world_service/bbc_world_service.isml/bbc_world_service-audio%3d96000.norewind.m3u8` | existing radio-stations.m3u |
+| `rtl-hls` | 验收·HLS-HE-AAC | RTL | HLS / HE-AACv2 | hls / aac / HE-AACv2 · 48000 Hz · 2ch · — | `https://live.m6radio.quortex.io/webM89Hc99XApzgfhXNX8ASN5/grouprtl/national/short/audio-64000/index.m3u8` | Radio Browser hls=1 |
+| `henan-news-hls` | 验收·HLS-HE-AAC | 河南新闻广播 | HLS / HE-AACv2 | hls / aac / HE-AACv2 · 44100 Hz · 2ch · 63,839 bps | `https://stream.hndt.com/live/xinwen/playlist.m3u8` | jiexiang-radio presets/china-radio.m3u |
+| `rthk1-m3u` | 验收·包装-M3U-PLS | 香港电台第一台 | M3U → MP3 | mp3 / mp3 / — · 22050 Hz · 2ch · 32,000 bps | `http://rthk.hk/live1.m3u` | RTHK FAQ / existing radio-stations.m3u |
+| `soma-pls` | 验收·包装-M3U-PLS | SomaFM Groove Salad PLS | PLS → MP3 | mp3 / mp3 / — · 44100 Hz · 2ch · 128,000 bps | `https://somafm.com/groovesalad.pls` | SomaFM official PLS |
+
+Sources in the last column are the curation provenance (`radio-acceptance.json`): Radio Browser directory entries (public-domain metadata), existing `radio-stations.m3u`, SomaFM/RTHK official pages, `AlonDrilich/radio-playlists` (CC0 data) and `jiexiang-radio` presets (format reference/link-only).
+
+## 3. Method and evidence
+
+- **Curation:** 2026-12-20. The original candidate set was 26 URLs (24 PASS after device probing; 2 qingting failures); 7 of those PASSes are kept as backups (plus the resolved RTHK direct URL). **6 Chinese replacements** were probed 6/6 PASS. The curated list is **17 original PASS + 6 replacements = 23**, with backups kept out of the main list so navigation/count checks stay deterministic.
+- **Host first pass:** host ffprobe was used for codec identification. Some `https://` URLs produced host-side TLS/CA errors (not a station failure). **The handheld device probe is authoritative.**
+- **Device probe (2026-12-20 04:13–04:17 UTC; device local 2026-12-19 22:12–22:17 CST):** NGP45HT (RK3562); per id `curl -L -sS -A TernTV-radio-audit/1.0 --connect-timeout 6 --max-time 9` for HTTP status/content-type/final URL/bytes/time/redirects/remote IP; then bundled gate3a-mpv `ffprobe` (a3fb65c) with `LD_LIBRARY_PATH` and `-rw_timeout 10000000`, `timeout -k 2 18`, reading `format_name`, `codec_name`, `profile`, `sample_rate`, `channels`, `channel_layout`, `bit_rate`. Concurrency 5; read-only. Live streams naturally hit curl rc=28 after 9 s with HTTP 200 + bytes; PASS is based on real audio from ffprobe, not curl exit.
+- **App unchanged by the probe:** ES remained active, the Tern mpv PID (4001057) was the same before and after, no app/settings/state files were written, and only `/tmp/radio_probe`, `/tmp/radio_extra` and network requests were used. The user was using the app during the window, so `watch_time` naturally grew from 302 s to 3490 s; hash differences were from that user activity, not probing.
+- **Totals:** 24/26 original candidates PASS (2 qingting FAIL); 6/6 replacements PASS. **The 23 curated entries all PASS device ffprobe.** Wrappers were probed at their resolved targets (RTHK M3U and SomaFM PLS bodies saved as `wrapper-rthk1-m3u.txt`, `wrapper-soma-pls.txt`).
+- **Evidence links/paths:** raw report `verification/radio-acceptance-20261220/report.md`; raw per-id results `results.json` (original 26), `replacements-results.json` (6); inputs `candidates.json`, `replacements.json`; HLS playlists `hls-playlists.txt`; raw probe archives `radio-probe-raw.tar.gz` with `radio_probe/ffprobe-*.json`, `radio_extra/ffprobe-*.json`; harness `probe_radio.py`, `probe_radio_extra.py`. **These are git-ignored workstation evidence, not tracked repo files.** Playlist-format captures: [tests/fixtures/radio/README.md](../tests/fixtures/radio/README.md) and [capture-metadata.json](../tests/fixtures/radio/capture-metadata.json).
+
+## 4. Acceptance criteria and checklist
+
+**Baseline already established (stream level, 2026-12-20):**
+
+- [x] 23/23 curated entries PASS from the handheld network via curl + bundled ffprobe; 6/6 replacements PASS.
+- [x] Device probe left the app/state files unchanged; raw results and report archived (git-ignored).
+- [x] qingting failures documented and excluded; backups documented below.
+- [ ] **App radio-mode acceptance — not run; no radio-mode code exists at the time of writing. Do not mark radio mode PASS from the ffprobe probe.**
+
+**Radio-mode acceptance checklist (run after the feature exists):**
+
+- [ ] Add `radio-acceptance.m3u` as a source via 节目源 / 添加节目源 (or select the local path), alongside the existing source; original `radio-stations.m3u` is untouched.
+- [ ] The source appears in 节目源 with a sensible name; it contains **23 entries** and **9 groups**; no parse error/crash; Chinese names/group labels render; order matches the list; group membership matches §2.
+- [ ] Selecting every entry starts audible playback within a reasonable buffering window; MP3, AAC-LC, AAC+, Vorbis, Opus (mono/stereo), FLAC (Ogg and native), all HLS categories, and both M3U/PLS wrappers play.
+- [ ] The expected format labels from §2 are shown/available (or can be confirmed from diagnostics/logs); qingting URLs are absent; wrapper entries resolve to MP3; no false codec labels.
+- [ ] No crash or parse failure while switching groups, scrolling, playing HLS, playing Opus/FLAC, or after a stream ends/errors; graceful error for an unavailable stream; selecting another entry recovers.
+- [ ] **B** returns from the radio/audio screen to the list/menu; source switching and back navigation keep focus; no stuck modal.
+- [ ] **Volume keys** (VOLUME_UP/DOWN, hardware/uinput and physical where available) change the radio audio level as expected; mute/volume state and OSD behave; no unbound-key warnings.
+- [ ] **Listen-only / sleep timer** still behaves (radio is audio-only); background/return behavior is sane; watch-time/listening behavior is understood and does not corrupt TV watch stats.
+- [ ] Existing TV path still works after using radio: returning to a channel plays video, exit/goodbye/restart behave, state/settings survive; no unintended settings writes.
+- [ ] Repeat the per-entry play check at least once after a fresh app launch and once after switching away/back (source caching/restart robustness).
+
+**Per-entry play checklist (tick after audible playback):**
+
+- [ ] 验收·MP3: `replay-news-zh-mp3`, `soma-groove-mp3`, `swr3-mp3`
+- [ ] 验收·AAC-LC: `fip-aac`, `rp-aac320`
+- [ ] 验收·AAC+: `fox-aacplus`, `asiafm-hd`
+- [ ] 验收·Ogg Vorbis: `dancewave-ogg`, `lazaradio-ogg`, `chinese-music-world-ogg`
+- [ ] 验收·Opus: `dlf-opus`, `listenmoe-opus`
+- [ ] 验收·FLAC: `rp-mellow-flac`, `iradio-klasu-flac`
+- [ ] 验收·HLS-AAC-LC: `cnr1-hls`, `cnr3-music-hls`, `cri-world-hls`, `soma-groove-hls`
+- [ ] 验收·HLS-HE-AAC: `bbc-ws-hls`, `rtl-hls`, `henan-news-hls`
+- [ ] 验收·包装-M3U-PLS: `rthk1-m3u`, `soma-pls`
+
+**Future radio-mode items (not claimed; design/acceptance later):** audio screen/now-playing presentation with station name/group/format; metadata/language display if available; lyrics/cover art are not required; station logo/tag handling; group switch UX; seek/live semantics; missing/dead stream recovery; background audio and sleep; storage/caching of source lists. The first radio-mode pass may keep the screen minimal — the checklist above is the minimum acceptance gate.
+
+## 5. Excluded candidates and backups
+
+### Excluded (3) — not in `radio-acceptance.m3u`
+
+| id | Station | Expected | URL | Reason |
+|---|---|---|---|---|
+| `cnr1-mp3` | CNR-1 中国之声 (qingting) | MP3 | `https://lhttp.qtfm.cn/live/15318317/64k.mp3` | Device: TCP connects to 123.60.16.94 but TLS handshake stalls (curl SSL connection timeout, HTTP 000; ffprobe connection timed out). |
+| `gdmusic-mp3` | 广东音乐之声 (qingting) | MP3 | `https://lhttp.qtfm.cn/live/1260/64k.mp3` | Device: same qingting TLS timeout. Replaced by official CNR HLS and other Chinese sources. |
+| `soma-groove-ogg` | SomaFM Groove Salad OGG (guessed URL) | Ogg Vorbis | `https://ice1.somafm.com/groovesalad-128-ogg` | 404 Not Found; SomaFM PLS lists MP3 mirrors only. Use Dance Wave!/Laza/Chinese Music World for Vorbis. |
+
+`cnr1-mp3` / `gdmusic-mp3` are the qingting links: TCP connects to `123.60.16.94` but TLS handshake stalls on device (curl SSL connection timeout, HTTP 000; ffprobe connection timed out; plain HTTP was slow/marginal). Not included; replaced by the official CNR HLS / CRI / other Chinese entries above.
+
+### Backups (8) — probed PASS, kept out of the main list
+
+| id | Station | Expected | URL | Probe | Status |
+|---|---|---|---|---|---|
+| `rp-mp3` | Radio Paradise | MP3 | `https://stream.radioparadise.com/mp3-128` | mp3 44100Hz 128k 2ch | PASS (not in main list; existing radio-stations.m3u has it) |
+| `franceinfo-aac` | France Info | AAC-LC | `http://icecast.radiofrance.fr/franceinfo-hifi.aac` | aac LC 48000Hz ~195k 2ch | PASS backup |
+| `superfm-aacplus` | Süper FM | AAC+ | `http://27743.live.streamtheworld.com/SUPER_FMAAC_SC` | aac HE-AAC 44100Hz ~65k 2ch | PASS backup |
+| `radio1rock-ogg` | Radio 1 Rock | Ogg Vorbis | `http://stream.metacast.eu/radio1rock.ogg` | vorbis 44100Hz 96k 2ch | PASS backup |
+| `nightwave-opus` | Nightwave Plaza Opus | Opus | `http://radio.plaza.one/opus` | opus 48000Hz 2ch | PASS backup |
+| `rp-rock-flac` | Radio Paradise Rock Mix | FLAC | `https://stream.radioparadise.com/rock-flac` | flac 44100Hz 2ch (Ogg) | PASS backup |
+| `cri-hls` | CRI中文环球广播 | HLS/AAC-LC | `http://sk.cri.cn/hyhq.m3u8` | hls aac LC 48000Hz 2ch | PASS backup; existing list |
+| `rthk1-direct` | RTHK Radio 1 direct | MP3 | `https://stm.rthk.hk/radio1` | mp3 22050Hz 32k 2ch | PASS (resolved target of the M3U wrapper) |
+
+Backups are useful alternates if a main-list entry changes/goes offline. Statuses above are from the device probe: `rp-mp3` and `cri-hls` are also in the existing `radio-stations.m3u`; `rthk1-direct` is the resolved target of the RTHK M3U wrapper (`https://stm.rthk.hk/radio1`) and is not a separate main-list entry. All eight were probed PASS on 2026-12-20.
+## 6. Playlist / source format appendix (future adapters; not required for the first radio-mode pass)
+
+This section records playlist-format research done on 2026-12-20 so future adapters can be implemented from evidence instead of guesses. **The first radio-mode pass only needs the canonical M3U corpus and plain TXT line lists; none of the adapters below are required to pass the 23-entry acceptance list.** Fixtures are copied under [`tests/fixtures/radio/`](../tests/fixtures/radio/README.md); research notes and raw captures are in `.tools/tmp/radio_playlist_research.md` and `.tools/tmp/radio-fixtures/` (workstation evidence, not tracked).
+
+### Radio Browser exports
+
+Probe: 2026-12-20 **04:15:42 UTC**, User-Agent `TernTV-radio-research/0.1 (local acceptance research)`, mirror `https://de1.api.radio-browser.info`; same three MP3 stations for every export, query `/stations/search?codec=MP3&limit=3&hidebroken=true`. **M3U, PLS, XSPF and JSON all returned HTTP 200** with distinct content types and 3 entries each; **`/asx/` returned HTTP 406 with an empty body — it is not an export.**
+
+| Export | HTTP | Content-Type | Bytes | Fixture (copied, tracked) |
+|---|---:|---|---:|---|
+| `/m3u/` | 200 | `audio/mpegurl` | 425 | [`radio-browser-m3u-limit3.m3u`](../tests/fixtures/radio/radio-browser-m3u-limit3.m3u) |
+| `/pls/` | 200 | `audio/x-scpls` | 288 | [`radio-browser-pls-limit3.pls`](../tests/fixtures/radio/radio-browser-pls-limit3.pls) |
+| `/xspf/` | 200 | `application/xspf+xml` | 1,008 | [`radio-browser-xspf-limit3.xspf`](../tests/fixtures/radio/radio-browser-xspf-limit3.xspf) |
+| `/json/` | 200 | `application/json` | 3,532 | [`radio-browser-json-limit3.json`](../tests/fixtures/radio/radio-browser-json-limit3.json) |
+| `/asx/` | 406 | — | 0 | — not an export; nothing copied |
+
+Observed shapes and cautions (from the fixtures):
+
+- **M3U** is CRLF extended M3U; `#EXTINF:1,<TAB>Name` (duration 1, name has a leading tab), unknown `#RADIOBROWSERUUID:` comment lines, and one URL is itself a `.pls` (nested-playlist caution). A URL contains a semicolon path (`/;listen.mp3`) — do not treat `;` as a query separator. Support HLS `.m3u8` URLs as entries.
+- **PLS** is CRLF `[playlist]`, `NumberOfEntries=3`, `TitleN`/`FileN` pairs with no `LengthN`; one `FileN` points at a `.pls`. Keys should be case-insensitive; use numeric suffix order; ignore `LengthN`/ordering assumptions.
+- **XSPF** is XML with 3 `<track>`; `<title>` has a leading tab, `<image>` can be empty, `</identifier>`/`</track>` can be concatenated; unescape XML entities and use the first http(s) `<location>`.
+- **JSON** is a **top-level array** of 3 station objects (37 fields); prefer `url_resolved` over `url`, trim names, keep `favicon`/`group`/`codec`/`hls`/`country` where useful. Note the jiexiang parser bug below (only `{` objects accepted).
+- Radio Browser static exports and live data can change; `hidebroken=true` only reflects the last check. Use a descriptive UA, do not hard-code `de1` (read `/json/servers` for mirrors), and do not crawl the API host (its `robots.txt` disallows `/`).
+
+### AlonDrilich/radio-playlists (CC0 fixtures, real-world M3U + PLS)
+
+- Snapshot: **main `eedd3c4c2934623d577865780b4e03685dbad8d3`**, 2026-12-14T20:17:12Z ("Weekly playlist update 2026-12-14"); README reports **68,082** working, de-duplicated stations, **185 country + 60 genre** playlists + top-500, rebuilt weekly.
+- Licence: **MIT code** (`LICENSE`, (c) 2026 Alon Drilich / 72FM; scripts/.github) and **CC0 1.0 Universal generated data** (`LICENSE-DATA`: countries/, genres/, top/, index.json, generated README tables). GitHub's API licence field says "Other/NOASSERTION" because of the two files — rely on the repository licence files. Streams/names/logos remain the stations' property.
+- Copied fixtures: [`alondrilich-hk.m3u`](../tests/fixtures/radio/alondrilich-hk.m3u) (69 entries; extended M3U UTF-8, HLS + MP3, `tvg-logo`/`group-title`/`radio="true"`, a 72FM comment line, `#EXTINF:-1`), [`alondrilich-cn.m3u`](../tests/fixtures/radio/alondrilich-cn.m3u) (300 entries), [`alondrilich-hk-radio_pls.txt`](../tests/fixtures/radio/alondrilich-hk-radio_pls.txt) (PLS, 24 entries; `LengthN=-1`, `Version=2`).
+- Format cautions: the `garrys-mod/<country>-radio_pls.txt` PLS shape includes `LengthN` and `Version=2`; `farming-simulator/.../streamingInternetRadios.xml` is a **custom game XML, not XSPF**; `ets2/.../live_streams.sii` is custom SII; the repo has no XSPF, ASX, JSON-playlist or plain-text playlists. Some URLs are HLS or nested playlists; unknown `#` lines and duplicate groups must be tolerated.
+
+### Real ASX and other plain-text references (reference only — not copied)
+
+- **ASX:** `http://www.raadio7.ee/raadio7.asx` — HTTP 200, `video/x-ms-asf`, ASX 3.0, 1,140 B, **Latin-1/Windows-1252 bytes** (not UTF-8), Last-Modified 2015; two `<entry>` blocks each with `mms://` and `http://` refs. An adapter should pick the first **http(s)** ref per entry, skip `mms://`, fall back to Latin-1 if UTF-8 decoding fails, and never fall back to every `href` (Banner/MoreInfo links). Playlist content copyright **MTÜ Raadio 7**; **not copied** to the repo — reference URL only; parser evidence only, do not ship/redistribute.
+- **hi5/RPyRadio `stations.txt`:** `https://raw.githubusercontent.com/hi5/RPyRadio/master/stations.txt` — 127 B, tab-separated `No Name<TAB>url`, UTF-8; **no explicit licence** (GitHub API licence null, README has none) — **not copied**; reference only. Note this tab-separated grammar is not the same as `name,url`.
+- **gaotianliuyun/gao `radio.txt`:** real comma-separated country list with `#genre#` headers; **no licence** (GitHub API null) — observed only, **not copied**; useful as a robustness case.
+- **Plain text (HiBy-style):** UTF-8, one station per line, `name,url` (manual examples may have a space after the comma) or a bare URL; `#` comments/blank lines skipped. The derived fixture [`plain-text-radio-browser-limit3.txt`](../tests/fixtures/radio/plain-text-radio-browser-limit3.txt) (532 B) uses the same three public-domain Radio Browser stations: two `name,url` lines (no space) plus one bare-URL line and `#` comments. It is a proposed acceptance fixture, not captured verbatim from an external list.
+
+### jiexiang-radio (format evidence only — do not copy code/presets)
+
+- Snapshot **main `7c65a2aace3293176970314e822a2941f65f498c`**, 2026-09-27. README and `package.json` say MIT, but there is **no LICENSE file**, no copyright holder/year, and GitHub API licence is **null**. Do not copy its code or presets into Tern TV without an independent licence decision. Its `presets/` has only four `.m3u` files (`china-radio.m3u` 102, `fm-radio.m3u` 386, `jiexiang-radio.m3u` 536, `qingting-radio.m3u` 17) plus `logo-index.json`; no PLS/XSPF/ASX/JSON playlist samples and no tests.
+- README claims M3U/M3U8/PLS/ASX/XSPF/JSON/plain-line support and `server.js` has parsers for all six. It is useful as **format/parser evidence only**: its dispatcher checks only `{` for JSON, so a **top-level JSON array (Radio Browser `/json` export) parses as 0 items** while `{"stations":[...]}` gives 3; its ASX parser takes the first `<ref>` and lets `mms://` through; its plain-line parser rejects a space after the comma; it sends a Chrome UA to Radio Browser and hard-codes six mirrors. Fixture parser results (jiexiang): M3U 3, PLS 3, XSPF 3, JSON **0**, ASX 2 (mms + http), plain derived 3, hi5 tab-separated 0, AlonDrilich hk 69, hk PLS 24.
+
+### Adapter acceptance recommendations (for a later pass)
+
+1. **Sniff by content, not extension**: `[playlist]` → PLS; leading XML (`<?xml`/`<playlist`/`<asx`) → XSPF/ASX (ASX only on `<asx`); leading `{` **or `[`** → JSON; `#EXTM3U`/`#EXTINF` → M3U; otherwise plain lines. Accept both JSON arrays and `{stations:[...]}`.
+2. Tolerate CRLF/BOM/blank lines; ignore unknown `#` lines; parse `#EXTINF` attributes (`tvg-logo`, `group-title`, `radio="true"`), duration -1 or 1, names with leading tabs; allow `.m3u8`/HLS URLs and nested playlists (one level).
+3. PLS case-insensitive keys; `FileN`/`TitleN` numeric order; ignore `LengthN`/order; accept `Version=2` or none; only http(s) after resolution.
+4. XSPF: namespace-aware XML; first http(s) `<location>`; optional `<title>`/`<image>`/`<identifier>`; unescape entities; ignore empty images.
+5. ASX: multiple entries/refs; first http(s) ref, skip `mms://`; Latin-1 fallback; no every-`href` fallback; ASX is legacy/low priority and has no Radio Browser export.
+6. JSON: array or `{stations:[...]}`; prefer `url_resolved`; trim names; tolerate missing fields; validate strings; large arrays need a cap.
+7. Plain text: bare URL or `name,url` (decide whether optional whitespace after comma is supported — HiBy examples have it); skip `#` comments/blank/invalid lines; tab-separated RPyRadio-style lists are not this grammar.
+8. Universal: only http/https for playback (reject `mms`, `javascript`, `file`); resolve relative URLs against playlist base; cap file size/entry count; handle UTF-8 BOM/invalid bytes; never assume a playlist URL is direct audio. **Fixtures test parser shape only — no stream was played and codecs were not matrix-tested in this research.**
+
+## 7. Licences and provenance
+
+- **Radio Browser** — https://www.radio-browser.info/ — the operator states the collected station metadata (names, tags, stream links, homepage, language, country) is **public domain**; the directory's server software is open source, but **streams, logos and programme content remain the stations' property**. API docs require a descriptive User-Agent (AppName/version); its `robots.txt` disallows crawlers on the API host — use the documented JSON/export API from an app, not scraping. Do not hard-code a single mirror; `/json/servers` listed `de1` and `fi1` at capture. No streams were stored or redistributed.
+- **AlonDrilich/radio-playlists** — https://github.com/AlonDrilich/radio-playlists — snapshot main `eedd3c4` (2026-12-14): **MIT code** (`LICENSE`, (c) 2026 Alon Drilich / 72FM) and **CC0 1.0 Universal generated data** (`LICENSE-DATA`). README reports 68,082 stations, 185 country + 60 genre playlists, rebuild every Monday. Only the CC0 playlist data was copied as fixtures; no code copied; audio/logos remain stations'.
+- **jiexiang-radio** — https://github.com/haonanren118/jiexiang-radio — main `7c65a2a` (2026-09-27): README/package.json say **MIT only**; no LICENSE file, no copyright holder, GitHub API licence **null**. **No code or presets copied**; used only as format/parser evidence (and its JSON-array bug is recorded above).
+- **raadio7.ee ASX** — public playlist, copyright **MTÜ Raadio 7** / station content; fetched only as parser evidence; **not copied**; reference URL only.
+- **hi5/RPyRadio** and **gaotianliuyun/gao** — no explicit licence (GitHub API null); observed/reference only, **not copied**.
+- **Acceptance list and streams:** `radio-acceptance.m3u` / `.json` are link-only; **no audio, station logos or programme content is copied into the repo**, and the stream/name/logo rights stay with their broadcasters. The corpus and fixtures are not shipped in release zips; docs and tests are repo-only.
+
+## 8. How to use the corpus on device
+
+1. **File:** the curated list is deployed at `/storage/roms/TV/radio-acceptance.m3u` (6,666 B; sha256 `0c48c05a0b9756535d277d28f18ab0f5bf74c85930dd74f027e5238395ac07fe`; same as repo `radio-acceptance.m3u`). Verify with `sha256sum /storage/roms/TV/radio-acceptance.m3u` before testing. The original `/storage/roms/TV/radio-stations.m3u` and `radio-stations.m3u` in the repo remain untouched; do not overwrite them with this list.
+2. **Add/select it:** open Tern TV → **节目源** → **添加节目源** → local path `/storage/roms/TV/radio-acceptance.m3u` (or the on-screen equivalent) → confirm/use. If app radio mode is not implemented yet, the M3U can still be added/listed as a source and inspected only; **no playback UI claim is made for the current app.**
+3. **Check counts:** one source, **23 entries**, **9 groups** with names `验收·MP3` / `验收·AAC-LC` / `验收·AAC+` / `验收·Ogg Vorbis` / `验收·Opus` / `验收·FLAC` / `验收·HLS-AAC-LC` / `验收·HLS-HE-AAC` / `验收·包装-M3U-PLS`; channel names and Chinese labels render; order matches the list.
+4. **Test each entry:** select a group then an entry; wait for buffering; confirm audible audio and the expected format from §2 (developer: logs/diagnostics or a parallel ffprobe on the same handheld network). Tick the per-entry checklist in §4. For HLS entries allow playlist/segment fetch time; for RTHK/SomaFM wrappers confirm the resolved target plays. Record id, timestamp, result and any error; do not mark a failed URL as PASS because it passed on 2026-12-20 — streams can move.
+5. **Probe from the handheld (if reproducing):** the probe harness and raw evidence are in `verification/radio-acceptance-20261220/`: `probe_radio.py` / `probe_radio_extra.py`, `results.json` / `replacements-results.json`, `report.md`, `radio-probe-raw.tar.gz` (git-ignored). `curl` streams hit rc=28 by design after the timeout; PASS is based on real ffprobe audio (`format_name`, `codec_name`, `profile`, `sample_rate`, `channels`, `bit_rate`), not curl exit.
+6. **After radio mode exists:** run §4 from a fresh launch, exercise B/back, volume keys, listen-only/sleep, switch away/back, and return to TV; record evidence in the change/release record. **Until that run, the only claim is: 23/23 curated stream URLs PASS the 2026-12-20 device ffprobe probe; app radio-mode UX is not tested.**
+
+**Related:** [radio-acceptance.json](../radio-acceptance.json) · [radio-acceptance.m3u](../radio-acceptance.m3u) · [playlist-format fixture README](../tests/fixtures/radio/README.md) · [AUDIT-7 remediation](audit7-remediation.md) (§6 radio deferred) · [CHANGELOG](../CHANGELOG.md).
