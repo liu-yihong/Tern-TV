@@ -1,0 +1,86 @@
+=== STOP leftovers (if any)
+-- route --
+default via 192.168.0.1 dev wlan0 
+192.168.0.0/24 dev wlan0 scope link  src 192.168.0.157 
+192.168.0.1 dev wlan0 scope link 
+=== SAVE FINAL PHASE A/SOAK LOGS + scripts
+=== RESTORE ACTUAL BASELINE STATE (settings/watch etc) — keep 26.12.20b app/a installed
+settings.txt: FAILED
+goodlines.txt: FAILED
+favorites.txt: OK
+recents.txt: FAILED
+resume.txt: FAILED
+sha256sum: WARNING: 4 of 5 computed checksums did NOT match
+settings.txt: OK
+goodlines.txt: OK
+favorites.txt: OK
+recents.txt: OK
+resume.txt: OK
+state_restore_rc=0
+theme=dos386
+decode=quality
+play_info=on
+hwdec=1
+sleep_timer=0
+listen_only=0
+app_update_check=0
+volume=70
+source=/storage/roms/TV/guovin_full.m3u
+date=2026-12-20
+seconds=28
+history=2026-12-19=3590
+
+=== REMOVE TEST PLAYLIST; restore brightness
+ES=active
+brightness=204
+no-tern-procs
+=== FINAL STATE
+build=tern-tv-beta-20261220-uiux18
+seq=18
+version=2026.12.20
+build=tern-tv-26.12.20b
+seq=26122002
+version=26.12.20b
+label=26.12.20b
+commit=d472f65
+build=tern-tv-26.12.20
+seq=26122001
+version=26.12.20
+label=26.12.20
+commit=e59d472
+00ef232ab78b834061c3fabce7f178db01573655cfd42a86842d607c3157ebd5  settings.txt
+7b768e16952ca77ba74f26462062978a0a43948091dc75522e3c0568ccea2b2e  goodlines.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  favorites.txt
+3660f2f60eb5d313072d921aaa8964f3be02a72170d5a42248e03d405b699dd0  recents.txt
+f5e8ba6f128a53773dd8b3cae0d6a3515e1e6802d3f5ae23c93239a6c5c95559  resume.txt
+-- selfupdate --
+979 .selfupdate/update.json
+97d4ef951b2f4e3f3f062c372744e8f5f58e2e1f7d7cd0f1d9b3d31f528aeb82  .selfupdate/update.json
+tern-tv-26.12.20b
+
+-- WHATS_NEW app/a --
+979 app/a/WHATS_NEW.json
+97d4ef951b2f4e3f3f062c372744e8f5f58e2e1f7d7cd0f1d9b3d31f528aeb82  app/a/WHATS_NEW.json
+-- SOURCE --
+app/a/SOURCE.txt:Build: tern-tv-26.12.20b   Variant: full
+app/a/SOURCE-full.txt:Build: tern-tv-26.12.20b   Variant: full
+-- TV files --
+5951bb6e8c7a5f5b4a30996b991e7ee56ae41d94e503c9fac4e9ea8957a867e3  /storage/roms/TV/guovin_full.m3u
+5a2520f59d60a272dea82426d3ecb693bec2ce78b602257dbe89885c859ab25f  /storage/roms/TV/radio-acceptance.m3u
+ls: /storage/roms/TV/memory-acceptance-26.12.20b.m3u: No such file or directory
+-- leftovers --
+ls: app/trial: No such file or directory
+ls: app/bad: No such file or directory
+ls: app/rolled_back: No such file or directory
+ls: .selfupdate/resume_once: No such file or directory
+ls: gate3a-mpv.old: No such file or directory
+-- route --
+default via 192.168.0.1 dev wlan0 
+192.168.0.0/24 dev wlan0 scope link  src 192.168.0.157 
+-- backup --
+b4e198782cf37b50f52f343b2cbc4b5ead77b27c62e1a8aa926e61e18abab842  /storage/roms/.tern-uiux-test/pre-26.12.20b-update-rollback/tern-tv-pre-26.12.20b-update-rollback.tar.gz
+=== TAR EVIDENCE
+-rwxr-xr-x    1 root     root        204039 Dec 20 16:51 /storage/roms/.tern-uiux-test/memory-efficiency-26.12.20b-evidence.tar.gz
+FINAL_CLEANUP_DONE
+16:51:29
+got 204039 bytes -> C:\Users\lfa_1\Downloads\NGP45HT_image_analysis\tern-tv\verification\memory-efficiency-26.12.20b-20261220\memory-efficiency-26.12.20b-evidence.tar.gz

@@ -1,0 +1,4 @@
+stage,note,wall,elapsed_s,pid,VmRSS_kB,RssAnon_kB,RssFile_kB,RssShmem_kB,Pss_kB,MemAvailable_kB,MemFree_kB,SwapFree_kB,SwapUsed_kB,Threads,temp_mC,trim_count_delta,log_lines,up
+stopped_before_trim,stop+~0.3s,16:49:09,7814.0,1780090,168020,96028,71992,0,136098,1464760,360592,2567028,54292,19,57940,1,109,7814.0
+stopped_after_trim,stop+~2.2s,16:49:11,7815.9,1780090,154328,96028,58300,0,136138,1466524,362356,2567028,54292,19,57940,1,109,7815.9
+stopped_after_trim_30s,stop+~32s,16:49:41,7845.9,1780090,154328,96028,58300,0,136142,1468792,364624,2567028,54292,19,56690,1,109,7845.9

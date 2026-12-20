@@ -1,0 +1,8 @@
+idx,target_off,start_wall,end_wall,elapsed_start_s,outage_s,route_before,route_during,route_after,before_lines,after_lines,recovered,recover_s,eof,reconnect,failover,restarts,play_lines,lines,error
+1,300,14:43:55,14:44:07,300.0,12.0,default via 192.168.0.1 dev wlan0,default via 192.168.0.254 dev wlan0,default via 192.168.0.1 dev wlan0,20,31,True,18.4,1,1,0,1,1,11,
+2,1500,15:03:55,15:04:07,1500.0,12.0,default via 192.168.0.1 dev wlan0,default via 192.168.0.254 dev wlan0,default via 192.168.0.1 dev wlan0,32,43,True,19.6,1,1,0,1,1,11,
+3,2700,15:23:55,15:24:07,2700.0,12.0,default via 192.168.0.1 dev wlan0,default via 192.168.0.254 dev wlan0,default via 192.168.0.1 dev wlan0,44,55,True,8.1,1,1,0,1,1,11,
+4,3900,15:43:55,15:44:07,3900.0,12.0,default via 192.168.0.1 dev wlan0,default via 192.168.0.254 dev wlan0,default via 192.168.0.1 dev wlan0,56,67,True,17.2,1,1,0,1,1,11,
+5,5100,16:03:55,16:04:07,5100.0,12.0,default via 192.168.0.1 dev wlan0,default via 192.168.0.254 dev wlan0,default via 192.168.0.1 dev wlan0,68,79,True,11.1,1,1,0,1,1,11,
+6,6300,16:23:55,16:24:07,6300.0,12.0,default via 192.168.0.1 dev wlan0,default via 192.168.0.254 dev wlan0,default via 192.168.0.1 dev wlan0,80,91,True,12.0,1,1,0,1,1,11,
+7,7500,16:43:55,16:44:07,7500.0,12.0,default via 192.168.0.1 dev wlan0,default via 192.168.0.254 dev wlan0,default via 192.168.0.1 dev wlan0,92,103,True,21.7,1,1,0,1,1,11,
