@@ -55,6 +55,38 @@ end
 local function cfg_of(ctx) return (ctx and ctx.Config) or {} end
 local function state_of(ctx) return ctx and ctx.state end
 
+-- VERSIONING.md: display identity for About/diagnostics.  Flight versions show
+-- the version (with +dev for working-tree/hand-copied builds); old versions
+-- keep their "version (uiuxNN)" label for rollback targets.  ctx.Util is used
+-- when present; standalone previews require util directly.
+local function util_of(ctx)
+  if ctx and ctx.Util then return ctx.Util end
+  local ok, U = pcall(require, "util")
+  if ok and type(U) == "table" then return U end
+  return nil
+end
+local function version_view(ctx, info)
+  info = info or {}
+  local c = cfg_of(ctx)
+  if c.APP_VERSION == nil then
+    -- Some callers (harness/testapi) pass a reduced context; fall back to the
+    -- module config so diagnostics still carry the full version identity.
+    local ok, C = pcall(require, "config")
+    if ok and type(C) == "table" then c = C end
+  end
+  local U = util_of(ctx)
+  local version = tostring(info.version or c.APP_VERSION or "?")
+  local build = tostring(info.build or c.APP_BUILD or "?")
+  local f = (U and U.flight_info and U.flight_info(version)) or nil
+  local dev = false
+  if f and U.is_dev_build then dev = U.is_dev_build(c) and true or false end
+  local label
+  if U and U.version_display then label = U.version_display(version, build, dev)
+  elseif build ~= "" and build ~= "?" and build ~= version then label = version .. " (" .. build .. ")"
+  else label = version end
+  return { version = version, build = build, flight = f, dev = dev, label = label, util = U, cfg = c }
+end
+
 function M.info(ctx, opts)
   -- Bootinfo reads /proc, /sys and shells out for fallback facts.  About
   -- redraws on every scroll key, so keep one snapshot per About visit; without
@@ -202,8 +234,17 @@ function M.overview_rows(ctx, info)
     if label ~= nil and label ~= "" then rows[#rows + 1] = { label = tostring(label), tone = tone, bold = bold or false } end
   end
   local edition = info.edition or (ctx and ctx.EDITION_LABEL) or "完整版"
-  add("Tern TV " .. tostring(info.version or c.APP_VERSION or "?") .. " (" .. tostring(info.build or c.APP_BUILD or "?") .. ") · " .. tostring(edition), "accent", true)
-  add("程序: " .. tostring(info.slot or "base") .. " · " .. tostring(info.build or c.APP_BUILD or "?"))
+  local vv = version_view(ctx, info)
+  add("Tern TV " .. vv.label .. " · " .. tostring(edition), "accent", true)
+  if vv.flight then
+    -- New scheme: publish date (and "当天第 N 版" for b..z).  A dev build is
+    -- not published: show its version date plus 开发版 · 尚未发布.
+    local fl = vv.flight
+    local extra = (fl.flight and fl.flight > 1) and (" · 当天第 " .. tostring(fl.flight) .. " 版") or ""
+    if vv.dev then add("版本日期 " .. tostring(fl.date) .. extra .. " · 开发版 · 尚未发布", "dim")
+    else add("发布于 " .. tostring(fl.date) .. extra, "dim") end
+  end
+  add("程序: " .. tostring(info.slot or "base") .. " · " .. (vv.flight and vv.label or tostring(info.build or c.APP_BUILD or "?")))
   local mpv = tostring(info.mpv_version or "")
   local short = mpv:match("(%d+%.%d+)")
   add("播放器 mpv" .. (short and (" " .. short) or "") .. " · Lua UI · " .. tostring(c.W or 1024) .. "×" .. tostring(c.H or 768))
@@ -288,7 +329,8 @@ function M.system_rows(ctx, info)
   if #comps > 0 then add("组件", table.concat(comps, " · ")) end
   add("手柄", info.gptokeyb)
   if info.slot or info.build then
-    local s = tostring(info.slot or "base") .. " · " .. tostring(info.build or "?")
+    local vv = version_view(ctx, info)
+    local s = tostring(info.slot or "base") .. " · " .. (vv.flight and vv.label or tostring(info.build or "?"))
     if info.edition then s = s .. " · " .. tostring(info.edition) end
     if info.bundle_id then s = s .. " · 硬件解码包 " .. tostring(info.bundle_id) end
     add("程序", s)
@@ -365,7 +407,8 @@ function M.license_rows(ctx, info)
   info = info or M.info(ctx)
   local rows = {}
   local function add(label, tone) rows[#rows + 1] = { label = label, tone = tone or "text" } end
-  add("Tern TV " .. tostring(info.version or cfg_of(ctx).APP_VERSION or "?") .. " (" .. tostring(info.build or cfg_of(ctx).APP_BUILD or "?") .. ") · " .. tostring(info.edition or (ctx and ctx.EDITION_LABEL) or "完整版"), "accent")
+  local vv = version_view(ctx, info)
+  add("Tern TV " .. vv.label .. " · " .. tostring(info.edition or (ctx and ctx.EDITION_LABEL) or "完整版"), "accent")
   add("Copyright (C) 2026 liu-yihong 及贡献者")
   add("本程序是自由软件：你可以依据 GNU 通用公共许可证第 3 版或（按你的选择）更高版本重新发布和修改它。")
   add("本程序不提供任何担保。")
@@ -516,6 +559,18 @@ function M.diagnostics_text(ctx, info)
   add("[关于 / 系统]")
   for _, r in ipairs(M.overview_rows(ctx, info)) do add(r.label) end
   for _, r in ipairs(M.system_rows(ctx, info)) do add(tostring(r.label) .. ": " .. tostring(r.value)) end
+  local vv = version_view(ctx, info)
+  if vv.flight then
+    -- VERSIONING.md: diagnostics keep the full machine identity (version, seq,
+    -- canonical build id and the VERSION commit), even though the UI is short.
+    local meta = (vv.util and vv.util.version_meta and vv.util.version_meta(vv.cfg)) or {}
+    local seq = tostring((vv.cfg and vv.cfg.APP_SEQ) or meta.seq or "?")
+    local bid = tostring(meta.build_id or ("tern-tv-" .. vv.version))
+    local detail = "版本详情: " .. vv.label .. " · seq " .. seq .. " · 构建 " .. bid
+    if meta.commit and meta.commit ~= "" then detail = detail .. " · commit " .. tostring(meta.commit) end
+    if vv.dev then detail = detail .. " · 开发版" end
+    add(detail)
+  end
   if info.mpv_version and tostring(info.mpv_version):match("%-UNKNOWN$") then
     add("播放器原始版本: " .. tostring(info.mpv_version))
   end

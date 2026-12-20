@@ -87,7 +87,7 @@ function M.new(env)
 
   local S = {}
   S.dos386 = function(c, x, t)
-    local version = trim(x.version)
+    local version = trim(x.version_label or x.version)
     if t < 1500 then
       fill_all(c, '000000'); set_col(c, 'post', 'AAAAAA'); set_col(c, 'hi', 'FFFFFF'); set_col(c, 'ylw', 'FFFF55')
       if Mascot then local f = Mascot.frame('idle_sleek', t); local mw = Mascot.size('dos386', f, 2); Mascot.bitmap(c, 'dos386', f, 504 - mw, 6, 2) end
@@ -144,7 +144,7 @@ function M.new(env)
     set_col(c, 'phh', string.format('%02X%02X%02X', math.floor(255 * lvl), math.floor(214 * lvl), math.floor(100 * lvl)))
     local L = {}
     L[#L + 1] = { 400, 'TERN TERMINAL VT-512        SELF TEST OK', 0 }
-    local romline = 'ROM' .. (x.version and (' ' .. x.version) or '') .. (x.mem_mb and ('   ' .. x.mem_mb .. ' MB') or '') .. (x.display and ('   ' .. x.display) or '')
+    local romline = 'ROM' .. (x.version and (' ' .. tostring(x.version_label or x.version)) or '') .. (x.mem_mb and ('   ' .. x.mem_mb .. ' MB') or '') .. (x.display and ('   ' .. x.display) or '')
     L[#L + 1] = { 520, romline, 0 }
     L[#L + 1] = { 700, 'CONNECTING TO HOST ............ OK', 0 }
     L[#L + 1] = { 900, 'login: tern', 12 }
@@ -177,7 +177,7 @@ function M.new(env)
     bg(c, '000C00'); set_col(c, 'okc', '55FF55'); set_col(c, 'lg', 'A0FFA0'); set_col(c, 'dm', '6EC86E')
     local tb = tonumber(x.t_boot) or 0
     local L = {}
-    if x.version then L[#L + 1] = { 0, string.format('[%12.6f] Booting Tern TV %s (%s)', tb, tostring(x.version), tostring(x.build or '')), 'lg' } end
+    if x.version then L[#L + 1] = { 0, string.format('[%12.6f] Booting Tern TV %s', tb, tostring(x.version_label or x.version)), 'lg' } end
     if x.stack then L[#L + 1] = { 120, string.format('[%12.6f] %s', tb + 0.0041, x.stack), 'dm' } end
     if x.mem_mb then L[#L + 1] = { 240, string.format('[%12.6f] Memory: %dM available', tb + 0.0105, x.mem_mb), 'dm' } end
     if x.pad then L[#L + 1] = { 360, string.format('[%12.6f] input: %s', tb + 0.0127, x.pad), 'dm' } end

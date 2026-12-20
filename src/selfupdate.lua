@@ -28,12 +28,36 @@ function M.new(env)
     f:close()
     return raw
   end
-  -- VERSION carries the release build id (e.g. tern-tv-beta-20261220-uiux18);
-  -- Config.APP_BUILD is only the short label (uiux18).  The stub keys trial,
-  -- bad and resume_once on the full build id, so read it from the running copy.
+  -- VERSION carries the release build id (flight: tern-tv-26.12.20; legacy:
+  -- tern-tv-beta-...-uiux18).  For flight versions the canonical id is
+  -- tern-tv-<APP_VERSION> (dev copies report the same id; seq stays the cut
+  -- seq).  Old versions fall back to the running copy's VERSION build id.
   local function current_build_id()
+    -- VERSIONING.md: flight build ids are canonical tern-tv-<version>.  Dev
+    -- builds also report that id (seq stays the cut seq), so trial/bad/resume
+    -- and What's New matching stay stable for a working-tree copy.
+    if Util.flight_info and Util.flight_info(Config.APP_VERSION) then
+      return "tern-tv-" .. tostring(Config.APP_VERSION)
+    end
     local raw = read_file(tostring(Config.APP_DIR or Config.HOME) .. "/VERSION")
     return raw and raw:match("build=([^\r\n]+)") or Config.APP_BUILD
+  end
+  -- Current version shown to the user: flight -> 26.12.20 (+dev when the
+  -- running copy is not a matching release), old -> 2027.01.07 (uiux36).
+  local function display_version()
+    if Util and Util.display_version then return Util.display_version(Config) end
+    return Config.APP_VERSION or Config.APP_BUILD or ""
+  end
+  -- Target version from the manifest: the new update.json has label=version
+  -- (26.12.20b); old manifests keep their old label (uiux19) and old style.
+  local function target_label(info)
+    if type(info) ~= "table" then return "" end
+    local l = info.label
+    if l ~= nil and l ~= "" then return tostring(l) end
+    if info.version ~= nil and info.version ~= "" then
+      if Util.flight_info and Util.flight_info(info.version) then return tostring(info.version) end
+    end
+    return tostring(info.build or info.version or "")
   end
   local function render() if env.render then env.render() end end
   local function su_log(msg) log("selfupdate: " .. tostring(msg)) end
@@ -220,7 +244,7 @@ function M.new(env)
     end
     lines[#lines + 1] = string.format("下载 %.1f MB", plan_bytes(p) / 1048576)
     if p and p.bundle then lines[#lines + 1] = "包含硬件解码组件更新" end
-    dialog_fields("新版本 " .. tostring(info.label or info.build or ""), lines, { "稍后", "下载并安装" }, 1)
+    dialog_fields("新版本 " .. target_label(info), lines, { "稍后", "下载并安装" }, 1)
   end
   local function show_error_dialog(msg)
     dialog_fields("更新未完成", { tostring(msg) }, { "关闭" }, 1)
@@ -243,7 +267,7 @@ function M.new(env)
     local phase = su.phase or "idle"
     if phase == "checking" then return "正在检查新版本…" end
     if phase == "available" then
-      local label = su.info and (su.info.label or su.info.build) or ""
+      local label = su.info and target_label(su.info) or ""
       return "有新版本 " .. tostring(label) .. " · 按 A 查看"
     end
     if phase == "ready" then return "新版本已就绪 · 按 A 查看" end
@@ -255,9 +279,9 @@ function M.new(env)
     local phase = su.phase or "idle"
     if phase == "checking" then return "检查中…" end
     if phase == "downloading" then return "下载中…" end
-    if phase == "available" then return "有新版本 " .. tostring(su.info and su.info.label or "") end
+    if phase == "available" then return "有新版本 " .. tostring(su.info and target_label(su.info) or "") end
     if phase == "ready" then return "已就绪 · 重启" end
-    if phase == "latest" then return "已是最新 · " .. Config.APP_BUILD end
+    if phase == "latest" then return "已是最新 · " .. display_version() end
     return "检查"
   end
 
@@ -278,8 +302,8 @@ function M.new(env)
       if s ~= "" then notes[#notes + 1] = s end
     end
     if #notes == 0 then return nil end
-    local label = tostring(info.label or "")
-    if label == "" then label = tostring(Config.APP_BUILD or "") end
+    local label = target_label(info)
+    if label == "" then label = display_version() end
     return { build = tostring(info.build), label = label, notes = notes }
   end
   -- AUDIT-7 U7: stage-app copies the notes into the new slot as WHATS_NEW.json.
@@ -303,7 +327,7 @@ function M.new(env)
     local raw = read_file(SU .. "/update.json")
     if not whats_new_from(raw) then return end
     if Util.write_atomic(app .. "/WHATS_NEW.json", raw) then
-      su_log("saved slot whats new for " .. tostring(Config.APP_BUILD or ""))
+      su_log("saved slot whats new for " .. display_version())
     end
   end
 
@@ -320,7 +344,7 @@ function M.new(env)
   function api.show_whats_new()
     local wn = api.whats_new()
     if not wn then return false end
-    local label = wn.label ~= "" and wn.label or tostring(Config.APP_BUILD or "")
+    local label = wn.label ~= "" and wn.label or display_version()
     local title = "更新内容 · " .. label
     dialog_fields(title, wn.notes, { "关闭" }, 1)
     su.phase = "whats_new"
@@ -348,7 +372,12 @@ function M.new(env)
         if build and seq and seq < cur_seq and build ~= current_build_id() and not bad[build]
           and Util.file_exists(d .. "/run.sh") and Util.file_exists(d .. "/src/tv.lua") then
           if not best or seq > best.seq then
-            best = { seq = seq, build = build, label = (raw:match("label=([^\r\n]+)") or build) }
+            -- VERSIONING.md: flight rollback targets display their version;
+            -- old copies keep label=uiuxNN (old style) as before.
+            local rlabel = raw:match("label=([^\r\n]+)") or build
+            local rver = raw:match("version=([^\r\n]+)")
+            if rver and Util.flight_info and Util.flight_info(rver) then rlabel = rver end
+            best = { seq = seq, build = build, label = rlabel }
           end
         end
       end
@@ -392,7 +421,7 @@ function M.new(env)
       local cur = tonumber(Config.APP_SEQ) or 0
       if info.seq <= cur then
         su.phase = "latest"
-        su.msg = "已是最新版本 · " .. Config.APP_BUILD
+        su.msg = "已是最新版本 · " .. display_version()
         su_log("latest build=" .. tostring(info.build))
         if manual then
           if from_about and state.about then render()
@@ -429,7 +458,7 @@ function M.new(env)
       end
       su.info, su.plan = info, p
       su.phase = "available"
-      su.msg = string.format("新版本 %s · 下载 %.1f MB", tostring(info.label or info.build or ""), plan_bytes(p) / 1048576)
+      su.msg = string.format("新版本 %s · 下载 %.1f MB", target_label(info), plan_bytes(p) / 1048576)
       if manual then show_available_dialog() else su.dialog = false end
       su_log("available build=" .. tostring(info.build) .. " bytes=" .. tostring(plan_bytes(p)))
       render()
@@ -440,7 +469,7 @@ function M.new(env)
     if su.phase == "checking" then return end
     if su.phase == "available" then show_available_dialog(); su.index = 1; render(); return end
     if su.phase == "ready" then
-      dialog_fields("新版本 " .. tostring(su.info and su.info.label or "") .. " 已就绪", { su.msg }, { "下次启动时", "立即重启" }, 1)
+      dialog_fields("新版本 " .. target_label(su.info) .. " 已就绪", { su.msg }, { "下次启动时", "立即重启" }, 1)
       render(); return
     end
     if su.phase == "downloading" then su.dialog = true; render(); return end
@@ -460,7 +489,7 @@ function M.new(env)
     dl_seq = dl_seq + 1
     local seq = dl_seq
     su.phase = "downloading"
-    dialog_fields("新版本 " .. tostring(info.label or info.build or ""), { "正在准备下载…" }, {}, 1)
+    dialog_fields("新版本 " .. target_label(info), { "正在准备下载…" }, {}, 1)
     su.msg = "正在准备下载…"
     os.remove(SU .. "/cancel")
     render()
@@ -468,7 +497,7 @@ function M.new(env)
       if seq ~= dl_seq or su.phase ~= "downloading" then return end
       su.phase = "ready"
       su.msg = "新版本已准备好。重启 Tern TV 即可使用（约 1 秒，会回到当前频道）。"
-      dialog_fields("新版本 " .. tostring(info.label or info.build or "") .. " 已就绪", { su.msg }, { "下次启动时", "立即重启" }, 1)
+      dialog_fields("新版本 " .. target_label(info) .. " 已就绪", { su.msg }, { "下次启动时", "立即重启" }, 1)
       su_log("ready build=" .. tostring(info.build))
       render()
     end
@@ -572,7 +601,7 @@ function M.new(env)
     -- once; the automatic rolled_back path/message is untouched.
     if prev then write_app("rolled_back_manual", tostring(prev) .. "\n") end
     if env.save_settings then env.save_settings() end
-    su_log("manual rollback from " .. tostring(Config.APP_BUILD))
+    su_log("manual rollback from " .. display_version())
     mp.command("quit 75")
   end
 
@@ -608,7 +637,7 @@ function M.new(env)
       su_log("rolled back to " .. tostring(manual_label) .. " (manual rollback)")
       toast("已回退到 " .. tostring(manual_label))
     elseif auto_from then
-      toast("新版本启动失败，已恢复到 " .. Config.APP_BUILD .. "。")
+      toast("新版本启动失败，已恢复到 " .. display_version() .. "。")
     end
     -- T4: gate3a-mpv.old is only disposable after a freshly trialled build has
     -- reached its first render. A rolled-back or untrialled start keeps it.
@@ -629,7 +658,7 @@ function M.new(env)
           local key = ro:match("key=([^\r\n]+)")
           local group = ro:match("group=([^\r\n]+)")
           local line = tonumber(ro:match("line=(%d+)")) or 1
-          local update_title = "已更新到 Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ")"
+          local update_title = "已更新到 Tern TV " .. display_version()
           local wn = api.whats_new()
           local show_notes = wn ~= nil and not whats_new_already_seen(cb)
           if show_notes then
@@ -647,19 +676,19 @@ function M.new(env)
               local function resume_after_notes()
                 if su.dialog and su.phase == "whats_new" then mp.add_timeout(0.1, resume_after_notes); return end
                 local played = env.play_by_key(rkey, rline, rgroup)
-                su_log("started updated build " .. Config.APP_BUILD .. (played and " resumed after notes" or ""))
+                su_log("started updated build " .. display_version() .. (played and " resumed after notes" or ""))
               end
               mp.add_timeout(0.1, resume_after_notes)
-              su_log("started updated build " .. Config.APP_BUILD .. " (notes; resume pending)")
+              su_log("started updated build " .. display_version() .. " (notes; resume pending)")
             else
-              su_log("started updated build " .. Config.APP_BUILD .. " (notes)")
+              su_log("started updated build " .. display_version() .. " (notes)")
             end
             render()
           else
             local played = false
             if key and env.play_by_key then played = env.play_by_key(key, line, group) end
             toast(update_title)
-            su_log("started updated build " .. Config.APP_BUILD .. (played and " resumed" or ""))
+            su_log("started updated build " .. display_version() .. (played and " resumed" or ""))
           end
         end
       end

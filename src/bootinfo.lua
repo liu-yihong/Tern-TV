@@ -122,6 +122,26 @@ function M.read(env, opts)
   info.version = opts.version or env.version or cfg.APP_VERSION
   info.build = opts.build or env.build or cfg.APP_BUILD
   info.edition = resolve_edition(env, cfg, getenv)
+  -- VERSIONING.md: display identity + dev detection for boot/About.  Old
+  -- versions keep the legacy "version (build)" label; flight versions show
+  -- the version and append +dev unless APP_DIR/VERSION is a matching release.
+  local U = env.Util
+  if type(U) ~= "table" then
+    local ok, mod = pcall(require, "util")
+    if ok and type(mod) == "table" then U = mod end
+  end
+  if type(U) == "table" and type(U.version_meta) == "function" then
+    local meta = U.version_meta({
+      APP_VERSION = info.version, APP_BUILD = info.build,
+      APP_SEQ = cfg.APP_SEQ, APP_DIR = cfg.APP_DIR or env.app_dir,
+      HOME = cfg.HOME or env.home,
+    })
+    info.dev = meta.dev and true or false
+    info.version_label = (U.version_display and U.version_display(info.version, info.build, info.dev)) or info.version
+    info.seq = meta.seq
+    info.build_id = meta.build_id
+    info.commit = meta.commit
+  end
   -- device / SoC
   local cores, hw, cpu_model, part = cpuinfo(opts)
   local model = opts.model or env.model or trim(read_file("/proc/device-tree/model", opts) or "")

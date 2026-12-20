@@ -17,7 +17,7 @@ if str(HERE) not in sys.path:
 from lua_harness import DEFAULT_PLAYLIST, lua_to_py  # noqa: E402
 from test_audit import AuditTestCase, FAST  # noqa: E402
 from test_selfupdate_lua import (  # noqa: E402
-    NEW_BUILD, app_build, app_seq, async_argv, complete_check, make_info, start_check, su,
+    FULL_URL, NEW_BUILD, app_build, app_seq, async_argv, complete_check, current_build_id, make_info, start_check, su,
 )
 
 
@@ -55,7 +55,7 @@ class TestAudit6T2CommitLast(AuditTestCase):
         self.assertTrue(h.complete_subprocess(status=0, stdout="OK fetch lean"))
         self.assertEqual(len(h.async_calls), 3)
         self.assertEqual(async_argv(h)[2], "fetch")
-        self.assertEqual(async_argv(h)[3], "https://github.com/liu-yihong/Tern-TV/releases/download/uiux19/" + NEW_BUILD + "-full.zip")
+        self.assertEqual(async_argv(h)[3], FULL_URL)
         if fetch_full:
             self.assertTrue(h.complete_subprocess(status=0, stdout="OK fetch full"))
             self.assertEqual(async_argv(h)[2], "stage-bundle")
@@ -126,7 +126,7 @@ class TestAudit6T2CommitLast(AuditTestCase):
 
 class TestAudit6T4Cleanup(AuditTestCase):
     def test_on_started_removes_old_bundle_only_after_matching_trial(self):
-        b = app_build(self.boot(DEFAULT_PLAYLIST, settings=FAST))
+        b = current_build_id(self.boot(DEFAULT_PLAYLIST, settings=FAST))
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
             "gate3a-mpv.old/marker.txt": "old-bundle",
             "app/trial": b + "\n0\n",
@@ -157,7 +157,7 @@ class TestAudit6T4Cleanup(AuditTestCase):
         self.assertIsNone(_call_index(h2, ["ls", "-1"]))
 
     def test_rolled_back_start_keeps_old_bundle(self):
-        b = app_build(self.boot(DEFAULT_PLAYLIST, settings=FAST))
+        b = current_build_id(self.boot(DEFAULT_PLAYLIST, settings=FAST))
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
             "gate3a-mpv.old/marker.txt": "old-bundle",
             "app/trial": b + "\n0\n",
@@ -171,8 +171,8 @@ class TestAudit6T4Cleanup(AuditTestCase):
 
 class TestAudit6BootMigration(AuditTestCase):
     """uiux25 -> new transitions: boot-time T4 leftovers + T5 SOURCE repair."""
-    CUR = "tern-tv-beta-20270107-uiux36"
-    VERSION = "build=%s\nseq=36\nversion=2027.01.07\nlabel=uiux36\n" % CUR
+    CUR = "tern-tv-26.12.20"
+    VERSION = "build=%s\nseq=26122001\nversion=26.12.20\nlabel=26.12.20\n" % CUR
     OLD_SOURCE = "Build: tern-tv-beta-20261220-uiux18   Variant: full\nold base text\n"
 
     def _full(self, build=None, variant="full"):
@@ -261,7 +261,7 @@ class TestAudit6BootMigration(AuditTestCase):
         }
 
     def test_trial_success_cleans_legacy_leftovers_by_enumeration(self):
-        b = app_build(self.boot(DEFAULT_PLAYLIST, settings=FAST))
+        b = current_build_id(self.boot(DEFAULT_PLAYLIST, settings=FAST))
         files = self._leftovers()
         files["app/trial"] = b + "\n0\n"
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files=files)
@@ -305,7 +305,7 @@ class TestAudit6BootMigration(AuditTestCase):
         self.assertIsNone(_call_index(h2, ["rm", "-rf", "--"]))
 
     def test_rolled_back_start_does_not_clean_leftovers(self):
-        b = app_build(self.boot(DEFAULT_PLAYLIST, settings=FAST))
+        b = current_build_id(self.boot(DEFAULT_PLAYLIST, settings=FAST))
         files = self._leftovers()
         files["app/trial"] = b + "\n0\n"
         files["app/rolled_back"] = "uiux26\n"

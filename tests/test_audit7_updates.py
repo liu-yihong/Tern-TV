@@ -16,16 +16,16 @@ if str(HERE) not in sys.path:
 
 from lua_harness import DEFAULT_PLAYLIST, lua_to_py  # noqa: E402
 from test_audit import AuditTestCase, FAST, plain  # noqa: E402
-from test_selfupdate_lua import app_build, async_argv, su  # noqa: E402
+from test_selfupdate_lua import app_build, async_argv, su, current_build_id  # noqa: E402
 
-CUR = "tern-tv-beta-20270101-uiux30"
-VERSION = "build=%s\nseq=30\nversion=2027.01.01\nlabel=uiux30\n" % CUR
+CUR = "tern-tv-26.12.20"
+VERSION = "build=%s\nseq=26122001\nversion=26.12.20\nlabel=26.12.20\ncommit=abc1234\n" % CUR
 SLOT_NOTES = ["槽内第一行", "槽内第二行"]
 NEWER_NOTES = ["较新版本的第一行", "较新版本的第二行"]
 
 
-def _info(build, notes, label="uiux30"):
-    return json.dumps({"schema": 1, "build": build, "seq": 31, "version": "2027.01.02",
+def _info(build, notes, label="26.12.20"):
+    return json.dumps({"schema": 1, "build": build, "seq": 26122001, "version": "26.12.20",
                        "label": label, "notes_zh": notes, "min_seq": 18,
                        "bundle_id": "e02791f8e6bf",
                        "assets": {"lean": {"url": "https://example.test/l.zip", "size": 1, "sha256": "a" * 64},
@@ -87,7 +87,9 @@ class TestAudit7Static(unittest.TestCase):
 
 class TestAudit7U5AsyncCleanup(AuditTestCase):
     def _trial_boot(self):
-        b = app_build(self.boot(DEFAULT_PLAYLIST, settings=FAST))
+        h0 = self.boot(DEFAULT_PLAYLIST, settings=FAST)
+        b = current_build_id(h0)
+        h0.cleanup()
         return self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
             "gate3a-mpv.old/marker.txt": "old-bundle",
             "app/trial": b + "\n0\n",
@@ -112,7 +114,9 @@ class TestAudit7U5AsyncCleanup(AuditTestCase):
         self.assertIn("permission denied", h.logs)
 
     def test_legacy_cleanup_uses_async_ls_then_removes_and_logs(self):
-        b = app_build(self.boot(DEFAULT_PLAYLIST, settings=FAST))
+        h0 = self.boot(DEFAULT_PLAYLIST, settings=FAST)
+        b = current_build_id(h0)
+        h0.cleanup()
         old = {"app.zip": "x", "full.zip": "x", "update.json.part": "x", "app.zip.part": "x",
                "full.zip.part": "x", "app-abcdef123456.zip.part": "x", "full-0123456789ab.zip.part": "x"}
         keep = {"update.json": "{}\n", "last_check": "1\n", "app-notes.txt": "keep"}
@@ -136,7 +140,9 @@ class TestAudit7U5AsyncCleanup(AuditTestCase):
         self.assertIn("cleaned legacy update leftovers: 7", h.logs)
 
     def test_legacy_cleanup_ls_failure_logs_and_removes_nothing(self):
-        b = app_build(self.boot(DEFAULT_PLAYLIST, settings=FAST))
+        h0 = self.boot(DEFAULT_PLAYLIST, settings=FAST)
+        b = current_build_id(h0)
+        h0.cleanup()
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
             "app/trial": b + "\n0\n", ".selfupdate/app.zip": "x", ".selfupdate/update.json": "{}\n"})
         i = _call_index(h, ["ls", "-1"])
@@ -155,7 +161,7 @@ class TestAudit7U7SlotNotes(AuditTestCase):
         return self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files=files)
 
     def test_slot_whats_new_wins_over_a_newer_update_json(self):
-        h = self._boot_default(slot_notes=SLOT_NOTES, update_build="tern-tv-beta-20270102-uiux31")
+        h = self._boot_default(slot_notes=SLOT_NOTES, update_build="tern-tv-26.12.20b")
         wn = lua_to_py(h.eval("require('testapi').get().SelfUpdate.whats_new()"))
         self.assertEqual(str(wn["build"]), CUR)
         self.assertEqual([str(x) for x in wn["notes"]], SLOT_NOTES)
@@ -173,7 +179,7 @@ class TestAudit7U7SlotNotes(AuditTestCase):
     def test_wrong_build_slot_file_falls_back_to_update_json(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
             "VERSION": VERSION,
-            "WHATS_NEW.json": _info("tern-tv-beta-20261231-uiux29", ["wrong slot notes"]),
+            "WHATS_NEW.json": _info("tern-tv-26.12.19", ["wrong slot notes"]),
             ".selfupdate/update.json": _info(CUR, SLOT_NOTES),
         })
         wn = lua_to_py(h.eval("require('testapi').get().SelfUpdate.whats_new()"))
@@ -203,7 +209,7 @@ class TestAudit7U7SlotNotes(AuditTestCase):
         (slot / "WHATS_NEW.json").write_text(_info(CUR, SLOT_NOTES), encoding="utf-8")
         su_home = root / "home" / ".selfupdate"
         su_home.mkdir(parents=True)
-        (su_home / "update.json").write_text(_info("tern-tv-beta-20270102-uiux31", NEWER_NOTES),
+        (su_home / "update.json").write_text(_info("tern-tv-26.12.20b", NEWER_NOTES),
                                                 encoding="utf-8")
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, root=root,
                       env={"TERN_APP_DIR": slot.as_posix()})
@@ -221,7 +227,7 @@ class TestAudit7U7SlotNotes(AuditTestCase):
         (slot / "WHATS_NEW.json").write_text(_info(CUR, SLOT_NOTES), encoding="utf-8")
         su_home = root / "home" / ".selfupdate"
         su_home.mkdir(parents=True)
-        (su_home / "update.json").write_text(_info("tern-tv-beta-20270102-uiux31", NEWER_NOTES),
+        (su_home / "update.json").write_text(_info("tern-tv-26.12.20b", NEWER_NOTES),
                                                 encoding="utf-8")
         (su_home / "resume_once").write_text("build=old-build\nlist\n", encoding="utf-8")
         (root / "home" / "app").mkdir(parents=True, exist_ok=True)
@@ -248,7 +254,7 @@ class TestAudit7U7SlotNotes(AuditTestCase):
         self.assertTrue(h.home_exists(".selfupdate/whats_new_seen"))
         # A newer check overwriting update.json must not erase About -> Y now.
         h.write_home(".selfupdate/update.json",
-                     _info("tern-tv-beta-20270103-uiux32", NEWER_NOTES, label="uiux32"))
+                     _info("tern-tv-26.12.21", NEWER_NOTES, label="26.12.21"))
         wn = lua_to_py(h.eval("require('testapi').get().SelfUpdate.whats_new()"))
         self.assertEqual([str(x) for x in wn["notes"]], SLOT_NOTES)
         self.assertTrue(bool(h.eval("require('testapi').get().SelfUpdate.show_whats_new()")))

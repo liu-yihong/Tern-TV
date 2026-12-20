@@ -192,6 +192,96 @@ function M.is_valid_utf8(s)
   return true
 end
 
+-- ------------------------------------------------------- VERSIONING.md ----
+-- Flight numbers: YY.MM.DD plus an optional b..z for the 2nd..26th flight of
+-- the UTC day.  Returns { date = "YYYY-MM-DD", flight = 1..26, dev = bool } or
+-- nil for the old 4-digit versions (and anything malformed).  A trailing
+-- "+dev" is accepted so display strings round-trip; it sets dev = true.
+function M.flight_info(v)
+  local s = tostring(v or "")
+  local dev = false
+  if s:sub(-4) == "+dev" then dev = true; s = s:sub(1, -5) end
+  local yy, mm, dd, letter = s:match("^(%d%d)%.(%d%d)%.(%d%d)([b-z]?)$")
+  if not yy then return nil end
+  local m, d = tonumber(mm), tonumber(dd)
+  local mdays = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
+  local year = 2000 + tonumber(yy)
+  if (year % 4 == 0 and (year % 100 ~= 0 or year % 400 == 0)) then mdays[2] = 29 end
+  if m < 1 or m > 12 or d < 1 or d > mdays[m] then return nil end
+  local flight = 1
+  if letter ~= "" then flight = letter:byte() - 96 end
+  -- Keep the documented shape {date, flight} for plain flight numbers; only a
+  -- "+dev" input adds the dev flag (so callers may compare fields directly).
+  return { date = string.format("20%s-%s-%s", yy, mm, dd), flight = flight, dev = dev or nil }
+end
+
+local function version_file(dir)
+  dir = tostring(dir or ""):gsub("/+$", "")
+  if dir == "" then return nil end
+  local ok, data = pcall(function()
+    local f = io.open(dir .. "/VERSION", "r")
+    if not f then return nil end
+    local raw = f:read("*a") or ""
+    f:close()
+    return raw
+  end)
+  if ok then return data end
+  return nil
+end
+
+-- Release identity + dev detection for the running copy.  A flight version is
+-- a *release* only when APP_DIR/VERSION has a matching version/build/seq (the
+-- synthetic VERSION written by --cut).  A working-tree harness, a hand-copied
+-- src/, or a missing/mismatched VERSION is a dev build: it reports
+-- "<version>+dev" while keeping Config.APP_SEQ.  Old 4-digit versions are
+-- never dev-suffixed (their display style stays unchanged for rollback).
+function M.version_meta(cfg)
+  cfg = cfg or Config or {}
+  local version = tostring(cfg.APP_VERSION or "")
+  local flight = M.flight_info(version)
+  local raw = version_file(cfg.APP_DIR or cfg.HOME)
+  local vf = raw and raw:match("version=([^\r\n]+)")
+  local bf = raw and raw:match("build=([^\r\n]+)")
+  local sf = raw and tonumber(raw:match("seq=(%d+)"))
+  local commit = raw and raw:match("commit=([^\r\n]+)")
+  local label = raw and raw:match("label=([^\r\n]+)")
+  local dev = false
+  local canon = flight and ("tern-tv-" .. version) or nil
+  if flight then
+    local expected_build = tostring(cfg.APP_BUILD or version)
+    local vok = (vf == nil) or (vf == version)
+    local bok = (bf == canon) or (bf == expected_build)
+    local sok = (sf == nil) or (sf == tonumber(cfg.APP_SEQ))
+    dev = not (raw ~= nil and vok and bok and sok)
+  end
+  return {
+    version = version, build = bf or tostring(cfg.APP_BUILD or ""),
+    build_id = flight and canon or (bf or tostring(cfg.APP_BUILD or "")),
+    -- The running copy's seq stays Config.APP_SEQ (the last cut), even when a
+    -- stale/mismatched VERSION is present; release VERSION matches it anyway.
+    seq = tonumber(cfg.APP_SEQ) or sf, commit = commit, label = label,
+    flight = flight, dev = dev,
+  }
+end
+
+function M.is_dev_build(cfg) return M.version_meta(cfg).dev end
+
+-- Human display: flight -> "26.12.20" (or "...+dev"); old versions keep the
+-- previous "2027.01.07 (uiux36)" style (rollback targets stay recognizable).
+function M.version_display(version, build, dev)
+  version = tostring(version or "")
+  local f = M.flight_info(version)
+  if f then return version .. ((f.dev or dev) and "+dev" or "") end
+  build = tostring(build or "")
+  if build ~= "" and build ~= version then return version .. " (" .. build .. ")" end
+  return version
+end
+
+function M.display_version(cfg)
+  local meta = M.version_meta(cfg)
+  return M.version_display(meta.version, meta.build, meta.dev)
+end
+
 -- ASS text escaping: line breaks/tabs to spaces and ASS override/backslash
 -- characters to full-width lookalikes (UI strings must not break the overlay).
 function M.esc(s)

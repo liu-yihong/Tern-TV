@@ -69,7 +69,7 @@ function M.new(env)
     title(out, 'Tern TV', 46, 130, T.accent, true)
     U.rect(out, 400, 166, 224, 2, T.line)
     local rows = {
-      { '读取设置', tostring(x.version or '') .. ' (' .. tostring(x.build or '') .. ')' },
+      { '读取设置', tostring(x.version_label or x.version or '') },
       { '读取节目源', tostring(x.source_name or x.source or '?') },
       { '载入频道', tostring(x.channels or 0) .. ' 个' },
       { '恢复频道', tostring(x.resume or '') },

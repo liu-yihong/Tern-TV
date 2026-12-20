@@ -1529,7 +1529,7 @@ local function settings_key(k)
     elseif row.id == "rollback_update" then
       local target = SelfUpdate.older_copy()
       if target then
-        state.confirm = { title = "回退到 " .. target .. "？", text = "当前版本 " .. Config.APP_BUILD .. " 将不再自动启动。", cancel_label = "取消", ok_label = "回退并重启", index = 1, on_ok = function() SelfUpdate.rollback() end }
+        state.confirm = { title = "回退到 " .. target .. "？", text = "当前版本 " .. (Util.display_version and Util.display_version(Config) or Config.APP_BUILD) .. " 将不再自动启动。", cancel_label = "取消", ok_label = "回退并重启", index = 1, on_ok = function() SelfUpdate.rollback() end }
         render()
       end
     else
@@ -2347,7 +2347,7 @@ if settings.start_mode == "first" then
 else
   resume_apply()
 end
-log("Tern TV " .. Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ") start — source=" .. Config.PLAYLIST .. " channels=" .. #channels .. " rows=" .. #allRows .. " tabs=" .. #tabs .. " timeout=" .. tostring(settings.timeout) .. " theme=" .. tostring(settings.theme))
+log("Tern TV " .. (Util.display_version and Util.display_version(Config) or (Config.APP_VERSION .. " (" .. Config.APP_BUILD .. ")")) .. " start — source=" .. Config.PLAYLIST .. " channels=" .. #channels .. " rows=" .. #allRows .. " tabs=" .. #tabs .. " timeout=" .. tostring(settings.timeout) .. " theme=" .. tostring(settings.theme))
 -- An update restart skips the splash and resumes the channel after the first render.
 local update_restart = SelfUpdate.pending_restart()
 local boot_mode = (not update_restart) and BootAnim.want_boot() or "off"

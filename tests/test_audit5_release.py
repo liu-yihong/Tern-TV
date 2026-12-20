@@ -47,7 +47,7 @@ def _load_build_release():
 
 
 BR = _load_build_release()
-BUILD_ID = "tern-tv-beta-20261218-uiux16"
+BUILD_ID = "tern-tv-26.12.20"
 BUNDLE_ARC = "ports/tern-tv/gate3a-mpv"
 HAVE_BUNDLE = (BR.BUNDLE_SRC / "bin" / "mpv").is_file()
 LEAN_DESC = "精简版不含硬件解码组件；需要时请安装完整版。"
@@ -138,6 +138,11 @@ class TestReleaseBuildVariants(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = _tmpdir("audit5-release")
         cls.addClassCleanup(shutil.rmtree, cls.tmp, True)
+        # Deterministic published-tag baseline: building the current flight again after
+        # release tagging must not depend on this checkout's real git tags.
+        cls._tagpatch = mock.patch.object(BR, "git_tags", return_value=["uiux36"])
+        cls._tagpatch.start()
+        cls.addClassCleanup(cls._tagpatch.stop)
         out = io.StringIO()
         # Pin the SOURCE.txt source fields to their defaults for this baseline build.
         with mock.patch.dict(os.environ, {"TERN_SOURCE_URL": "", "TERN_SOURCE_SHA256": "", "TERN_CONTACT": ""}), \
@@ -355,9 +360,9 @@ class TestReleaseBuildVariants(unittest.TestCase):
             out_dir = self.tmp / "lean-no-bundle"
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                rc = BR.build_release(BUILD_ID + "-nobundle", out_dir, variant="lean")
+                rc = BR.build_release(BUILD_ID, out_dir, variant="lean")
             self.assertEqual(rc, 0, buf.getvalue())
-            built = out_dir / (BUILD_ID + "-nobundle-lean.zip")
+            built = out_dir / (BUILD_ID + "-lean.zip")
             self.assertTrue(built.is_file())
             self.assertFalse([n for n in _names(built) if n.startswith(BUNDLE_ARC + "/")])
             self.assertEqual(_verify_quiet(built)[0], 0)
@@ -462,8 +467,13 @@ class TestReleaseBuildVariants(unittest.TestCase):
             self.assertEqual([p.name for _, p in dests],
                              ["tern-tv-beta-20261218-000000-2-full.zip", "tern-tv-beta-20261218-000000-2-lean.zip"])
             # A full auto build creates both variants under the same build id.
+            # The legacy auto-id path is still testable under an old 4-digit config.
+            legacy_cfg = d / "legacy-config.lua"
+            legacy_cfg.write_text('Config.APP_VERSION = "2027.01.07"\n'
+                                  'Config.APP_BUILD = "uiux36"\n'
+                                  'Config.APP_SEQ = 36\n', encoding="utf-8")
             buf = io.StringIO()
-            with contextlib.redirect_stdout(buf):
+            with mock.patch.object(BR, "CONFIG_PATH", legacy_cfg), contextlib.redirect_stdout(buf):
                 self.assertEqual(BR.build_release(None, d, variant="both"), 0)
             auto_full = d / "tern-tv-beta-20261218-000000-2-full.zip"
             auto_lean = d / "tern-tv-beta-20261218-000000-2-lean.zip"
@@ -479,7 +489,7 @@ class TestReleaseBuildVariants(unittest.TestCase):
     def test_cli_single_variant_and_verify(self):
         d = _tmpdir("audit5-cli")
         self.addCleanup(shutil.rmtree, d, True)
-        bid = "tern-tv-beta-20261218-uiux16-cli"
+        bid = BUILD_ID
         buf = io.StringIO()
         override = {"TERN_SOURCE_URL": "https://example.test/tern-source.tar",
                     "TERN_SOURCE_SHA256": "feedface", "TERN_CONTACT": "release@example.test"}
@@ -859,7 +869,7 @@ class TestLeanAppEdition(AuditTestCase):
                 h.press("DOWN", 4)
                 h.press("A")
                 text = plain(h.screen)
-                self.assertRegex(text, r"Tern TV 2027\.\d\d\.\d\d \(uiux\d+\) · " + want)
+                self.assertRegex(text, r"Tern TV 26\.12\.20(?:\+dev)?(?: \([^)]+\))? · " + want)
                 other = "精简版" if want == "完整版" else "完整版"
                 self.assertNotIn(other, text, "About must show exactly one edition label")
                 h.cleanup()
@@ -877,7 +887,7 @@ class TestLeanAppEdition(AuditTestCase):
                 h.press("DOWN", 4)
                 h.press("A")
                 text = "\n".join(bitmap_texts(h))
-                self.assertRegex(text, r"Tern TV 2027\.\d\d\.\d\d \(uiux\d+\) · " + want)
+                self.assertRegex(text, r"Tern TV 26\.12\.20(?:\+dev)?(?: \([^)]+\))? · " + want)
                 other = "精简版" if want == "完整版" else "完整版"
                 self.assertNotIn(other, text, "retro About must show exactly one edition label")
                 h.cleanup()

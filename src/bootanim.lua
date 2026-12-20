@@ -80,8 +80,13 @@ function M.new(env)
       storage = tostring(info.storage_fs or '') .. ' ' .. tostring(info.storage_mount or '') .. (fmt_free(info.storage_free_b) and ('  ' .. fmt_free(info.storage_free_b) .. ' free') or '')
     end
     local src_base = source and tostring(source):gsub('%.%w+$', '') or ''
+    -- VERSIONING.md: one label for all boot screens: flight version (+dev unless
+    -- a matching release VERSION is present) or the legacy "version (build)".
+    local vversion, vbuild = info.version or Config.APP_VERSION, info.build or Config.APP_BUILD
+    local vlabel = (Util.version_display and Util.version_display(vversion, vbuild, Util.is_dev_build and Util.is_dev_build(Config) or false))
+      or tostring(vversion or '')
     return {
-      version = info.version or Config.APP_VERSION, build = info.build or Config.APP_BUILD,
+      version = vversion, build = vbuild, version_label = vlabel,
       edition = info.edition, model = info.model, soc = info.soc, cpu = cpu,
       mem_kb = info.mem_total_kb, mem_mb = mem_mb, storage = storage, fs = info.storage_fs,
       display = info.display, pad = info.gptokeyb, net = info.network, battery = info.battery,

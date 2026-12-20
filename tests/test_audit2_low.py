@@ -436,8 +436,9 @@ class TestUX7About(AuditTestCase):
     decoder, data folder, source/channel count and the licence pointer."""
 
     def _assert_about(self, text, where):
-        self.assertRegex(text, r"Tern TV 2027\.\d\d\.\d\d \(uiux\d+\)",
-                         "%s: About should show Tern TV's own version/build first" % where)
+        self.assertIn("Tern TV 26.12.20+dev · 完整版", text,
+                      "%s: About should show the flight version (+dev in the harness) first" % where)
+        self.assertNotIn("(uiux", text, "%s: old uiux build label should be gone from About" % where)
         self.assertIn("播放器 mpv", text, "%s: About should label the player separately" % where)
         self.assertIn("当前解码:", text, "%s: About should show the actual decoder" % where)
         self.assertIn("数据目录: ", text, "%s: About should show the data folder" % where)

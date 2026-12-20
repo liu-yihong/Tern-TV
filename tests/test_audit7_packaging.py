@@ -36,7 +36,7 @@ def _load_build_release():
 
 
 BR = _load_build_release()
-BUILD_ID = "tern-tv-beta-20261219-u4test"
+BUILD_ID = "tern-tv-26.12.20"
 
 
 def _tmpdir(prefix):
@@ -90,7 +90,9 @@ def _build_lean(root, out_dir, build_id):
     buf = io.StringIO()
     p1 = mock.patch.object(BR, "ROOT", root)
     p2 = mock.patch.object(BR, "CONFIG_PATH", root / "src" / "config.lua")
-    with mock.patch.dict(os.environ, env), p1, p2, contextlib.redirect_stdout(buf):
+    with mock.patch.dict(os.environ, env), p1, p2, \
+            mock.patch.object(BR, "git_tags", return_value=["uiux36"]), \
+            contextlib.redirect_stdout(buf):
         rc = BR.build_release(build_id, out_dir, variant="lean")
     return rc, buf.getvalue()
 
@@ -107,7 +109,7 @@ def _read(zip_path, name):
 
 def _verify_quiet(path):
     out = io.StringIO()
-    with contextlib.redirect_stdout(out):
+    with mock.patch.object(BR, "git_tags", return_value=["uiux36"]), contextlib.redirect_stdout(out):
         rc = BR.verify_release(path)
     return rc, out.getvalue()
 
@@ -200,7 +202,7 @@ class TestAudit7U4Packaging(unittest.TestCase):
         (bigroot / "README.md").write_bytes(b"# release log\n" + b"z" * (BR.README_MAX_BYTES + 100))
         out_dir = self.tmp / "out-big"
         out_dir.mkdir()
-        bid = BUILD_ID + "-bigreadme"
+        bid = BUILD_ID  # different out_dir, same flight build id
         rc, out = _build_lean(bigroot, out_dir, bid)
         self.assertEqual(rc, 0, out)
         self.assertIn("omitted", out)

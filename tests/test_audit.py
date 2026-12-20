@@ -822,8 +822,8 @@ class TestF10StateDurability(AuditTestCase):
         first = new_log.splitlines()[0]
         self.assertRegex(first, r"^\d\d-\d\d \d\d:\d\d:\d\d ", "trimmed log must start on a whole line")
         # AUDIT-2 N15: the startup log names the app build, not the old developer phase label.
-        self.assertRegex(new_log, r"Tern TV 2027\.\d\d\.\d\d \(uiux\d+\) start — source=",
-                         "startup log should carry the app version/build, not 'Phase 1 start'")
+        self.assertRegex(new_log, r"Tern TV 26\.12\.20\+dev start — source=",
+                         "startup log should carry the flight version (+dev in the harness), not 'Phase 1 start'")
         self.assertNotIn("Phase 1 start", new_log)
         self.assertTrue(h.renames_to("tern.log"), "log trim should rewrite atomically via rename")
         self.assertTrue(h.file_writes("tern.log.tmp"))

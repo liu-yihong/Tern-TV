@@ -15,21 +15,22 @@ from lua_harness import DEFAULT_PLAYLIST, lua_to_py  # noqa: E402
 from test_audit import AuditTestCase, FAST, plain  # noqa: E402
 from test_selfupdate_lua import app_build, app_version, su  # noqa: E402
 
-CUR_ID = "tern-tv-beta-20270107-uiux36"
-VERSION = ("build=%s\nseq=36\nversion=2027.01.07\nlabel=uiux36\n" % CUR_ID)
+CUR_ID = "tern-tv-26.12.20"
+CUR_VERSION = "26.12.20"
+VERSION = ("build=%s\nseq=26122001\nversion=%s\nlabel=%s\ncommit=abc1234\n" % (CUR_ID, CUR_VERSION, CUR_VERSION))
 NOTES = ["修复旧更新残留", "新增 What's New"]
 
 
-def _update_info(notes=None, build=None, label="uiux36"):
+def _update_info(notes=None, build=None, label=CUR_VERSION):
     if notes is None:
         notes = NOTES
     info = {
         "schema": 1,
         "build": build or CUR_ID,
-        "seq": 36,
-        "version": "2027.01.07",
+        "seq": 26122001,
+        "version": CUR_VERSION,
         "label": label,
-        "published": "2026-12-19T18:00:00Z",
+        "published": "2026-12-20T00:00:00Z",
         "min_seq": 18,
         "bundle_id": "e02791f8e6bf",
         "notes_zh": notes,
@@ -54,10 +55,10 @@ class TestSection5WhatsNewApi(AuditTestCase):
         h = self._boot_notes()
         wn = lua_to_py(h.eval("require('testapi').get().SelfUpdate.whats_new()"))
         self.assertEqual(str(wn["build"]), CUR_ID)
-        self.assertEqual(str(wn["label"]), "uiux36")
+        self.assertEqual(str(wn["label"]), CUR_VERSION)
         self.assertEqual([str(x) for x in wn["notes"]], NOTES)
         h.cleanup()
-        other = self._boot_notes(build="tern-tv-beta-20261228-uiux26")
+        other = self._boot_notes(build="tern-tv-26.12.19")
         self.assertIsNone(other.eval("require('testapi').get().SelfUpdate.whats_new()"),
                           "another build's notes must not be claimed")
         other.cleanup()
@@ -68,7 +69,7 @@ class TestSection5WhatsNewApi(AuditTestCase):
         h.cleanup()
         no_notes = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
             "VERSION": VERSION,
-            ".selfupdate/update.json": json.dumps({"schema": 1, "build": CUR_ID, "label": "uiux36"}),
+            ".selfupdate/update.json": json.dumps({"schema": 1, "build": CUR_ID, "label": CUR_VERSION}),
         })
         self.assertIsNone(no_notes.eval("require('testapi').get().SelfUpdate.whats_new()"))
         no_notes.cleanup()
@@ -94,7 +95,7 @@ class TestSection5WhatsNewApi(AuditTestCase):
         self.assertTrue(s["dialog"])
         self.assertEqual(s["phase"], "whats_new")
         self.assertIn("更新内容", s["title"])
-        self.assertIn("uiux36", s["title"])
+        self.assertIn(CUR_VERSION, s["title"])
         self.assertEqual([str(x) for x in s["lines"]], NOTES)
         self.assertEqual([str(x) for x in s["buttons"]], ["关闭"])
         self.assertEqual(int(s["index"]), 1)
@@ -151,7 +152,7 @@ class TestSection5PostUpdateNotes(AuditTestCase):
         if marker is not None:
             files[".selfupdate/whats_new_seen"] = marker
         if rolled:
-            files["app/rolled_back"] = "tern-tv-beta-20261228-uiux26\n"
+            files["app/rolled_back"] = "tern-tv-26.12.19\n"
         return files
 
     def test_update_restart_shows_notes_once_and_writes_marker(self):
@@ -159,8 +160,7 @@ class TestSection5PostUpdateNotes(AuditTestCase):
         s = su(h)
         self.assertTrue(s["dialog"], "notes dialog must open after the update restart")
         self.assertEqual(s["phase"], "whats_new")
-        self.assertEqual(s["title"],
-                         "已更新到 Tern TV " + app_version(h) + " (" + app_build(h) + ")")
+        self.assertEqual(s["title"], "已更新到 Tern TV " + app_build(h))
         self.assertEqual([str(x) for x in s["lines"]], NOTES)
         self.assertEqual([str(x) for x in s["buttons"]], ["关闭"])
         self.assertEqual(h.read_home(".selfupdate/whats_new_seen"), CUR_ID + "\n")
@@ -182,12 +182,12 @@ class TestSection5PostUpdateNotes(AuditTestCase):
         self.assertFalse(su(h)["dialog"], "whats_new_seen must suppress the automatic dialog")
         self.assertFalse(h.eval("require('testapi').get().state.playing"))
         self.assertEqual(h.eval("require('testapi').get().state.toast"),
-                         "已更新到 Tern TV " + app_version(h) + " (" + app_build(h) + ")")
+                         "已更新到 Tern TV " + app_build(h))
         self.assertEqual(h.read_home(".selfupdate/whats_new_seen"), CUR_ID + "\n")
 
     def test_other_build_marker_does_not_suppress_this_builds_notes(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST,
-                      home_files=self._files(marker="tern-tv-beta-20261228-uiux26\n"))
+                      home_files=self._files(marker="tern-tv-26.12.19\n"))
         self.assertTrue(su(h)["dialog"])
         self.assertEqual(h.read_home(".selfupdate/whats_new_seen"), CUR_ID + "\n")
 
@@ -195,7 +195,7 @@ class TestSection5PostUpdateNotes(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files=self._files(notes=[]))
         self.assertFalse(su(h)["dialog"])
         self.assertEqual(h.eval("require('testapi').get().state.toast"),
-                         "已更新到 Tern TV " + app_version(h) + " (" + app_build(h) + ")")
+                         "已更新到 Tern TV " + app_build(h))
         self.assertFalse(h.home_exists(".selfupdate/whats_new_seen"))
         self.assertIn("started updated build " + app_build(h), h.logs)
 
@@ -231,7 +231,7 @@ class TestSection5PostUpdateNotes(AuditTestCase):
         self.assertEqual(h.last_load, "http://example.test/live/cctv2.m3u8")
         self.assertTrue(h.eval("require('testapi').get().state.playing"))
         self.assertEqual(h.eval("require('testapi').get().state.playMsg"),
-                         "已更新到 Tern TV " + app_version(h) + " (" + app_build(h) + ")")
+                         "已更新到 Tern TV " + app_build(h))
 
 
 if __name__ == "__main__":

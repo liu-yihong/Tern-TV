@@ -27,11 +27,11 @@ from test_audit import AuditTestCase, FAST, plain  # noqa: E402
 from test_audit2_low import BITMAP_RECORDER, bitmap_texts, reset_bitmap_texts  # noqa: E402
 
 TMP = HERE / ".tmp"
-NEW_LABEL = "uiux19"
-NEW_BUILD = "tern-tv-beta-20261221-uiux19"
-LEAN_URL = ("https://github.com/liu-yihong/Tern-TV/releases/download/uiux19/"
+NEW_LABEL = "26.12.21"
+NEW_BUILD = "tern-tv-26.12.21"
+LEAN_URL = ("https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21/"
             + NEW_BUILD + "-lean.zip")
-FULL_URL = ("https://github.com/liu-yihong/Tern-TV/releases/download/uiux19/"
+FULL_URL = ("https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21/"
             + NEW_BUILD + "-full.zip")
 LEAN_SIZE = 3737611
 FULL_SIZE = 27587983
@@ -60,11 +60,17 @@ def selfupdate(h, expr):
 
 
 def app_build(h):
-    return str(h.eval("require('config').APP_BUILD"))
+    """User-visible current version (VERSIONING.md): 26.12.20+dev in harness."""
+    return str(h.eval("require('util').display_version(require('config'))"))
 
 
 def app_version(h):
     return str(h.eval("require('config').APP_VERSION"))
+
+
+def current_build_id(h):
+    """Canonical flight build id written to trial/bad/resume markers."""
+    return "tern-tv-" + app_version(h)
 
 
 def app_seq(h):
@@ -81,7 +87,7 @@ def make_info(h, **overrides):
         "schema": 1,
         "build": NEW_BUILD,
         "seq": cur + 1,
-        "version": "2026.12.21",
+        "version": NEW_LABEL,
         "label": NEW_LABEL,
         "published": "2026-12-20T00:00:00Z",
         "min_seq": cur,
@@ -152,14 +158,14 @@ class TestSelfUpdateCheck(AuditTestCase):
         s = su(h)
         self.assertEqual(s["phase"], "available")
         self.assertTrue(s["dialog"])
-        self.assertEqual(s["title"], "新版本 uiux19")
+        self.assertEqual(s["title"], "新版本 26.12.21")
         self.assertEqual(s["index"], 1)
         self.assertEqual(list(s["buttons"]), ["稍后", "下载并安装"])
         self.assertEqual(list(s["lines"]), ["修复播放问题", "新增应用内更新", "下载 3.6 MB"])
-        self.assertEqual(s["msg"], "新版本 uiux19 · 下载 3.6 MB")
+        self.assertEqual(s["msg"], "新版本 26.12.21 · 下载 3.6 MB")
         self.assertTrue(has_badge(h))
-        self.assertEqual(check_value(h), "有新版本 uiux19")
-        self.assertIn("新版本 uiux19", plain(h.screen))
+        self.assertEqual(check_value(h), "有新版本 26.12.21")
+        self.assertIn("新版本 26.12.21", plain(h.screen))
         self.assertIn("下载并安装", plain(h.screen))
         self.assertIn("下载 3.6 MB", plain(h.screen))
         self.assertIn("selfupdate: available build=" + NEW_BUILD, h.logs)
@@ -281,7 +287,7 @@ class TestSelfUpdateDownload(AuditTestCase):
         s = su(h)
         self.assertEqual(s["phase"], "ready")
         self.assertTrue(s["dialog"])
-        self.assertEqual(s["title"], "新版本 uiux19 已就绪")
+        self.assertEqual(s["title"], "新版本 26.12.21 已就绪")
         self.assertEqual(s["msg"], "新版本已准备好。重启 Tern TV 即可使用（约 1 秒，会回到当前频道）。")
         self.assertEqual(list(s["buttons"]), ["下次启动时", "立即重启"])
         self.assertEqual(s["index"], 1)
@@ -298,7 +304,7 @@ class TestSelfUpdateDownload(AuditTestCase):
         info = make_info(h, bundle_id="bundle-new-0001")
         start_check(h, manual=True)
         self.assertTrue(complete_check(h, info))
-        self.assertEqual(su(h)["msg"], "新版本 uiux19 · 下载 3.6 MB")
+        self.assertEqual(su(h)["msg"], "新版本 26.12.21 · 下载 3.6 MB")
         h.press("RIGHT"); h.press("A")
         self.assertTrue(h.complete_subprocess(status=0, stdout="OK fetch 1"))
         self.assertEqual(async_argv(h)[6], "",
@@ -317,7 +323,7 @@ class TestSelfUpdateDownload(AuditTestCase):
         start_check(h, manual=True)
         self.assertTrue(complete_check(h, info))
         expected_mb = "%.1f" % ((LEAN_SIZE + FULL_SIZE) / 1048576.0)
-        self.assertEqual(su(h)["msg"], "新版本 uiux19 · 下载 " + expected_mb + " MB")
+        self.assertEqual(su(h)["msg"], "新版本 26.12.21 · 下载 " + expected_mb + " MB")
         self.assertIn("包含硬件解码组件更新", "\n".join(su(h)["lines"]))
         self.assertIn("包含硬件解码组件更新", plain(h.screen))
         h.press("RIGHT"); h.press("A")
@@ -424,7 +430,7 @@ class TestSelfUpdateDownload(AuditTestCase):
         selfupdate(h, "manual_check()")
         s = su(h)
         self.assertTrue(s["dialog"])
-        self.assertEqual(s["title"], "新版本 uiux19 已就绪")
+        self.assertEqual(s["title"], "新版本 26.12.21 已就绪")
         self.assertEqual(list(s["buttons"]), ["下次启动时", "立即重启"])
         h.press("A")  # 下次启动时
         self.assertFalse(su(h)["dialog"])
@@ -449,7 +455,7 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         self.assertEqual(h.quit_code, 75)
         self.assertEqual(h.exits, 1)
         self.assertEqual(h.read_home(".selfupdate/resume_once"),
-                         "build=" + app_build(h) + "\nlist\n")
+                         "build=" + current_build_id(h) + "\nlist\n")
         self.assertIn("selfupdate: restart requested -> quit 75", h.logs)
         self.assertIn("app_update_check=", h.read_home("settings.txt") or "")
 
@@ -463,7 +469,7 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         selfupdate(h, "restart_now()")
         self.assertEqual(h.quit_code, 75)
         text = h.read_home(".selfupdate/resume_once") or ""
-        self.assertIn("build=" + app_build(h), text)
+        self.assertIn("build=" + current_build_id(h), text)
         self.assertIn("key=" + key, text)
         self.assertIn("group=" + group, text)
         self.assertIn("line=1", text)
@@ -472,7 +478,7 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
 
     def test_on_started_removes_matching_trial_and_keeps_other_build(self):
         h0 = self.boot(DEFAULT_PLAYLIST, settings=FAST)
-        build = app_build(h0)
+        build = current_build_id(h0)
         h0.cleanup()
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST,
                       home_files={"app/trial": build + "\n0\n"})
@@ -498,26 +504,27 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
     def test_on_started_resume_once_plays_saved_channel_and_toasts(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST,
                       home_files={".selfupdate/resume_once":
-                                  "build=uiux36\nkey=CCTV-2\ngroup=央视\nline=1\n"})
+                                  "build=tern-tv-26.12.20\nkey=CCTV-2\ngroup=央视\nline=1\n"})
         self.assertEqual(h.last_load, "http://example.test/live/cctv2.m3u8")
         self.assertTrue(h.eval("require('testapi').get().state.playing"))
-        expect = "已更新到 Tern TV " + app_version(h) + " (" + app_build(h) + ")"
+        expect = "已更新到 Tern TV " + app_build(h)
         self.assertEqual(h.eval("require('testapi').get().state.playMsg"), expect)
         self.assertFalse(h.home_exists(".selfupdate/resume_once"))
         self.assertIn("selfupdate: started updated build " + app_build(h) + " resumed", h.logs)
 
     def test_on_started_honors_previous_build_resume_when_starting_trial_copy(self):
-        cur_id = "tern-tv-beta-20270107-uiux36"
+        cur_id = "tern-tv-26.12.20"
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
-            "VERSION": "build=" + cur_id + "\nseq=36\nversion=2027.01.07\nlabel=uiux36\n",
+            "VERSION": "build=" + cur_id + "\nseq=26122001\nversion=26.12.20\nlabel=26.12.20\ncommit=abc1234\n",
             "app/trial": cur_id + "\n1\n",
-            ".selfupdate/resume_once": "build=tern-tv-beta-20270106-uiux35\nlist\n",
+            ".selfupdate/resume_once": "build=tern-tv-26.12.19\nlist\n",
         })
-        # The updater running before this one wrote the OLD full build id. A
-        # matching trial proves this copy is the freshly started update, so it
-        # must still resume/toast instead of silently dropping the marker.
+        # The previous release wrote its own build id in resume_once. A matching
+        # trial proves this copy is the freshly started update, so it must still
+        # resume/toast instead of silently dropping the marker.
         self.assertEqual(h.eval("require('testapi').get().state.toast"),
-                         "已更新到 Tern TV " + app_version(h) + " (" + app_build(h) + ")")
+                         "已更新到 Tern TV " + app_build(h))
+        self.assertEqual(app_build(h), "26.12.20", "matching release VERSION must not show +dev")
         self.assertFalse(h.home_exists("app/trial"))
         self.assertFalse(h.home_exists(".selfupdate/resume_once"))
         self.assertIn("selfupdate: started updated build " + app_build(h), h.logs)
@@ -538,7 +545,7 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST, settings=splash, preload_script=BITMAP_RECORDER,
                       env={"TERN_SPLASH_MS": None},
                       home_files={".selfupdate/resume_once":
-                                  "build=uiux36\nkey=CCTV-2\ngroup=央视\nline=1\n"})
+                                  "build=tern-tv-26.12.20\nkey=CCTV-2\ngroup=央视\nline=1\n"})
         self.assertFalse(h.eval("require('testapi').get().state.splash"),
                          "an update restart must skip the splash")
         self.assertEqual(h.last_load, "http://example.test/live/cctv2.m3u8")
@@ -629,11 +636,11 @@ class TestSelfUpdateSettingsAndAbout(AuditTestCase):
         self.assertEqual(len(h.async_calls), 1)
         self.assertTrue(complete_check(h, make_info(h)))
         self.assertEqual(su(h)["phase"], "available")
-        self.assertIn("新版本 uiux19", plain(h.screen))
+        self.assertIn("新版本 26.12.21", plain(h.screen))
         h.press("B")  # close the available dialog -> back to settings
         self.assertFalse(su(h)["dialog"])
-        self.assertIn("有新版本 uiux19", plain(h.screen), "maintenance row value should reflect available")
-        self.assertEqual(check_value(h), "有新版本 uiux19")
+        self.assertIn("有新版本 26.12.21", plain(h.screen), "maintenance row value should reflect available")
+        self.assertEqual(check_value(h), "有新版本 26.12.21")
 
     def test_auto_check_toggle_row_persists_to_settings_file(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
@@ -675,7 +682,7 @@ class TestSelfUpdateSettingsAndAbout(AuditTestCase):
         h.press("RIGHT")
         h.press("A")
         self.assertEqual(h.quit_code, 75)
-        self.assertEqual(h.read_home("app/bad"), app_build(h) + "\n")
+        self.assertEqual(h.read_home("app/bad"), current_build_id(h) + "\n")
         self.assertEqual(h.read_home("app/rolled_back_manual"), "uiux17\n")
         self.assertIn("selfupdate: manual rollback from " + app_build(h), h.logs)
 
@@ -724,14 +731,14 @@ class TestSelfUpdateSettingsAndAbout(AuditTestCase):
                 self.assertEqual(su(h)["phase"], "available")
                 self.assertTrue(su(h)["dialog"])
                 text = visible_text(h, theme)
-                self.assertIn("新版本 uiux19", text)
+                self.assertIn("新版本 26.12.21", text)
                 self.assertIn("下载并安装", text)
                 # "稍后" closes only the dialog and returns to About's status.
                 reset_bitmap_texts(h)
                 h.press("A")
                 self.assertFalse(su(h)["dialog"])
                 self.assertTrue(h.eval("require('testapi').get().state.about"))
-                self.assertIn("有新版本 uiux19 · 按 A 查看", visible_text(h, theme))
+                self.assertIn("有新版本 26.12.21 · 按 A 查看", visible_text(h, theme))
                 # A again reopens the same available dialog; no second check.
                 reset_bitmap_texts(h)
                 h.press("A")

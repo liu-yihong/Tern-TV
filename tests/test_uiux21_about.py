@@ -357,7 +357,8 @@ class TestAboutTabsUI(AuditTestCase):
         for lab in ("概览", "系统", "许可", "致谢"):
             self.assertIn(lab, text)
         self.assertIn("1 / 4", text)
-        self.assertIn("Tern TV " + str(h.eval("require('config').APP_VERSION")) + " (" + str(h.eval("require('config').APP_BUILD")) + ") · 完整版", text)
+        self.assertIn("Tern TV " + str(h.eval("require('util').display_version(require('config'))")) + " · 完整版", text)
+        self.assertIn("版本日期 2026-12-20 · 开发版 · 尚未发布", text)
         self.assertIn("检查新版本：A", text)
         self.assertIn("本次启动", text)
         h.press("R1")

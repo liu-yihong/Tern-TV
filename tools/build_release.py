@@ -47,7 +47,7 @@ import os
 import re
 import subprocess
 import zipfile
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -91,6 +91,11 @@ RUN_ARC = "ports/tern-tv/run.sh"
 SELFUPDATE_ARC = "ports/tern-tv/selfupdate.sh"
 STUB_ARC = "ports_scripts/tern-tv.sh"
 CONFIG_PATH = ROOT / "src" / "config.lua"
+CUTS_PATH = ROOT / "release" / "cuts.txt"
+# VERSIONING.md §7: flight numbers are YY.MM.DD plus an optional lower-case
+# b..z flight letter; bare means the first flight of the day.
+VERSION_RE = re.compile(r"^(\d{2})\.(\d{2})\.(\d{2})([b-z]?)$")
+FLIGHT_BUILD_PREFIX = "tern-tv"
 COMMIT_ENV = "TERN_COMMIT"
 UPDATE_JSON_NAME = "tern-update.json"
 UPDATE_SCHEMA = 1
@@ -399,6 +404,189 @@ def read_config_identity(config_path: Path | None = None) -> dict:
             "seq": int(m_seq.group(1))}
 
 
+# ------------------------------------------------------- VERSIONING.md §7 ---
+def is_flight_version(version) -> bool:
+    return bool(VERSION_RE.match(str(version or "")))
+
+
+def flight_date(version: str) -> date:
+    m = VERSION_RE.match(str(version or ""))
+    if not m:
+        raise SystemExit("not a flight number: %r" % version)
+    yy, mm, dd, _s = m.groups()
+    return date(2000 + int(yy), int(mm), int(dd))  # raises ValueError for 26.02.30
+
+
+def flight_seq(version: str) -> int:
+    m = VERSION_RE.match(str(version or ""))
+    if not m:
+        raise SystemExit("not a flight number: %r" % version)
+    yy, mm, dd, s = m.groups()
+    date(2000 + int(yy), int(mm), int(dd))  # rejects invalid dates
+    return int(yy + mm + dd) * 100 + (1 if not s else ord(s) - ord("a") + 1)
+
+
+def next_flight(taken, now: datetime | None = None) -> str:
+    day = (now or datetime.now(timezone.utc)).strftime("%y.%m.%d")
+    for s in [""] + [chr(c) for c in range(ord("b"), ord("z") + 1)]:
+        if day + s not in taken:
+            return day + s
+    raise SystemExit("26 flights today — the tern needs a rest")
+
+
+def read_cuts(path: Path | str | None = None) -> list[str]:
+    p = Path(path) if path is not None else CUTS_PATH
+    if not p.is_file():
+        return []
+    out = []
+    for raw in p.read_text(encoding="utf-8").splitlines():
+        s = raw.split("#", 1)[0].strip()
+        if s:
+            out.append(s)
+    return out
+
+
+def write_cuts(versions, path: Path | str | None = None) -> Path:
+    p = Path(path) if path is not None else CUTS_PATH
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("\n".join(str(v) for v in versions) + ("\n" if versions else ""),
+                 encoding="utf-8", newline="\n")
+    return p
+
+
+def append_cut(version: str, path: Path | str | None = None) -> Path:
+    flight_seq(version)  # reject non-flight / impossible dates before recording
+    p = Path(path) if path is not None else CUTS_PATH
+    if version in read_cuts(p):
+        raise SystemExit("flight version already cut: %s" % version)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    old = p.read_text(encoding="utf-8") if p.is_file() else ""
+    sep = "" if (not old or old.endswith("\n")) else "\n"
+    with open(p, "a", encoding="utf-8", newline="\n") as f:
+        f.write(sep + str(version) + "\n")
+    return p
+
+
+def git_tags(root: Path | str | None = None) -> list[str]:
+    repo = Path(root) if root is not None else ROOT
+    try:
+        proc = subprocess.run(["git", "-C", str(repo), "tag", "--list"],
+                              capture_output=True, text=True, timeout=10)
+        if proc.returncode == 0:
+            return [l.strip() for l in proc.stdout.splitlines() if l.strip()]
+    except Exception:  # noqa: BLE001 - clean copies / no git
+        pass
+    return []
+
+
+def git_tag_versions(root: Path | str | None = None) -> list[str]:
+    return [t[1:] for t in git_tags(root) if t.startswith("v")]
+
+
+def taken_versions(root: Path | str | None = None, cuts_path: Path | str | None = None) -> set[str]:
+    return set(git_tag_versions(root)) | set(read_cuts(cuts_path))
+
+
+def latest_published_seq(tags=None, exclude_version: str | None = None) -> int:
+    """Highest published seq from git tags: v<flight> and legacy uiuxNN."""
+    if tags is None:
+        tags = git_tags()
+    best = 0
+    for tag in tags:
+        tag = str(tag)
+        if tag.startswith("v") and VERSION_RE.match(tag[1:]):
+            v = tag[1:]
+            if exclude_version is not None and v == exclude_version:
+                continue
+            try:
+                best = max(best, flight_seq(v))
+            except (SystemExit, ValueError):
+                pass
+        else:
+            m = re.fullmatch(r"uiux(\d+)", tag)
+            if m:
+                best = max(best, int(m.group(1)))
+    return best
+
+
+def release_tag(version: str, label: str | None = None) -> str:
+    """Git tag used in asset URLs: v<flight> for flight versions, label for legacy."""
+    if is_flight_version(version):
+        return "v" + str(version)
+    return str(label if label is not None else version)
+
+
+def write_config_identity(version: str, seq: int, config_path: Path | str | None = None) -> Path:
+    """Write APP_VERSION / APP_BUILD (alias) / APP_SEQ into src/config.lua."""
+    p = Path(config_path) if config_path is not None else CONFIG_PATH
+    text = p.read_text(encoding="utf-8")
+    text, n1 = re.subn(r'^Config\.APP_VERSION\s*=\s*"[^"]*"',
+                       'Config.APP_VERSION = "%s"' % version, text, count=1, flags=re.M)
+    text, n2 = re.subn(r'^Config\.APP_BUILD\s*=\s*"[^"]*"',
+                       'Config.APP_BUILD = "%s"' % version, text, count=1, flags=re.M)
+    text, n3 = re.subn(r'^Config\.APP_SEQ\s*=\s*\d+',
+                       'Config.APP_SEQ = %d' % int(seq), text, count=1, flags=re.M)
+    if (n1, n2, n3) != (1, 1, 1):
+        raise SystemExit("could not update APP_VERSION/APP_BUILD/APP_SEQ in %s" % p)
+    p.write_text(text, encoding="utf-8", newline="\n")
+    return p
+
+
+def flight_version_problems(version: str, seq, build, label=None, *, allow_published: bool = False,
+                            tags=None) -> list[str]:
+    """VERSIONING.md §7 flight checks shared by zip and update-json verify."""
+    probs: list[str] = []
+    # Only YY.MM.DD-shaped values are flight candidates; old 4-digit legacy
+    # versions (2027.01.07) stay verifiable without these checks.
+    if not re.match(r"^\d{2}\.", str(version or "")):
+        return probs
+    if not VERSION_RE.match(str(version)):
+        probs.append("flight version %r is not a valid YY.MM.DD[b-z] flight number" % version)
+        return probs
+    try:
+        want = flight_seq(version)
+    except (SystemExit, ValueError) as e:
+        probs.append("flight version %r is invalid: %s" % (version, e))
+        return probs
+    sval = None
+    try:
+        sval = int(seq)
+    except (TypeError, ValueError):
+        pass
+    if sval is None:
+        probs.append("flight version %s has a missing/invalid seq" % version)
+    elif sval != want:
+        probs.append("flight seq %r does not match flight_seq(%s) = %d" % (seq, version, want))
+    expected_build = "%s-%s" % (FLIGHT_BUILD_PREFIX, version)
+    if str(build or "") != expected_build:
+        probs.append("flight build id %r does not match expected %r" % (build, expected_build))
+    if label is not None and str(label) != str(version):
+        probs.append("flight label %r must equal version %r" % (label, version))
+    if tags is None:
+        tags = git_tags()
+    if ("v" + version) in tags and not allow_published:
+        probs.append("flight version %s is already a published tag v%s (use --allow-published to re-verify)" % (
+            version, version))
+    latest = latest_published_seq(tags, exclude_version=(version if allow_published else None))
+    if sval is not None and sval <= latest:
+        probs.append("flight seq %d is not higher than the latest published release seq %d" % (sval, latest))
+    return probs
+
+
+def flight_published_warning(version: str, published) -> str | None:
+    if not VERSION_RE.match(str(version or "")) or not isinstance(published, str) or len(published) < 10:
+        return None
+    try:
+        vd = flight_date(version)
+        pd = date.fromisoformat(published[:10])
+    except (ValueError, SystemExit):
+        return None
+    if abs((pd - vd).days) > 1:
+        return ("WARNING: published date %s differs from flight version date %s by more than one day" % (
+            published[:10], vd.isoformat()))
+    return None
+
+
 def _git_commit() -> str:
     """Best-effort short commit for VERSION; TERN_COMMIT overrides in render_version_text."""
     try:
@@ -656,8 +844,29 @@ def build_release(requested: str | None = None, out_dir: Path | str = OUT_DIR,
     return 0
 
 
+def cut_release(out_dir: Path | str | None = None, *, variant: str = DEFAULT_VARIANT,
+                dry_run: bool = False, update_json: bool = False, update_json_out=None,
+                notes_zh=None, min_seq=None, published=None, commit=None, now=None,
+                cuts_path: Path | str | None = None, config_path: Path | str | None = None,
+                root: Path | str | None = None) -> int:
+    """VERSIONING.md §7: pick the next flight, record it, write config, build."""
+    version = next_flight(taken_versions(root=root, cuts_path=cuts_path), now=now)
+    build_id = "%s-%s" % (FLIGHT_BUILD_PREFIX, version)
+    seq = flight_seq(version)
+    if dry_run:
+        print("DRY-RUN cut: version %s" % version)
+        print("DRY-RUN cut: build id %s (seq %d)" % (build_id, seq))
+        return 0
+    append_cut(version, cuts_path if cuts_path is not None else CUTS_PATH)
+    write_config_identity(version, seq, config_path if config_path is not None else CONFIG_PATH)
+    print("cut: version %s seq %d build id %s" % (version, seq, build_id))
+    return build_release(build_id, out_dir if out_dir is not None else OUT_DIR,
+                         variant=variant, update_json=update_json, update_json_out=update_json_out,
+                         notes_zh=notes_zh, min_seq=min_seq, published=published, commit=commit)
+
+
 def verify_release(zip_path: Path | str, *, config=_AUTO_CONFIG, check_config: bool | None = None,
-                   previous_json=None) -> int:
+                   previous_json=None, allow_published: bool = False) -> int:
     """Verify manifest completeness, variant rules, payload hygiene and bundle SHA256SUMS.
 
     uiux18 adds VERSION/run.sh/selfupdate.sh checks.  A zip without any of
@@ -797,6 +1006,10 @@ def verify_release(zip_path: Path | str, *, config=_AUTO_CONFIG, check_config: b
                         version_fields.get("_seq"), cfg.get("seq")))
         elif update_present:
             problems.append("missing required payload file: " + VERSION_ARC)
+        if version_present:
+            problems.extend(flight_version_problems(
+                version_fields.get("version", ""), version_fields.get("_seq"), build,
+                version_fields.get("label"), allow_published=allow_published))
         if previous_json is not None and not legacy:
             prev = previous_json
             if isinstance(prev, (str, Path)):
@@ -953,6 +1166,7 @@ def write_update_json(build_id: str, out_dir: Path | str = OUT_DIR, *, identity:
     out_dir = Path(out_dir)
     ident = identity or read_config_identity()
     label = str(ident["label"])
+    tag = release_tag(str(ident["version"]), label)
     assets = {}
     for v in ("lean", "full"):
         zp = out_dir / (release_stem(build_id, v) + ".zip")
@@ -966,7 +1180,7 @@ def write_update_json(build_id: str, out_dir: Path | str = OUT_DIR, *, identity:
         if not side or side[0].lower() != sha:
             raise SystemExit("sidecar sha256 does not match %s" % zp.name)
         assets[v] = {
-            "url": "%s/%s/%s-%s.zip" % (UPDATE_URL_BASE, label, build_id, v),
+            "url": "%s/%s/%s-%s.zip" % (UPDATE_URL_BASE, tag, build_id, v),
             "size": zp.stat().st_size,
             "sha256": sha,
         }
@@ -1013,7 +1227,7 @@ def write_update_json(build_id: str, out_dir: Path | str = OUT_DIR, *, identity:
 
 
 def verify_update_json(path: Path | str, *, out_dir: Path | str | None = None, config=None,
-                       previous_json=None) -> int:
+                       previous_json=None, allow_published: bool = False) -> int:
     """Verify tern-update.json fields, tag-pinned URLs, zip sizes/hashes and bundle_id."""
     p = Path(path)
     problems: list[str] = []
@@ -1052,6 +1266,8 @@ def verify_update_json(path: Path | str, *, out_dir: Path | str | None = None, c
         assets = {}
     build = info.get("build") if isinstance(info.get("build"), str) else ""
     label = info.get("label") if isinstance(info.get("label"), str) else ""
+    version = info.get("version") if isinstance(info.get("version"), str) else ""
+    tag = release_tag(version, label)
     zout = Path(out_dir) if out_dir is not None else p.parent
     zip_paths: dict[str, Path] = {}
     for v in ("lean", "full"):
@@ -1060,9 +1276,9 @@ def verify_update_json(path: Path | str, *, out_dir: Path | str | None = None, c
             problems.append("assets.%s missing" % v)
             continue
         url, size, sha = a.get("url"), a.get("size"), a.get("sha256")
-        expected = "%s/%s/%s-%s.zip" % (UPDATE_URL_BASE, label, build, v) if build and label else ""
+        expected = "%s/%s/%s-%s.zip" % (UPDATE_URL_BASE, tag, build, v) if build and tag else ""
         if not isinstance(url, str) or not expected or url != expected:
-            problems.append("assets.%s URL is not tag-pinned to %s/%s: %r" % (v, label, build, url))
+            problems.append("assets.%s URL is not tag-pinned to %s/%s: %r" % (v, tag, build, url))
         if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
             problems.append("assets.%s size is not a positive integer" % v)
         if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", sha):
@@ -1095,6 +1311,9 @@ def verify_update_json(path: Path | str, *, out_dir: Path | str | None = None, c
             problems.append("version does not match Config.APP_VERSION: %r != %r" % (info.get("version"), cfg.get("version")))
         if info.get("label") != cfg.get("label"):
             problems.append("label does not match Config.APP_BUILD: %r != %r" % (info.get("label"), cfg.get("label")))
+    if version:
+        problems.extend(flight_version_problems(version, seq, build, label,
+                                                allow_published=allow_published))
     if previous_json is not None:
         prev = previous_json
         if isinstance(prev, (str, Path)):
@@ -1113,6 +1332,9 @@ def verify_update_json(path: Path | str, *, out_dir: Path | str | None = None, c
                 problems.append("seq %d is not greater than previous update seq %d" % (seq, pseq))
         elif prev is not None:
             problems.append("previous update json is not a JSON object")
+    warning = flight_published_warning(version, pub)
+    if warning:
+        print(warning)
     if problems:
         print("VERIFY UPDATE JSON FAILED: " + str(p))
         for x in problems:
@@ -1138,6 +1360,9 @@ def parse_args(argv=None):
                    help="release variant(s) to build: full, lean or both (default: both)")
     p.add_argument("--dry-run", action="store_true",
                    help="validate payload and show the chosen id/path without writing")
+    p.add_argument("--cut", action="store_true",
+                   help="cut a new flight version: pick next_flight(), append release/cuts.txt, "
+                        "write APP_VERSION/APP_BUILD/APP_SEQ in src/config.lua, then build as tern-tv-<version>")
     p.add_argument("--update-json", action="store_true",
                    help="after building both variants, write <out-dir>/tern-update.json (schema 1)")
     p.add_argument("--update-json-out", metavar="PATH", default=None,
@@ -1159,24 +1384,39 @@ def parse_args(argv=None):
                    help="skip the VERSION-vs-src/config.lua check for --verify")
     p.add_argument("--check-config", action="store_true",
                    help="require --verify-update-json to match the current src/config.lua")
+    p.add_argument("--allow-published", action="store_true",
+                   help="re-verify an already tagged/published flight release (skip tag duplicate and exclude its own tag)")
     args = p.parse_args(argv)
     if args.build_id and args.build_id_opt:
         p.error("give BUILD_ID either positionally or with --build-id, not both")
+    if args.cut:
+        if args.build_id or args.build_id_opt:
+            p.error("--cut chooses the version and build id; do not pass BUILD_ID/--build-id")
+        if args.verify or args.verify_update_json:
+            p.error("--cut cannot be combined with --verify/--verify-update-json")
+        if os.environ.get(BUILD_ID_ENV, "").strip():
+            p.error("--cut chooses the version; unset %s" % BUILD_ID_ENV)
     return args
 
 
 def main(argv=None) -> int:
     args = parse_args(argv)
     out_dir = Path(args.out_dir) if args.out_dir else None
+    if args.cut:
+        return cut_release(out_dir, variant=args.variant, dry_run=args.dry_run,
+                           update_json=args.update_json, update_json_out=args.update_json_out,
+                           notes_zh=args.note_zh, min_seq=args.min_seq, published=args.published)
     if args.verify_update_json or (args.verify and str(args.verify).lower().endswith(".json")):
         jpath = args.verify_update_json or args.verify
         cfg = read_config_identity() if args.check_config else None
         return verify_update_json(Path(jpath), out_dir=out_dir, config=cfg,
-                                  previous_json=args.previous_update_json)
+                                  previous_json=args.previous_update_json,
+                                  allow_published=args.allow_published)
     if args.verify:
         return verify_release(Path(args.verify),
                               check_config=(False if args.no_config_check else None),
-                              previous_json=args.previous_update_json)
+                              previous_json=args.previous_update_json,
+                              allow_published=args.allow_published)
     cli_id = args.build_id_opt or args.build_id
     requested = requested_build_id(cli_id, os.environ.get(BUILD_ID_ENV))
     return build_release(requested, out_dir or OUT_DIR, dry_run=args.dry_run, variant=args.variant,
