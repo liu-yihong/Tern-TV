@@ -43,9 +43,8 @@ jobs:
       - name: Report failing tests (diagnostic)
         if: failure()
         run: |
-          echo "$(grep -E '^(FAIL|ERROR):' /tmp/tern-tests.log | head -30 | tr '\n' '|')"
+          tail -40 /tmp/tern-tests.log | while IFS= read -r line; do echo "::error title=tail::$line"; done
           grep -E '^(FAIL|ERROR):' /tmp/tern-tests.log | head -20 | while IFS= read -r line; do echo "::error title=test failure::$line"; done
-          grep -E '^Ran |^FAILED' /tmp/tern-tests.log | while IFS= read -r line; do echo "::error title=test summary::$line"; done
 
       # The snapshots in tests/baseline/ are the pre-audit code, so this run is
       # expected to fail many tests. --expect-regressions exits 0 only when the
