@@ -119,3 +119,10 @@ Radio changes only wording; layout/navigation are shared with TV. TV wording is 
 3. Off-device (uiux36): `python tests/run_tests.py` (expected **740 OK, 26 skipped on Windows; 4 shell updater tests run on Linux CI**); targeted: `python -m unittest tests.test_radio_wording tests.test_radio_mode_ui tests.test_radio_mode_source tests.test_radio_acceptance tests.test_audit8_regressions tests.test_audit8_updater -v`; SPDX: `python tools/add_spdx_headers.py --check` (local 114; clean tracked 92 after commit).
 
 **Related:** [radio-acceptance.md](radio-acceptance.md) · [radio-acceptance.m3u](../radio-acceptance.m3u) · [radio-acceptance.json](../radio-acceptance.json) · [tests/fixtures/radio/README.md](../tests/fixtures/radio/README.md) · [uiux36-release.md](uiux36-release.md) · [audit8-remediation.md](audit8-remediation.md) · [uiux35-release.md](uiux35-release.md) · [uiux34-release.md](uiux34-release.md) · [uiux33-release.md](uiux33-release.md) · [audit7-remediation.md](audit7-remediation.md) · [CHANGELOG.md](../CHANGELOG.md).
+
+
+## AUDIT-11 note — 26.12.21b (cut/built PRE-PUBLICATION; device validation pending Task-177)
+
+- **Y2 FIXED — retro radio info-card bounds:** radio info card both renderers grown 10 px / moved up 10 px: `y=(sleep and 470 or 508)`, `h=(sleep and 224 or 186)`, bottom 694; retro 4th row `L2+R2 同按 静音` ends 689 (5 px gap), sleep row ends 682 (12 px gap); hint panel top 710/704; modern fits; **TV untouched**.
+- **Y3 FIXED — radio listen-only START:** removed radio+listen_only START no-op guard; in radio listen-only, pending/peek START now immediately `play_previous` (上一台); dark first key only wakes; `radioDark` pending/dark unchanged; TV unchanged; normal double-tap unaffected. Paused radio single=previous/double=screen-off remains.
+- **Y1 tooling (not radio UI):** next-release workflow code commit → `--cut` auto-commit → docs commit → `--pre-tag` → tag/push — [audit11-remediation.md](audit11-remediation.md). Tests 921 OK / 30 skipped (new audit11 regressions 9 + acceptance 6 + tooling 16). **26.12.21b device validation pending Task-177 — no PASS claim.**

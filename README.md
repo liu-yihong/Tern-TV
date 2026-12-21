@@ -48,7 +48,7 @@ The GPL-3.0-or-later licence covers Tern TV's own code (`src/*.lua` except gener
 
 - **[CHANGELOG.md](CHANGELOG.md)** — all changes and release notes, newest first.
 - **[docs/releases/README.md](docs/releases/README.md)** — release-history index + archived old README/INSTALL logs.
-- **[docs/audit10-remediation.md](docs/audit10-remediation.md)** — 26.12.21 AUDIT-10;    [release/README.md](release/README.md) — artifacts and state.
+- **[docs/audit11-remediation.md](docs/audit11-remediation.md)** — 26.12.21b AUDIT-11;   [release/README.md](release/README.md) — artifacts and state.
 - **[docs/release-notes-style.md](docs/release-notes-style.md)** — how short user-facing update notes are written.
 - **[docs/selfupdate.md](docs/selfupdate.md)** — how in-app updates work; **[docs/architecture.md](docs/architecture.md)** — design.
 - **[docs/licensing.md](docs/licensing.md)** and **[THIRD_PARTY.md](THIRD_PARTY.md)** — licences, third-party notices and source availability.

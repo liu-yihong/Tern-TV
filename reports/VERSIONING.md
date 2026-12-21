@@ -8,6 +8,8 @@
 
 **Next-day flight — `26.12.21` (AUDIT-10 X1/X2/X4; X3 no guard):** cut/built **2026-12-21T01:51:57Z**, seq **26122101**, build `tern-tv-26.12.21`, build commit `eed65a7`; `release/cuts.txt` = `26.12.20`, `26.12.20b`, `26.12.20c`, `26.12.21`; **PUBLISHED 2026-12-21T02:14:18Z — release 490611535; tag/main `v26.12.21` = `7e08ac4` (config-fix; tag moved from cc86333; build commit eed65a7); CI 50712683979/50712680084; 7 uploaded assets; anonymous verification PASSED; **device validation Task-170 is PASS with limits (Task-170, 2026-12-21) — update PASS (actual slots app/a 26.12.21 + app/b 26.12.20c); X1 double-tap PASS; X4 warnings/info-card/padding/TV-hints PASS; multi-address radio hints PASS; X2 normal ICY quick PASS; limits: uinput input not physical gamepad, double-tap tested 0.18 s gap, Ogg composition/FLAC not re-run, real Wi-Fi radio-off open, no 2h soak**.** Details: [docs/audit10-remediation.md](../docs/audit10-remediation.md) · [Task-167 checks](audit10-device-checks-20261221.md). Cut record: [docs/versioning.md](../docs/versioning.md).
 
+**Short flight — `26.12.21b` (AUDIT-11 Y1/Y2/Y3; new atomic tooling):** cut/built **2026-12-21T03:07:23Z**, seq **26122102**, build `tern-tv-26.12.21b`, code/build commit `7fb42e5`, cut auto-commit `a53dd31`; **pre-publication — no v26.12.21b tag/GitHub/live URL/CI/device PASS; device validation pending Task-177**. Workflow: code commit → `--cut` auto-commit → docs commit → `--pre-tag` → tag/push. Details: [docs/audit11-remediation.md](../docs/audit11-remediation.md). Cut record: [docs/versioning.md](../docs/versioning.md).
+
 ## 1. What's wrong today
 
 Each release carries three names, and none of them says when it came out:
