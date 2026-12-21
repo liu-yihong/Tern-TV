@@ -1,6 +1,6 @@
 # AUDIT-10 remediation — 26.12.21: radio double-tap START, Ogg artist-title, X3 no guard, X4 wake/mute/padding
 
-**Status: implemented in flight `26.12.21` — cut/built 2026-12-21T01:51:57Z; seq 26122101; build id `tern-tv-26.12.21`; build commit `eed65a7` — PRE-PUBLICATION (no `v26.12.21` tag/GitHub release/live URL/CI or device PASS claimed yet). Device validation pending (Task-170) — no 26.12.21 PASS. Previous published flight: 26.12.20c** (release 490515773; PUBLISHED 2026-12-20T23:46:08Z; tag/main `v26.12.20c` = `9969790`; Task-163 PASS with limits). Audit report: [reports/AUDIT-10.md](../reports/AUDIT-10.md); UI evidence: [reports/audit10-ui-evidence.png](../reports/audit10-ui-evidence.png) + [reports/audit10-evidence/](../reports/audit10-evidence/); Task-167 device checks: [reports/audit10-device-checks-20261221.md](../reports/audit10-device-checks-20261221.md) + evidence [reports/audit10-device-evidence-20261221/](../reports/audit10-device-evidence-20261221/). Record: [docs/versioning.md](versioning.md); radio: [docs/radio-mode.md](radio-mode.md) · [docs/radio-acceptance.md](radio-acceptance.md).
+**Status: implemented in flight `26.12.21` — **PUBLISHED 2026-12-21T02:14:18Z** (release **490611535**; tag/main `v26.12.21` = `7e08ac4` — config-fix commit, tag moved from `cc86333`, includes `src/config.lua` 26.12.21 + restored workflow; build commit `eed65a7`; seq 26122101; build id `tern-tv-26.12.21`; CI green at `7e08ac4`: tag 50712683979, main 50712680084; 7 uploaded assets; anonymous verification PASSED). Device validation Task-170 is PENDING/in progress — no 26.12.21 PASS claimed.** Previous published flight: **26.12.20c** (release 490515773; PUBLISHED 2026-12-20T23:46:08Z; tag/main `v26.12.20c` = `9969790`; Task-163 PASS with limits — actual slots app/b c + app/a b).
 
 ## Disposition
 
@@ -43,12 +43,12 @@
 - **Real Wi-Fi radio-off remains open** (SSH over wlan0; route blackholes only in Task-156/163; not re-run here). **No 2h soak** this flight; no five-theme rerun. **W2 accepted/deferred** unchanged (memory: no change; [docs/memory-efficiency.md](memory-efficiency.md)).
 - **X1 physical gptokeyb/key-up path not tested**; the redesign deliberately avoids key-up/hold. **X2 real Device positive for composed `Artist - Title` not obtained** (streams send no separate tags); **X3 longer FLAC window not run** (1 change/station in 5.5 min).
 
-## Tests / counts (pre-cut, 26.12.21)
+## Tests / counts (26.12.21)
 
 - **Full suite: 890 OK / 30 skipped** — previous 854 + new `test_audit10_regressions.py` **27** + `test_audit9_acceptance.py` 16→**24**; `test_audit9_regressions.py` 26; `test_radio_mode_ui.py` 21; `test_audit3_power.py` updated; `test_uiux11_features.py` updated.
 - **SPDX local 122** covered files (tool OK; tracked clean **100 after commit**; includes 22 untracked `github-build/` scripts); **22 application modules**; `src/tv.lua` **2,400 lines**; **glyphs 979 / 979 / 6584**; no new third-party component, licence text, hardware bundle or source archive. README/INSTALL short shipped pages remain.
 
-## Device validation — PENDING (Task-170; no 26.12.21 PASS claimed)
+## Device validation — PENDING (Task-170 in progress; no 26.12.21 PASS claimed)
 
 1. **X1:** real radio START single tap → `上一台` after 0.35 s window; double tap inside 0.35 s → 熄屏 (warning→dark); chip `START 上一台 · 双击熄屏`; radio bottom row 6/7 (no START); TV chip `START 上一台`, TV START immediate previous unchanged; pending/peek/dark/list/sleep-warn/listen-only paths immediate; B/terminal/sleep/EOF discard timer; paused radio; no accidental previous on double tap.
 2. **X2:** find/play an Ogg Vorbis/Opus station that actually sends separate `title` + `artist`; screen should show `Artist - Title`; ICY continues to win; junk/invalid falls through; artist-only waits; invalid UTF-8 logs once/station; `media-title` unchanged.
