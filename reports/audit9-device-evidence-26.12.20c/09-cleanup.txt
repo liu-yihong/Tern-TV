@@ -1,0 +1,83 @@
+=== STOP leftovers
+BR=204
+=== RESTORE ACTUAL BASELINE STATE (settings/watch etc; keep app/b 26.12.20c + app/a 26.12.20b)
+settings.txt: OK
+goodlines.txt: OK
+favorites.txt: OK
+recents.txt: OK
+resume.txt: OK
+state_restore_rc=0
+theme=dos386
+channel_banner=1
+play_hints=off
+decode=quality
+play_info=off
+hwdec=1
+sleep_timer=0
+listen_only=0
+app_update_check=0
+volume=80
+source=/storage/roms/TV/iptv4_2.m3u
+date=2026-12-20
+seconds=541
+history=2026-12-19=3590
+
+BR=204
+=== REMOVE TEMP FIXTURES
+ls: /storage/roms/TV/audit9-bad.m3u: No such file or directory
+ES=active
+brightness=204
+=== FINAL STATE
+build=tern-tv-beta-20261220-uiux18
+seq=18
+version=2026.12.20
+build=tern-tv-26.12.20b
+seq=26122002
+version=26.12.20b
+label=26.12.20b
+commit=d472f65
+build=tern-tv-26.12.20c
+seq=26122003
+version=26.12.20c
+label=26.12.20c
+commit=6126b6e
+a6464cd64ca5c64c1152e5f3d225333b902debfa13e9b7a082fae2a19cb7e4c5  settings.txt
+548a21b3963b0350e13ecf8c8e9a9e8cbde3bf70ad1c9ae8d0af6964bb9d2c7a  goodlines.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  favorites.txt
+63c76bbc381a59e07f1954160de797ec0f29f6bccb628eef4ae49c3372c2052b  recents.txt
+0b97d9d0b3e97048f233bd8d2b86e2aeda6d20df34694db3e2e416595e2e7845  resume.txt
+theme=dos386
+decode=quality
+play_info=off
+hwdec=1
+sleep_timer=0
+listen_only=0
+app_update_check=0
+volume=80
+source=/storage/roms/TV/iptv4_2.m3u
+date=2026-12-20
+seconds=541
+history=2026-12-19=3590
+
+-- selfupdate --
+975 .selfupdate/update.json
+8ab4acb7d33084ec8bd87379da81e44794a16a4afa23c8a597d3d0b92913d5ec  .selfupdate/update.json
+tern-tv-26.12.20c
+
+-- WHATS_NEW app/b --
+975 app/b/WHATS_NEW.json
+8ab4acb7d33084ec8bd87379da81e44794a16a4afa23c8a597d3d0b92913d5ec  app/b/WHATS_NEW.json
+-- SOURCE --
+app/b/SOURCE.txt:Build: tern-tv-26.12.20c   Variant: full
+app/b/SOURCE-full.txt:Build: tern-tv-26.12.20c   Variant: full
+-- TV --
+5951bb6e8c7a5f5b4a30996b991e7ee56ae41d94e503c9fac4e9ea8957a867e3  /storage/roms/TV/guovin_full.m3u
+5a2520f59d60a272dea82426d3ecb693bec2ce78b602257dbe89885c859ab25f  /storage/roms/TV/radio-acceptance.m3u
+f2556189f2d83a2b772b2c3867cc1098c99f4ae5e2ee75b8d15a06b009d083f3  /storage/roms/TV/radio-stations.m3u
+-- route --
+default via 192.168.0.1 dev wlan0 
+-- backup --
+e70e7c96846fde611a4cb6e77b6a86e9f17b48da9e4d6a27a612a676ce037c02  /storage/roms/.tern-uiux-test/pre-26.12.20c-update-rollback/tern-tv-pre-26.12.20c-update-rollback.tar.gz
+-rwxr-xr-x    1 root     root       8730126 Dec 20 18:21 /storage/roms/.tern-uiux-test/audit9-26.12.20c-evidence.tar.gz
+CLEANUP_C_DONE
+18:21:27
