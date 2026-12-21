@@ -221,7 +221,7 @@ class TestRadioPauseBuffering(AuditTestCase):
                 cards = [s for s in shapes if s["x0"] == 24 and s["w"] >= 400 and s["y1"] - s["y0"] > 100]
                 self.assertTrue(cards, "%s: radio info card not found at the lower-left x=24" % theme)
                 card = max(cards, key=lambda s: s["y1"] - s["y0"])
-                self.assertEqual(int(card["y1"] - card["y0"]), 176, "%s: radio info card height changed" % theme)
+                self.assertEqual(int(card["y1"] - card["y0"]), 186, "%s: radio info card height changed (AUDIT-11 Y2)" % theme)
                 self.assertGreaterEqual(int(card["y0"]), 100, "%s: card is not moved down from the top row" % theme)
                 self.assertLessEqual(int(card["y1"]), 704, "%s: card overlaps the hint panel" % theme)
                 self.assertLessEqual(int(card["x1"]), 500, "%s: card reaches the centered station title" % theme)

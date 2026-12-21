@@ -321,6 +321,9 @@ class TestAudit9W4RadioScreenOff(PowerTestCase):
                    fail = s.fail ~= nil, help = s.help and true or false }
         end)()"""))
 
+    def _key(self, h):
+        return str(h.eval("require('testapi').get().state.playRow and require('testapi').get().state.playRow.key or ''"))
+
     def _start_dark(self, h):
         # AUDIT-10 X1 (device-check double-tap): two quick START presses arm it.
         h.press("START"); h.press("START"); h.advance(3.1)
@@ -616,29 +619,43 @@ class TestAudit9W4RadioScreenOff(PowerTestCase):
         self.assertIn("sleep timer fired: exiting Tern TV", h.logs)
         h.cleanup()
 
-    def test_radio_listen_only_keeps_old_warning_and_start_is_noop(self):
-        h, bl = self._radio(settings={"listen_only": "1"})
-        text = plain(h.screen)
-        self.assertIn(LISTEN_WARN, text)
-        self.assertNotIn(RADIO_WARN, text)
-        s = self._st(h)
-        self.assertTrue(s["listenPending"]); self.assertFalse(s["radioDark"])
-        h.press("START")  # listen-only owns the warning: START must be a consumed no-op
+    def test_radio_listen_only_start_is_previous_in_pending_dark_wake_and_peek(self):
+        # AUDIT-11 Y3: radio + 只听模式 START = immediate 上一台 (like TV); the
+        # listen-only warning/peek/dark cycle itself and radioDark stay unchanged.
+        h, bl = self._radio(playlist=MULTI_RADIO, source="radio-multi.m3u", settings={"listen_only": "1"})
+        play(h)  # 电台一, listen-only warning pending
+        h.press("DOWN"); h.advance(0.5); h.finish_load(); h.advance(0.2)  # 电台二, prevPlay=电台一
+        self.assertEqual(self._key(h), "电台二")
         s = self._st(h)
         self.assertTrue(s["listenPending"]); self.assertFalse(s["radioDark"])
         self.assertIn(LISTEN_WARN, plain(h.screen))
         self.assertNotIn(RADIO_WARN, plain(h.screen))
-        h.advance(3.1)
-        self.assertEqual(self.bright(bl), "0")
-        self.assertTrue(self._st(h)["listenDark"]); self.assertFalse(self._st(h)["radioDark"])
-        # listen-only keeps its own peek/START no-op (no re-dark/radio warning text).
-        h.press("START")
-        self.assertEqual(self.bright(bl), "61")
-        self.assertTrue(self._st(h)["listenPeek"])
-        h.press("START")
+        # Pending warning: START is immediately previous (no 0.35 s tap timer, no radio screen-off).
+        h.press("START"); h.advance(0.2); h.finish_load(); h.advance(0.2)
         s = self._st(h)
-        self.assertTrue(s["listenPeek"] and not s["listenDark"], "START during listen-only peek stays a no-op")
+        self.assertEqual(self._key(h), "电台一", "Y3: listen-only START must go to previous immediately")
+        self.assertIsNone(h.eval("require('testapi').get().state.startHold"),
+                          "Y3: listen-only START must not arm the double-tap timer")
+        self.assertTrue(s["listenPending"]); self.assertFalse(s["radioDark"])
+        self.assertIn(LISTEN_WARN, plain(h.screen)); self.assertNotIn(RADIO_WARN, plain(h.screen))
+        self.assertEqual(self.bright(bl), "204")
+        # Dark -> any key only wakes the peek -> START during the peek goes previous.
+        h.advance(3.1)
+        s = self._st(h)
+        self.assertTrue(s["listenDark"]); self.assertFalse(s["radioDark"])
+        self.assertEqual(self.bright(bl), "0")
+        h.press("RIGHT")
+        s = self._st(h)
+        self.assertTrue(s["listenPeek"] and not s["listenDark"])
         self.assertEqual(self.bright(bl), "61")
+        self.assertEqual(self._key(h), "电台一", "any-key wake itself must not switch station")
+        h.press("START"); h.advance(0.2); h.finish_load(); h.advance(0.2)
+        s = self._st(h)
+        self.assertEqual(self._key(h), "电台二", "Y3: START during listen-only peek must go to previous")
+        self.assertTrue(s["listenPeek"] and not s["listenDark"], "listen-only peek persists; no radio screen-off")
+        self.assertFalse(s["radioDark"]); self.assertEqual(self.bright(bl), "61")
+        self.assertNotIn(RADIO_WARN, plain(h.screen))
+        self.assertIsNone(h.eval("require('testapi').get().state.startHold"))
         h.press("B"); h.advance(0.2)
         self.assertEqual(self.bright(bl), "204")
         self.assertFalse(self._st(h)["radioDark"])
@@ -670,7 +687,8 @@ class TestAudit9Static(unittest.TestCase):
         self.assertEqual(len(src.splitlines()), 2400, "tv.lua must stay exactly 2400 lines")
         self.assertIn("listenSeq = 0, listenPending = false, listenDark = false, listenPeek = false, radioDark = false, startHold = nil,", src)
         self.assertIn("state.listen_wake = Power.listen_wake; state.radio_screen_off = Power.radio_screen_off", src)
-        self.assertIn('if k == "q" then if state.radioMode and state.radioDark then Power.radio_screen_off(); return true end; if state.radioMode and settings.listen_only then return true end; play_previous(); return true end', src)
+        self.assertIn('if k == "q" then if state.radioMode and state.radioDark then Power.radio_screen_off(); return true end; play_previous(); return true end', src)
+        self.assertNotIn("state.radioMode and settings.listen_only", src, "AUDIT-11 Y3 removed the radio listen-only START no-op guard")
         self.assertIn('if k == "q" then mp.add_forced_key_binding("q", "tern_q", function() Power.start_key_event({ event = "press" }, key_handler) end) else mp.add_forced_key_binding(k, "tern_" .. k, function() key_handler(k) end) end', src)
         self.assertIn('function() Power.start_key_event({ event = "press" }, key_handler) end', src)
         self.assertNotIn("{ complex = true }", src, "X1 device-check redesign uses a simple q binding (press only)")

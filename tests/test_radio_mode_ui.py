@@ -360,7 +360,7 @@ class TestRadioPlayingModern(AuditTestCase):
         self.assertIn("● ON AIR", text, "info card must not cover the ON AIR mark")
         self.assertIn(("SELECT", "隐藏"), footer_pairs(h), "with info shown SELECT must offer 隐藏")
         height = stats_box_height(h, x=24)
-        self.assertEqual(height, 176, "radio info box should be the shorter 176 px card, got %r" % height)
+        self.assertEqual(height, 186, "AUDIT-11 Y2: radio info box is the 186 px card, got %r" % height)
         h.cleanup()
 
     def test_modern_radio_connecting_card_single_and_multi_address(self):
@@ -546,7 +546,7 @@ class TestRadioPlayingRetro(AuditTestCase):
         self.assertIn("\\fnUnifont", h.screen)
         self.assertIn("SELECT隐藏", compact(text), "retro radio info card must offer SELECT 隐藏")
         self.assertIn("● ON AIR", text, "radio info card must not cover ON AIR in retro")
-        self.assertEqual(stats_box_height(h, x=24), 176)
+        self.assertEqual(stats_box_height(h, x=24), 186)
         # second SELECT hides hints + info but the radio listening screen stays.
         h.press("SELECT")
         self.assertFalse(bool(api.state.stats))

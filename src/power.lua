@@ -266,8 +266,11 @@ function M.new(env)
   -- START while pending/dark is a consumed no-op (never play_previous, never a
   -- second warning/timer).  A dark screen's first key is the normal 5 s wake in
   -- ambient_key; START during that dim peek immediately re-blacks the screen
-  -- (seq++/peek->dark, backlight 0) without another 3 s warning.  listen-only
-  -- already owns its own warning/peek, so START there is a consumed no-op.
+  -- (seq++/peek->dark, backlight 0) without another 3 s warning.  AUDIT-11 Y3:
+  -- radio + listen-only no longer enters this START path: start_key_event's
+  -- normal predicate excludes listen-only, so START there is immediate
+  -- play_previous (TV-like; pending warning and peek both switch).  The guards
+  -- below remain defensive for any direct/radioDark call.
   function api.radio_screen_off()
     if not (state.playing and state.radioMode and not state.stopping) then return false end
     if state.listenPending or state.listenDark then return true end

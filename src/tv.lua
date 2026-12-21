@@ -1384,7 +1384,7 @@ local function on_play_key(k)
   if k == "RIGHT" then switch_line(1); return true end
   if k == "z" then Overlays.cycle_play_overlay(); return true end
   if k == "x" then stop_playback(); return true end
-  if k == "q" then if state.radioMode and state.radioDark then Power.radio_screen_off(); return true end; if state.radioMode and settings.listen_only then return true end; play_previous(); return true end
+  if k == "q" then if state.radioMode and state.radioDark then Power.radio_screen_off(); return true end; play_previous(); return true end
   if k == "p" then switch_line(1); return true end
   if k == "l" or k == "r" then
     state.bench_zap = Util.uptime_ms()

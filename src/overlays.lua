@@ -469,8 +469,10 @@ function M.new(env)
     local radio = is_radio()
     -- AUDIT-8: the radio info card moves to the lower-left so it never covers
     -- ● ON AIR (top-right); TV's 7-row card keeps its top-right position.
-    local x, y, w = radio and 24 or 598, radio and (sleep_txt and 480 or 518) or 24, 402
-    local h = radio and (sleep_txt and 214 or 176) or (sleep_txt and 332 or 296)
+    -- AUDIT-11 Y2: grow radio's card by 10 px and move it up 10 px so the
+    -- retro 4th row (top y+155 + fs26) ends inside the border; bottom stays 694.
+    local x, y, w = radio and 24 or 598, radio and (sleep_txt and 470 or 508) or 24, 402
+    local h = radio and (sleep_txt and 224 or 186) or (sleep_txt and 332 or 296)
     add_overlay_box(lines, x, y, w, h, st)
     lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs30\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 18, y + 24, st.font, st.fg, radio and "电台信息" or "播放信息")
     Util.chrome_rect(lines, x + 16, y + 54, w - 32, 1, st.border)
@@ -523,8 +525,9 @@ function M.new(env)
       local d = state.statsData or {}
       local sleep_txt = env.power.sleep_remaining_text()
       -- AUDIT-8: radio card at lower-left, clear of ● ON AIR and the station.
-      local x, y, w = radio and 24 or 598, radio and (sleep_txt and 480 or 518) or 24, 402
-      local h = radio and (sleep_txt and 214 or 176) or (sleep_txt and 332 or 296)
+      -- AUDIT-11 Y2: same 10 px growth/up-shift as draw_play_stats; bottom 694.
+      local x, y, w = radio and 24 or 598, radio and (sleep_txt and 470 or 508) or 24, 402
+      local h = radio and (sleep_txt and 224 or 186) or (sleep_txt and 332 or 296)
       U.box(out, x, y, w, h, T.panel, T.line)
       U.text(out, x + 18, y + 24, radio and "电台信息" or "播放信息", 30, T.text, 4, true)
       local rows

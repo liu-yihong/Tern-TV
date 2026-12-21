@@ -389,17 +389,20 @@ def read_config_identity(config_path: Path | None = None) -> dict:
     p = Path(config_path or CONFIG_PATH)
     if not p.is_file():
         raise SystemExit("missing config file: %s" % p)
-    text = p.read_text(encoding="utf-8")
+    return parse_config_identity_text(p.read_text(encoding="utf-8"), source=str(p))
 
+
+def parse_config_identity_text(text: str, source: str = "config") -> dict:
+    """Parse the three identity fields from config.lua text (file or git blob)."""
     def str_field(name: str) -> str:
         m = re.search(r'^Config\.' + re.escape(name) + r'\s*=\s*"([^"]*)"', text, re.M)
         if not m or not m.group(1).strip():
-            raise SystemExit("Config.%s missing or empty in %s" % (name, p))
+            raise SystemExit("Config.%s missing or empty in %s" % (name, source))
         return m.group(1).strip()
 
     m_seq = re.search(r'^Config\.APP_SEQ\s*=\s*(\d+)\s*$', text, re.M)
     if not m_seq:
-        raise SystemExit("Config.APP_SEQ missing or not an integer in %s" % p)
+        raise SystemExit("Config.APP_SEQ missing or not an integer in %s" % source)
     return {"version": str_field("APP_VERSION"), "label": str_field("APP_BUILD"),
             "seq": int(m_seq.group(1))}
 
@@ -434,16 +437,21 @@ def next_flight(taken, now: datetime | None = None) -> str:
     raise SystemExit("26 flights today — the tern needs a rest")
 
 
-def read_cuts(path: Path | str | None = None) -> list[str]:
-    p = Path(path) if path is not None else CUTS_PATH
-    if not p.is_file():
-        return []
+def parse_cuts_text(text: str) -> list[str]:
+    """Cut versions from cuts.txt text: one per line, # comments/blank ignored."""
     out = []
-    for raw in p.read_text(encoding="utf-8").splitlines():
+    for raw in text.splitlines():
         s = raw.split("#", 1)[0].strip()
         if s:
             out.append(s)
     return out
+
+
+def read_cuts(path: Path | str | None = None) -> list[str]:
+    p = Path(path) if path is not None else CUTS_PATH
+    if not p.is_file():
+        return []
+    return parse_cuts_text(p.read_text(encoding="utf-8"))
 
 
 def write_cuts(versions, path: Path | str | None = None) -> Path:
@@ -485,6 +493,204 @@ def git_tag_versions(root: Path | str | None = None) -> list[str]:
 
 def taken_versions(root: Path | str | None = None, cuts_path: Path | str | None = None) -> set[str]:
     return set(git_tag_versions(root)) | set(read_cuts(cuts_path))
+
+
+# ------------------------------------------------ AUDIT-11 Y1 git guards ---
+# The release cut becomes a single self-contained commit, and --pre-tag
+# checks the commit that will receive v<flight> before anyone tags it.
+PRE_TAG_PATHS = ("src/config.lua", "release/cuts.txt", "release/tern-update.json")
+
+
+def _git(repo: Path | str, *args, timeout: int = 30):
+    """Run git in repo; return CompletedProcess or None when git is unavailable."""
+    try:
+        return subprocess.run(["git", "-C", str(repo), *[str(a) for a in args]],
+                              capture_output=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def _git_text(proc) -> str:
+    if proc is None:
+        return ""
+    return proc.stdout.decode("utf-8", "replace") if isinstance(proc.stdout, bytes) else str(proc.stdout)
+
+
+def _git_err(proc) -> str:
+    if proc is None:
+        return "git unavailable"
+    raw = proc.stderr if proc.stderr else proc.stdout
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8", "replace")
+    return str(raw or "").strip()
+
+
+def git_worktree_root(root: Path | str | None = None) -> Path | None:
+    """Return root only when it is itself the top of a git worktree.
+
+    Temp copies under tests/.tmp see the enclosing tern-tv repo as their git
+    toplevel; those must skip the git guard/auto-commit (AUDIT-11 Y1).
+    """
+    repo = Path(root) if root is not None else ROOT
+    proc = _git(repo, "rev-parse", "--show-toplevel")
+    if proc is None or proc.returncode != 0:
+        return None
+    top = _git_text(proc).strip()
+    if not top:
+        return None
+    try:
+        if os.path.normcase(str(Path(top).resolve())) != os.path.normcase(str(repo.resolve())):
+            return None
+        return repo.resolve()
+    except OSError:
+        return None
+
+
+def _git_status(root: Path, paths=()):
+    args = ["status", "--porcelain=v1", "--untracked-files=all"]
+    if paths:
+        args += ["--", *paths]
+    proc = _git(root, *args)
+    if proc is None or proc.returncode != 0:
+        return None, _git_err(proc) or "git status failed"
+    return _git_text(proc), None
+
+
+def _cut_owned_relpaths(root: Path, *, build_id: str, variant: str, out_dir: Path,
+                        update_json: bool, update_json_out, config_path: Path,
+                        cuts_path: Path) -> list[str]:
+    """The only files a git-worktree cut may auto-commit (AUDIT-11 Y1)."""
+    root = Path(root).resolve()
+    rels: list[str] = []
+    exact = {"src/config.lua", "release/cuts.txt", "release/tern-update.json"}
+    candidates = [Path(config_path), Path(cuts_path)]
+    if update_json:
+        candidates.append(Path(update_json_out) if update_json_out is not None
+                          else Path(out_dir) / UPDATE_JSON_NAME)
+    for v in variants_for(variant):
+        candidates.append(Path(out_dir) / (release_stem(build_id, v) + ".zip.sha256"))
+    for p in candidates:
+        try:
+            rp = Path(p).resolve()
+            rel = rp.relative_to(root).as_posix()
+        except (OSError, ValueError):
+            continue
+        if rel in exact:
+            if rp.is_file() and rel not in rels:
+                rels.append(rel)
+        elif (rel.startswith("release/") and rel.endswith(".zip.sha256")
+              and rp.name.startswith(build_id + "-") and rp.is_file() and rel not in rels):
+            rels.append(rel)
+    return rels
+
+
+def _commit_cut_files(root: Path, rels: list[str], *, version: str, build_id: str):
+    if not rels:
+        raise SystemExit("cut: no cut-owned files to commit; commit the cut first")
+    add = _git(root, "add", "--", *rels)
+    if add is None or add.returncode != 0:
+        raise SystemExit("cut: git add failed; commit the cut first:\n" + _git_err(add))
+    msg = "cut: %s (%s)" % (version, build_id)
+    commit = _git(root, "commit", "--only", "-m", msg, "--", *rels)
+    if commit is None or commit.returncode != 0:
+        raise SystemExit("cut: git commit failed; commit the cut first:\n" + _git_err(commit))
+    status, err = _git_status(root, ("src/config.lua", "release/"))
+    if err is not None or (status and status.strip()):
+        raise SystemExit("cut: cut files are not clean after commit; commit the cut first:\n"
+                         + (status if status else "") + (err or ""))
+    sha = _git_text(_git(root, "rev-parse", "--short", "HEAD")).strip()
+    print("cut committed %s: %s" % (sha or "?", msg))
+
+
+def pre_tag_check(ref: str = "HEAD", root: Path | str | None = None) -> int:
+    """Validate that REF (default HEAD) is safe to tag as v<last cut>."""
+    repo = Path(root) if root is not None else ROOT
+
+    def fail(msg: str) -> int:
+        print("PRE-TAG FAILED: " + msg)
+        return 1
+
+    root_res = git_worktree_root(repo)
+    if root_res is None:
+        return fail("not the root of a git worktree: %s" % repo)
+    ref = (ref or "HEAD").strip() or "HEAD"
+    proc = _git(root_res, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
+    if proc is None:
+        return fail("git unavailable")
+    if proc.returncode != 0:
+        return fail("unknown ref %r" % ref)
+    sha = _git_text(proc).strip()
+    if not sha:
+        return fail("cannot resolve %r to a commit" % ref)
+
+    status, err = _git_status(root_res, PRE_TAG_PATHS)
+    if err is not None:
+        return fail(err)
+    if status and status.strip():
+        return fail("uncommitted changes in cut-owned files; commit them first:\n" + status.rstrip())
+
+    texts: dict[str, str] = {}
+    for rel in PRE_TAG_PATHS:
+        p = _git(root_res, "show", "%s:%s" % (sha, rel))
+        if p is None or p.returncode != 0:
+            return fail("missing %s in %s (%s)" % (rel, sha[:12], _git_err(p)))
+        try:
+            texts[rel] = p.stdout.decode("utf-8")
+        except UnicodeDecodeError:
+            return fail("%s in %s is not valid UTF-8" % (rel, sha[:12]))
+
+    cuts = parse_cuts_text(texts["release/cuts.txt"])
+    if not cuts:
+        return fail("release/cuts.txt has no cuts in %s" % sha[:12])
+    last = cuts[-1]
+    try:
+        want_seq = flight_seq(last)
+    except (SystemExit, ValueError) as e:
+        return fail("last cut %r is not a valid flight: %s" % (last, e))
+
+    try:
+        ident = parse_config_identity_text(texts["src/config.lua"],
+                                           source="%s:src/config.lua" % sha[:12])
+    except SystemExit as e:
+        return fail(str(e))
+    if ident["version"] != last:
+        return fail("Config.APP_VERSION %r != last cut %r" % (ident["version"], last))
+    if ident["label"] != last:
+        return fail("Config.APP_BUILD %r != last cut %r" % (ident["label"], last))
+    if ident["seq"] != want_seq:
+        return fail("Config.APP_SEQ %r != flight_seq(%s) = %d" % (ident["seq"], last, want_seq))
+
+    try:
+        info = json.loads(texts["release/tern-update.json"])
+    except ValueError as e:
+        return fail("release/tern-update.json is not valid JSON: %s" % e)
+    if not isinstance(info, dict):
+        return fail("release/tern-update.json is not a JSON object")
+    if info.get("version") != last:
+        return fail("tern-update.json version %r != last cut %r" % (info.get("version"), last))
+    if info.get("seq") != want_seq:
+        return fail("tern-update.json seq %r != flight_seq(%s) = %d" % (info.get("seq"), last, want_seq))
+    # Optional consistency checks when the standard fields are present.
+    if "build" in info and info.get("build") != "%s-%s" % (FLIGHT_BUILD_PREFIX, last):
+        return fail("tern-update.json build %r != %r" % (info.get("build"),
+                                                        "%s-%s" % (FLIGHT_BUILD_PREFIX, last)))
+    if "label" in info and info.get("label") != last:
+        return fail("tern-update.json label %r != last cut %r" % (info.get("label"), last))
+
+    tag = "v" + last
+    tag_proc = _git(root_res, "rev-parse", "--verify", "--quiet", "refs/tags/%s^{commit}" % tag)
+    at_same = False
+    if tag_proc is not None and tag_proc.returncode == 0:
+        tag_sha = _git_text(tag_proc).strip()
+        if tag_sha != sha:
+            return fail("tag %s already exists at %s, not at target %s; refusing to move/reuse it" % (
+                tag, tag_sha[:12], sha[:12]))
+        at_same = True
+    print("PRE-TAG OK: %s seq %d at %s%s" % (
+        last, want_seq, sha[:12], " (tag already at target)" if at_same else ""))
+    return 0
+
+
 
 
 def latest_published_seq(tags=None, exclude_version: str | None = None) -> int:
@@ -849,20 +1055,76 @@ def cut_release(out_dir: Path | str | None = None, *, variant: str = DEFAULT_VAR
                 notes_zh=None, min_seq=None, published=None, commit=None, now=None,
                 cuts_path: Path | str | None = None, config_path: Path | str | None = None,
                 root: Path | str | None = None) -> int:
-    """VERSIONING.md §7: pick the next flight, record it, write config, build."""
-    version = next_flight(taken_versions(root=root, cuts_path=cuts_path), now=now)
+    """VERSIONING.md §7: pick the next flight, record it, write config, build.
+
+    AUDIT-11 Y1: in a real git worktree --cut is atomic.  The tree must be clean
+    before the cut; after a successful build the cut-owned files are committed
+    automatically and checked clean.  Temp copies whose git toplevel is not
+    their root (tests/.tmp) intentionally skip both the guard and auto-commit.
+    --cut --dry-run keeps its read-only, no-git behaviour.
+    """
+    base_root = Path(root) if root is not None else ROOT
+    git_root = None
+    if not dry_run:
+        git_root = git_worktree_root(base_root)
+        if git_root is not None:
+            dirty, err = _git_status(git_root)
+            if err is not None:
+                raise SystemExit("cut refused: " + err)
+            if dirty and dirty.strip():
+                raise SystemExit("cut refused: working tree is not clean; commit or stash changes before --cut:\n"
+                                 + dirty.rstrip())
+    version = next_flight(taken_versions(root=base_root, cuts_path=cuts_path), now=now)
     build_id = "%s-%s" % (FLIGHT_BUILD_PREFIX, version)
     seq = flight_seq(version)
     if dry_run:
         print("DRY-RUN cut: version %s" % version)
         print("DRY-RUN cut: build id %s (seq %d)" % (build_id, seq))
         return 0
-    append_cut(version, cuts_path if cuts_path is not None else CUTS_PATH)
-    write_config_identity(version, seq, config_path if config_path is not None else CONFIG_PATH)
+    cfg_path = Path(config_path) if config_path is not None else CONFIG_PATH
+    cp_path = Path(cuts_path) if cuts_path is not None else CUTS_PATH
+    out_path = Path(out_dir) if out_dir is not None else OUT_DIR
+    if git_root is not None:
+        # The auto-commit scope is fixed (AUDIT-11 Y1): standard identity files
+        # and release/*.sha256 sidecars, with the update JSON at its canonical
+        # release/tern-update.json path.  Refuse non-standard layouts rather
+        # than leave uncommitted cut outputs behind.
+        if cfg_path.resolve() != (git_root / "src" / "config.lua").resolve() or \
+                cp_path.resolve() != (git_root / "release" / "cuts.txt").resolve():
+            raise SystemExit("cut: in a git worktree, --cut requires the standard "
+                             "src/config.lua and release/cuts.txt paths")
+        if out_path.resolve() != (git_root / "release").resolve():
+            raise SystemExit("cut: in a git worktree, --cut must write into release/ "
+                             "(the auto-committed sidecar directory)")
+        if update_json:
+            uj = Path(update_json_out) if update_json_out is not None else out_path / UPDATE_JSON_NAME
+            if uj.resolve() != (git_root / "release" / UPDATE_JSON_NAME).resolve():
+                raise SystemExit("cut: in a git worktree, --update-json must write "
+                                 "release/tern-update.json")
+    append_cut(version, cp_path)
+    write_config_identity(version, seq, cfg_path)
     print("cut: version %s seq %d build id %s" % (version, seq, build_id))
-    return build_release(build_id, out_dir if out_dir is not None else OUT_DIR,
-                         variant=variant, update_json=update_json, update_json_out=update_json_out,
-                         notes_zh=notes_zh, min_seq=min_seq, published=published, commit=commit)
+    try:
+        rc = build_release(build_id, out_path,
+                           variant=variant, update_json=update_json, update_json_out=update_json_out,
+                           notes_zh=notes_zh, min_seq=min_seq, published=published, commit=commit)
+    except BaseException:
+        if git_root is not None:
+            print("cut: build failed after recording %s; cut files are left uncommitted "
+                  "(the version stays consumed) — commit the cut first or fix and retry" % version)
+        raise
+    if rc != 0:
+        return rc
+    if git_root is not None:
+        rels = _cut_owned_relpaths(git_root, build_id=build_id, variant=variant,
+                                   out_dir=out_path, update_json=update_json,
+                                   update_json_out=update_json_out, config_path=cfg_path,
+                                   cuts_path=cp_path)
+        _commit_cut_files(git_root, rels, version=version, build_id=build_id)
+        if not update_json:
+            print("cut: note — no --update-json written; --pre-tag requires release/tern-update.json "
+                  "to match this cut")
+    return rc
 
 
 def verify_release(zip_path: Path | str, *, config=_AUTO_CONFIG, check_config: bool | None = None,
@@ -1386,9 +1648,16 @@ def parse_args(argv=None):
                    help="require --verify-update-json to match the current src/config.lua")
     p.add_argument("--allow-published", action="store_true",
                    help="re-verify an already tagged/published flight release (skip tag duplicate and exclude its own tag)")
+    p.add_argument("--pre-tag", nargs="?", const="HEAD", default=None, metavar="REF",
+                   help="AUDIT-11 Y1: validate REF (default HEAD) before tagging: Config/cuts/"
+                        "tern-update.json agree with the last cut, no uncommitted cut files, "
+                        "and v<version> does not point at another commit")
     args = p.parse_args(argv)
     if args.build_id and args.build_id_opt:
         p.error("give BUILD_ID either positionally or with --build-id, not both")
+    if args.pre_tag is not None:
+        if (args.cut or args.verify or args.verify_update_json or args.build_id or args.build_id_opt):
+            p.error("--pre-tag cannot be combined with build/cut/verify options")
     if args.cut:
         if args.build_id or args.build_id_opt:
             p.error("--cut chooses the version and build id; do not pass BUILD_ID/--build-id")
@@ -1402,6 +1671,8 @@ def parse_args(argv=None):
 def main(argv=None) -> int:
     args = parse_args(argv)
     out_dir = Path(args.out_dir) if args.out_dir else None
+    if args.pre_tag is not None:
+        return pre_tag_check(args.pre_tag)
     if args.cut:
         return cut_release(out_dir, variant=args.variant, dry_run=args.dry_run,
                            update_json=args.update_json, update_json_out=args.update_json_out,

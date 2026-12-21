@@ -243,35 +243,45 @@ class TestAudit10X1BindingAndImmediatePaths(_RadioBase):
         self.assertEqual(self.bright(bl), '204')
         h.cleanup()
 
-    def test_radio_listen_only_presses_are_immediate_noops_with_no_timer(self):
-        h, bl = self._radio(settings={'listen_only': '1'})
-        play(h)
+    def test_radio_listen_only_start_is_immediate_previous_and_dark_wake_unchanged(self):
+        # AUDIT-11 Y3: START in radio+listen-only is immediate 上一台 (TV-like);
+        # the dark first press is still any-key wake only; peek START switches,
+        # stays in the listen-only peek (no radioDark/screen-off, no 0.35 s timer).
+        h, bl = self._radio(playlist=MULTI_RADIO, source='radio-multi.m3u', settings={'listen_only': '1'})
+        play(h)  # 电台一, listen-only warning pending
+        h.press('DOWN'); h.advance(0.5); h.finish_load(); h.advance(0.2)  # 电台二, prevPlay=电台一
+        second = self._key(h)
+        self.assertEqual(second, '电台二')
         s = self._state(h)
         self.assertTrue(s['listenPending']); self.assertFalse(s['radioDark'])
-        seq = s['listenSeq']
-        h.press('START')
+        h.press('START'); h.advance(0.2); h.finish_load(); h.advance(0.2)
         s = self._state(h)
-        self.assertFalse(s['tapPending'], 'listen-only START must be immediate, not a deferred tap')
+        self.assertEqual(self._key(h), '电台一', 'Y3: listen-only pending START = previous immediately')
+        self.assertFalse(s['tapPending'], 'listen-only START must be immediate, not a deferred double-tap press')
         self.assertTrue(s['listenPending']); self.assertFalse(s['radioDark'])
-        self.assertEqual(s['listenSeq'], seq)
         self.assertEqual(self.bright(bl), '204')
         self.assertIn(LISTEN_WARN, _texts(h)); self.assertNotIn(RADIO_WARN, _texts(h))
-        h.advance(0.4)
-        self.assertTrue(self._state(h)['listenPending'])
-        h.advance(2.7)  # warning started at play -> dark
+        h.advance(3.1)  # warning started at play -> dark
         s = self._state(h)
         self.assertTrue(s['listenDark']); self.assertFalse(s['radioDark'])
         self.assertEqual(self.bright(bl), '0')
-        h.press('START')  # dark any-key wake is immediate and starts no timer
+        # Dark: first START only wakes the look; up is not a deferred previous tap.
+        h.press('START')
         s = self._state(h)
-        self.assertTrue(s['listenPeek']); self.assertFalse(s['tapPending'])
+        self.assertTrue(s['listenPeek'] and not s['listenDark']); self.assertFalse(s['tapPending'])
         self.assertEqual(self.bright(bl), '61')
+        self.assertEqual(self._key(h), '电台一', 'dark first press must not also switch station')
         h.advance(0.4)
         self.assertTrue(self._state(h)['listenPeek'])
-        h.press('START')  # peek press is consumed (no re-dark, no timer)
+        self.assertEqual(self._key(h), '电台一')
+        # Peek: START = immediate previous; listen-only peek stays, no warning/radioDark.
+        h.press('START'); h.advance(0.2); h.finish_load(); h.advance(0.2)
         s = self._state(h)
-        self.assertTrue(s['listenPeek']); self.assertFalse(s['tapPending'])
+        self.assertEqual(self._key(h), second, 'Y3: START during listen-only peek = previous immediately')
+        self.assertTrue(s['listenPeek'] and not s['listenDark'], 'listen-only peek persists after START')
+        self.assertFalse(s['tapPending']); self.assertFalse(s['radioDark'])
         self.assertEqual(self.bright(bl), '61')
+        self.assertNotIn(RADIO_WARN, _texts(h))
         h.press('B'); h.advance(0.2)
         self.assertEqual(self.bright(bl), '204')
         h.cleanup()
@@ -673,10 +683,10 @@ class TestAudit10X4Polish(_RadioBase):
                     row = [l for l in ass_lines(h.screen) if l.get('text') == label]
                     self.assertTrue(row, '%s: missing row %r' % (theme, label))
                     self.assertLess(row[0]['pos'][1], cy, '%s: chord must be below %r' % (theme, label))
-                self.assertEqual(stats_box_height(h, x=24), 176, 'card height stays 176 without sleep')
+                self.assertEqual(stats_box_height(h, x=24), 186, 'AUDIT-11 Y2: card height is 186 without sleep')
                 self.assertIn('L2/R2音量', compact(text), 'radio bottom hint stays L2/R2 音量')
                 h.cleanup()
-                # With a sleep timer the card keeps h=214 and places sleep below the chord.
+                # With a sleep timer the card is h=224 and places sleep below the chord.
                 h, bl = self._radio(theme=theme, settings={'sleep_timer': '2'})
                 play(h); h.press('SELECT')
                 text = _texts(h)
@@ -686,8 +696,8 @@ class TestAudit10X4Polish(_RadioBase):
                 self.assertTrue(chord and sleep, '%s: sleep + chord lines missing' % theme)
                 self.assertEqual(len(sleep), 1, 'only the info-card sleep line: %r' % (sleep,))
                 self.assertGreater(sleep[0]['pos'][1], chord[0]['pos'][1], '%s: sleep row must be below mute chord' % theme)
-                self.assertLessEqual(sleep[0]['pos'][1], 694, '%s: sleep row must fit inside the 214 px card' % theme)
-                self.assertEqual(stats_box_height(h, x=24), 214)
+                self.assertLessEqual(sleep[0]['pos'][1], 694, '%s: sleep row must fit inside the 224 px card' % theme)
+                self.assertEqual(stats_box_height(h, x=24), 224)
                 covering = [s for s in ass_items(h.screen) if s.get('shape') and int(s['x0']) == 24 and int(s['y1']) > 704]
                 self.assertFalse(covering, 'info card must not overlap the hint panel')
                 h.cleanup()
@@ -714,7 +724,8 @@ class TestAudit10Static(unittest.TestCase):
         self.assertIn('function() Power.start_key_event({ event = "press" }, key_handler) end', tv)
         self.assertIn('if k == "q" then mp.add_forced_key_binding("q", "tern_q"', tv)
         self.assertIn('if state.radioMode and state.radioDark then Power.radio_screen_off(); return true end', tv)
-        self.assertIn('if state.radioMode and settings.listen_only then return true end', tv)
+        self.assertNotIn('state.radioMode and settings.listen_only', tv, 'AUDIT-11 Y3 removed the radio listen-only START no-op guard')
+        self.assertIn('if k == "q" then if state.radioMode and state.radioDark then Power.radio_screen_off(); return true end; play_previous(); return true end', tv)
         self.assertIn('radioDark = false, startHold = nil,', tv)
         ov = (SRC / 'overlays.lua').read_text(encoding='utf-8')
         self.assertNotIn('items[#items + 1] = { "START", "熄屏" }', ov)
