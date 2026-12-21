@@ -38,7 +38,7 @@
 
 ## Tests / counts (26.12.21b)
 
-- **Full suite: 921 OK / 30 skipped** — previous 890 + new `test_audit11_regressions.py` 9 + independent `test_audit11_acceptance.py` 6 + `test_audit11_tooling.py` 16; existing audit9/10/radio tests retained.
+- **Full suite: 922 OK / 30 skipped** — previous 890 + new `test_audit11_regressions.py` 9 + independent `test_audit11_acceptance.py` 6 + `test_audit11_tooling.py` 16; existing audit9/10/radio tests retained.
 - **SPDX local 125** covered files (tool OK; tracked clean **103 after commit**; includes 22 untracked `github-build/` scripts); **22 application modules**; `src/tv.lua` **2,400 lines**; **glyphs 979/979/6584** (unchanged this flight); no new third-party component, licence text, hardware bundle or source archive.
 
 ## Device validation — PENDING (Task-177; no 26.12.21b PASS claimed)

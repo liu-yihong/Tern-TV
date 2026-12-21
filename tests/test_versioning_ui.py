@@ -28,9 +28,9 @@ from test_selfupdate_lua import (  # noqa: E402
     start_check, su,
 )
 
-CUR_VERSION = "26.12.21"
-CUR_ID = "tern-tv-26.12.21"
-CUR_SEQ = 26122101
+CUR_VERSION = "26.12.21b"
+CUR_ID = "tern-tv-26.12.21b"
+CUR_SEQ = 26122102
 CUR_COMMIT = "abc1234"
 
 
@@ -111,7 +111,7 @@ end)()
         self.assertEqual(meta["seq"], CUR_SEQ)
         self.assertEqual(meta["build_id"], CUR_ID)
         self.assertEqual(meta["version"], CUR_VERSION)
-        self.assertEqual(str(h.eval("require('util').display_version(require('config'))")), "26.12.21+dev")
+        self.assertEqual(str(h.eval("require('util').display_version(require('config'))")), "26.12.21b+dev")
         h.cleanup()
 
         # Matching synthetic release VERSION -> release, no +dev.
@@ -121,7 +121,7 @@ end)()
         self.assertEqual(meta["seq"], CUR_SEQ)
         self.assertEqual(meta["build_id"], CUR_ID)
         self.assertEqual(meta["commit"], CUR_COMMIT)
-        self.assertEqual(str(h.eval("require('util').display_version(require('config'))")), "26.12.21")
+        self.assertEqual(str(h.eval("require('util').display_version(require('config'))")), "26.12.21b")
         h.cleanup()
 
         # Hand-copied src mismatch: VERSION says another version/build/seq -> dev.
@@ -137,7 +137,7 @@ end)()
                 h = boot_theme_files(self, "modern", files)
                 dev = bool(h.eval("require('util').is_dev_build(require('config'))"))
                 self.assertTrue(dev, "mismatched VERSION must be a dev build: %r" % raw)
-                self.assertEqual(str(h.eval("require('util').display_version(require('config'))")), "26.12.21+dev")
+                self.assertEqual(str(h.eval("require('util').display_version(require('config'))")), "26.12.21b+dev")
                 h.cleanup()
 
         # Old 4-digit version stays non-dev and keeps the old label (rollback).
@@ -164,12 +164,12 @@ class TestAboutVersionRows(AuditTestCase):
                 h = boot_theme_files(self, theme)
                 open_about(h)
                 text = plain(h.screen) if theme == "modern" else "\n".join(bitmap_texts(h))
-                self.assertIn("Tern TV 26.12.21+dev · 完整版", text)
-                self.assertIn("版本日期 2026-12-21 · 开发版 · 尚未发布", text)
-                self.assertIn("程序: base · 26.12.21+dev", text)
+                self.assertIn("Tern TV 26.12.21b+dev · 完整版", text)
+                self.assertIn("版本日期 2026-12-21 · 当天第 2 版 · 开发版 · 尚未发布", text)
+                self.assertIn("程序: base · 26.12.21b+dev", text)
                 self.assertNotIn("发布于", text, "a dev build is not published")
                 self.assertNotIn("(uiux", text)
-                self.assertNotIn("(26.12.21)", text)
+                self.assertNotIn("(26.12.21b)", text)
                 h.cleanup()
 
     def test_about_release_rows_modern_and_retro_license(self):
@@ -178,20 +178,20 @@ class TestAboutVersionRows(AuditTestCase):
                 h = boot_release(self, theme)
                 open_about(h)
                 text = plain(h.screen) if theme == "modern" else "\n".join(bitmap_texts(h))
-                self.assertIn("Tern TV 26.12.21 · 完整版", text)
-                self.assertIn("发布于 2026-12-21", text)
+                self.assertIn("Tern TV 26.12.21b · 完整版", text)
+                self.assertIn("发布于 2026-12-21 · 当天第 2 版", text)
                 self.assertNotIn("当天第 1 版", text)
-                self.assertIn("程序: base · 26.12.21", text)
+                self.assertIn("程序: base · 26.12.21b", text)
                 self.assertNotIn("+dev", text, "matching release VERSION must not add +dev")
                 self.assertNotIn("开发版", text)
                 self.assertNotIn("尚未发布", text)
-                self.assertNotIn("(26.12.21)", text)
+                self.assertNotIn("(26.12.21b)", text)
                 self.assertNotIn("(uiux", text)
                 # License tab uses the same flight header (version only).
                 h.press("R1"); h.press("R1")
                 ltext = plain(h.screen) if theme == "modern" else "\n".join(bitmap_texts(h))
-                self.assertIn("Tern TV 26.12.21 · 完整版", ltext)
-                self.assertNotIn("Tern TV 26.12.21 (26.12.21)", ltext)
+                self.assertIn("Tern TV 26.12.21b · 完整版", ltext)
+                self.assertNotIn("Tern TV 26.12.21b (26.12.21b)", ltext)
                 h.cleanup()
 
     def _overview_labels(self, h, version, seq, info_version=None, config_version=None):
@@ -267,7 +267,7 @@ end)()
         h.cleanup()
 
     def test_about_current_first_flight_26_12_21_keeps_first_flight_format(self):
-        # 26.12.21 is the first flight of the new date: no 当天第 N 版 suffix.
+        # Old 26.12.21 is the first flight of the date: no 当天第 N 版 suffix.
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
         out = self._overview_labels(h, "26.12.21", 26122101)
         self.assertFalse(out["dev"])
@@ -278,6 +278,18 @@ end)()
         self.assertNotIn("当天第", joined)
         self.assertIn("程序: base · 26.12.21", joined)
         self.assertEqual(out["license"], "Tern TV 26.12.21 · 完整版")
+        h.cleanup()
+
+    def test_about_current_second_flight_26_12_21b_keeps_second_flight_format(self):
+        # Current 26.12.21b is the second flight of the same date.
+        h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
+        out = self._overview_labels(h, "26.12.21b", 26122102)
+        self.assertFalse(out["dev"])
+        joined = "\n".join(out["labels"])
+        self.assertIn("Tern TV 26.12.21b · 完整版", joined)
+        self.assertIn("发布于 2026-12-21 · 当天第 2 版", joined)
+        self.assertIn("程序: base · 26.12.21b", joined)
+        self.assertEqual(out["license"], "Tern TV 26.12.21b · 完整版")
         h.cleanup()
 
     def test_about_previous_flight_26_12_20b_keeps_second_flight_format(self):
@@ -293,27 +305,26 @@ end)()
         h.cleanup()
 
     def test_about_hand_copied_src_mismatch_is_dev(self):
-        # VERSION from the previous flight while config says 26.12.21 = hand-copied src.
-        h = boot_theme_files(self, "modern", {"VERSION": release_version("26.12.20c", 26122003)})
+        # VERSION from the previous flight while config says 26.12.21b = hand-copied src.
+        h = boot_theme_files(self, "modern", {"VERSION": release_version("26.12.21", 26122101)})
         open_about(h)
         text = plain(h.screen)
-        self.assertIn("Tern TV 26.12.21+dev · 完整版", text)
-        self.assertIn("版本日期 2026-12-21 · 开发版 · 尚未发布", text)
-        self.assertNotIn("当天第 3 版", text, "dev shows the config version, not the stale VERSION's flight")
-        self.assertNotIn("当天第", text)
+        self.assertIn("Tern TV 26.12.21b+dev · 完整版", text)
+        self.assertIn("版本日期 2026-12-21 · 当天第 2 版 · 开发版 · 尚未发布", text)
+        self.assertNotIn("当天第 1 版", text, "dev shows the config version, not the stale VERSION's flight")
         self.assertNotIn("发布于", text)
         h.cleanup()
 
     def test_diagnostics_keep_version_seq_build_id_and_commit(self):
         h = boot_release(self, "modern")
         d = h.eval("require('about').diagnostics_text(require('testapi').get())")
-        self.assertIn("版本详情: 26.12.21 · seq 26122101 · 构建 tern-tv-26.12.21 · commit abc1234", d)
-        self.assertIn("程序: base · 26.12.21", d)
-        self.assertNotIn("版本详情: 26.12.21+dev", d)
+        self.assertIn("版本详情: 26.12.21b · seq 26122102 · 构建 tern-tv-26.12.21b · commit abc1234", d)
+        self.assertIn("程序: base · 26.12.21b", d)
+        self.assertNotIn("版本详情: 26.12.21b+dev", d)
         h.cleanup()
         h = boot_theme_files(self, "modern")
         d = h.eval("require('about').diagnostics_text(require('testapi').get())")
-        self.assertIn("版本详情: 26.12.21+dev · seq 26122101 · 构建 tern-tv-26.12.21", d)
+        self.assertIn("版本详情: 26.12.21b+dev · seq 26122102 · 构建 tern-tv-26.12.21b", d)
         self.assertIn("开发版", d)
         self.assertNotIn("commit abc1234", d)
         h.cleanup()
@@ -324,18 +335,18 @@ class TestSelfUpdateVersionDisplay(AuditTestCase):
         h = boot_release(self, "modern")
         start_check(h, manual=True)
         self.assertTrue(complete_check(h, make_info(h, seq=app_seq(h))))
-        self.assertEqual(su(h)["msg"], "已是最新版本 · 26.12.21")
-        self.assertEqual(check_value(h), "已是最新 · 26.12.21")
-        self.assertEqual(h.eval("require('testapi').get().state.toast"), "已是最新版本 · 26.12.21")
+        self.assertEqual(su(h)["msg"], "已是最新版本 · 26.12.21b")
+        self.assertEqual(check_value(h), "已是最新 · 26.12.21b")
+        self.assertEqual(h.eval("require('testapi').get().state.toast"), "已是最新版本 · 26.12.21b")
         self.assertNotIn("+dev", su(h)["msg"])
         h.cleanup()
 
         h = boot_theme_files(self, "modern")
         start_check(h, manual=True)
         self.assertTrue(complete_check(h, make_info(h, seq=app_seq(h))))
-        self.assertEqual(su(h)["msg"], "已是最新版本 · 26.12.21+dev")
-        self.assertEqual(check_value(h), "已是最新 · 26.12.21+dev")
-        self.assertNotIn("(26.12.21)", su(h)["msg"])
+        self.assertEqual(su(h)["msg"], "已是最新版本 · 26.12.21b+dev")
+        self.assertEqual(check_value(h), "已是最新 · 26.12.21b+dev")
+        self.assertNotIn("(26.12.21b)", su(h)["msg"])
         h.cleanup()
 
     def test_available_dialog_and_about_hint_show_target_version_only(self):
@@ -345,17 +356,17 @@ class TestSelfUpdateVersionDisplay(AuditTestCase):
         self.assertTrue(complete_check(h, make_info(h)))
         s = su(h)
         self.assertEqual(s["phase"], "available")
-        self.assertEqual(s["title"], "新版本 26.12.21b")
-        self.assertEqual(s["msg"], "新版本 26.12.21b · 下载 3.6 MB")
-        self.assertEqual(check_value(h), "有新版本 26.12.21b")
+        self.assertEqual(s["title"], "新版本 26.12.21c")
+        self.assertEqual(s["msg"], "新版本 26.12.21c · 下载 3.6 MB")
+        self.assertEqual(check_value(h), "有新版本 26.12.21c")
         text = plain(h.screen)
-        self.assertIn("新版本 26.12.21b", text)
+        self.assertIn("新版本 26.12.21c", text)
         self.assertNotIn("uiux", text)
-        self.assertNotIn("(26.12.21b)", text)
+        self.assertNotIn("(26.12.21c)", text)
         self.assertNotIn(NEW_BUILD, text, "build id stays internal; dialog shows the version only")
         h.press("A")  # 稍后 closes the dialog, About shows the available hint
         text = plain(h.screen)
-        self.assertIn("有新版本 26.12.21b · 按 A 查看", text)
+        self.assertIn("有新版本 26.12.21c · 按 A 查看", text)
         self.assertNotIn(NEW_BUILD, text)
         h.cleanup()
 
@@ -366,14 +377,14 @@ class TestSelfUpdateVersionDisplay(AuditTestCase):
         h.write_home(".selfupdate/update.json", json.dumps(info, ensure_ascii=False))
         self.assertTrue(bool(h.eval("require('testapi').get().SelfUpdate.show_whats_new()")))
         s = su(h)
-        self.assertEqual(s["title"], "更新内容 · 26.12.21")
-        self.assertIn("更新内容 · 26.12.21", plain(h.screen))
-        self.assertNotIn("(26.12.21)", s["title"])
+        self.assertEqual(s["title"], "更新内容 · 26.12.21b")
+        self.assertIn("更新内容 · 26.12.21b", plain(h.screen))
+        self.assertNotIn("(26.12.21b)", s["title"])
         self.assertNotIn("+dev", s["title"])
         h.cleanup()
 
     def test_after_update_title_and_plain_toast_use_release_version(self):
-        # With notes: dialog title 已更新到 Tern TV 26.12.21 (no build suffix).
+        # With notes: dialog title 已更新到 Tern TV 26.12.21b (no build suffix).
         h0 = self.boot(DEFAULT_PLAYLIST, settings=FAST)
         info = make_info(h0, build=CUR_ID, label=CUR_VERSION, version=CUR_VERSION,
                          seq=app_seq(h0), notes_zh=["第一行", "第二行"])
@@ -385,11 +396,11 @@ class TestSelfUpdateVersionDisplay(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files=files)
         s = su(h)
         self.assertTrue(s["dialog"])
-        self.assertEqual(s["title"], "已更新到 Tern TV 26.12.21")
-        self.assertIn("已更新到 Tern TV 26.12.21", plain(h.screen))
-        self.assertNotIn("(26.12.21)", s["title"])
+        self.assertEqual(s["title"], "已更新到 Tern TV 26.12.21b")
+        self.assertIn("已更新到 Tern TV 26.12.21b", plain(h.screen))
+        self.assertNotIn("(26.12.21b)", s["title"])
         self.assertNotIn("+dev", s["title"])
-        self.assertIn("started updated build 26.12.21", h.logs)
+        self.assertIn("started updated build 26.12.21b", h.logs)
         h.cleanup()
 
         # Without notes: existing resume still toasts and plays, with the new title.
@@ -398,36 +409,36 @@ class TestSelfUpdateVersionDisplay(AuditTestCase):
                  "app/trial": CUR_ID + "\n1\n"}
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files=files)
         self.assertEqual(h.last_load, "http://example.test/live/cctv2.m3u8")
-        self.assertEqual(h.eval("require('testapi').get().state.playMsg"), "已更新到 Tern TV 26.12.21")
-        self.assertIn("started updated build 26.12.21", h.logs)
-        self.assertNotIn("(26.12.21)", h.eval("require('testapi').get().state.playMsg"))
+        self.assertEqual(h.eval("require('testapi').get().state.playMsg"), "已更新到 Tern TV 26.12.21b")
+        self.assertIn("started updated build 26.12.21b", h.logs)
+        self.assertNotIn("(26.12.21b)", h.eval("require('testapi').get().state.playMsg"))
         h.cleanup()
 
     def test_rollback_to_new_flight_target_and_old_target_style(self):
         older_new = {
-            # Previous flight 26.12.20c is the rollback target from current 26.12.21.
-            "app/a/VERSION": release_version("26.12.20c", 26122003, commit="old1234"),
+            # Previous flight 26.12.21 is the rollback target from current 26.12.21b.
+            "app/a/VERSION": release_version("26.12.21", 26122101, commit="old1234"),
             "app/a/run.sh": "#!/bin/bash\n",
             "app/a/src/tv.lua": "--\n",
         }
         h = boot_release(self, "modern", extra=older_new)
-        self.assertEqual(str(h.eval("require('testapi').get().SelfUpdate.older_copy()")), "26.12.20c")
+        self.assertEqual(str(h.eval("require('testapi').get().SelfUpdate.older_copy()")), "26.12.21")
         rows = lua_to_py(test_api(h).SettingsKit.rows("maint"))
-        self.assertEqual(str(rows[-1]["value"]), "26.12.20c")
+        self.assertEqual(str(rows[-1]["value"]), "26.12.21")
         open_settings(h, "maint")
         h.press("DOWN", 7)
         h.press("A")
         text = plain(h.screen)
-        self.assertIn("回退到 26.12.20c？", text)
-        self.assertIn("当前版本 26.12.21 将不再自动启动。", text)
-        self.assertNotIn("(26.12.20c)", text)
+        self.assertIn("回退到 26.12.21？", text)
+        self.assertIn("当前版本 26.12.21b 将不再自动启动。", text)
         self.assertNotIn("(26.12.21)", text)
+        self.assertNotIn("(26.12.21b)", text)
         self.assertNotIn("+dev", text)
         h.press("RIGHT"); h.press("A")
         self.assertEqual(h.quit_code, 75)
         self.assertEqual(h.read_home("app/bad"), CUR_ID + "\n")
-        self.assertEqual(h.read_home("app/rolled_back_manual"), "26.12.20c\n")
-        self.assertIn("selfupdate: manual rollback from 26.12.21", h.logs)
+        self.assertEqual(h.read_home("app/rolled_back_manual"), "26.12.21\n")
+        self.assertIn("selfupdate: manual rollback from 26.12.21b", h.logs)
         h.cleanup()
 
         # Old rollback target keeps its old label, current release stays plain.
@@ -442,20 +453,20 @@ class TestSelfUpdateVersionDisplay(AuditTestCase):
         h.press("DOWN", 7); h.press("A")
         text = plain(h.screen)
         self.assertIn("回退到 uiux17？", text)
-        self.assertIn("当前版本 26.12.21 将不再自动启动。", text)
-        self.assertNotIn("当前版本 26.12.21+dev", text)
-        self.assertNotIn("回退到 26.12.21", text)
+        self.assertIn("当前版本 26.12.21b 将不再自动启动。", text)
+        self.assertNotIn("当前版本 26.12.21b+dev", text)
+        self.assertNotIn("回退到 26.12.21b", text)
         h.cleanup()
 
     def test_start_log_flight_version_only_release_and_dev(self):
         h = boot_release(self, "modern")
-        self.assertIn("Tern TV 26.12.21 start — source=", h.logs)
-        self.assertNotIn("Tern TV 26.12.21 (", h.logs)
+        self.assertIn("Tern TV 26.12.21b start — source=", h.logs)
+        self.assertNotIn("Tern TV 26.12.21b (", h.logs)
         self.assertNotIn("+dev", h.logs.split("start —")[0].splitlines()[-1])
         h.cleanup()
         h = boot_theme_files(self, "modern")
-        self.assertIn("Tern TV 26.12.21+dev start — source=", h.logs)
-        self.assertNotIn("(26.12.21)", h.logs)
+        self.assertIn("Tern TV 26.12.21b+dev start — source=", h.logs)
+        self.assertNotIn("(26.12.21b)", h.logs)
         self.assertNotIn("(uiux", h.logs)
         h.cleanup()
 
@@ -473,13 +484,13 @@ class TestBootVersionLines(AuditTestCase):
             with self.subTest(mode=label):
                 h = self._anim_boot("green", files)
                 texts = bitmap_texts(h)
-                self.assertIn("Booting Tern TV 26.12.21" + suffix, "\n".join(texts))
-                self.assertNotIn("26.12.21 (26.12.21)", "\n".join(texts))
+                self.assertIn("Booting Tern TV 26.12.21b" + suffix, "\n".join(texts))
+                self.assertNotIn("26.12.21b (26.12.21b)", "\n".join(texts))
                 h.cleanup()
                 h = self._anim_boot("dos386", files)
                 texts = bitmap_texts(h)
-                self.assertIn("TernBIOS v26.12.21" + suffix, "\n".join(texts))
-                self.assertNotIn("26.12.21 (26.12.21)", "\n".join(texts))
+                self.assertIn("TernBIOS v26.12.21b" + suffix, "\n".join(texts))
+                self.assertNotIn("26.12.21b (26.12.21b)", "\n".join(texts))
                 h.cleanup()
 
     def test_modern_simple_boot_card_shows_version_only(self):
@@ -488,15 +499,15 @@ class TestBootVersionLines(AuditTestCase):
                       home_files=release_files())
         text = plain(h.screen)
         self.assertIn("读取设置", text)
-        self.assertIn("26.12.21", text)
-        self.assertNotIn("26.12.21 (26.12.21)", text)
+        self.assertIn("26.12.21b", text)
+        self.assertNotIn("26.12.21b (26.12.21b)", text)
         self.assertNotIn("+dev", text)
         h.cleanup()
         h = self.boot(DEFAULT_PLAYLIST, settings=st, env={"TERN_SPLASH_MS": None})
         text = plain(h.screen)
         self.assertIn("读取设置", text)
-        self.assertIn("26.12.21+dev", text)
-        self.assertNotIn("26.12.21 (26.12.21)", text)
+        self.assertIn("26.12.21b+dev", text)
+        self.assertNotIn("26.12.21b (26.12.21b)", text)
         h.cleanup()
 
     def test_bootinfo_version_label_dev_release(self):
@@ -507,7 +518,7 @@ class TestBootVersionLines(AuditTestCase):
           return {label=i.version_label, dev=i.dev, seq=i.seq, bid=i.build_id,
                   commit=i.commit, version=i.version, build=i.build}
         end)()"""))
-        self.assertEqual(out["label"], "26.12.21")
+        self.assertEqual(out["label"], "26.12.21b")
         self.assertFalse(out["dev"])
         self.assertEqual(out["seq"], CUR_SEQ)
         self.assertEqual(out["bid"], CUR_ID)
@@ -521,7 +532,7 @@ class TestBootVersionLines(AuditTestCase):
           local i = B.read({Config=C}, {})
           return {label=i.version_label, dev=i.dev, seq=i.seq, bid=i.build_id}
         end)()"""))
-        self.assertEqual(out["label"], "26.12.21+dev")
+        self.assertEqual(out["label"], "26.12.21b+dev")
         self.assertTrue(out["dev"])
         self.assertEqual(out["seq"], CUR_SEQ)
         self.assertEqual(out["bid"], CUR_ID)

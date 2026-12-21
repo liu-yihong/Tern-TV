@@ -15,9 +15,9 @@ from lua_harness import DEFAULT_PLAYLIST, lua_to_py  # noqa: E402
 from test_audit import AuditTestCase, FAST, plain  # noqa: E402
 from test_selfupdate_lua import app_build, app_version, su  # noqa: E402
 
-CUR_ID = "tern-tv-26.12.21"
-CUR_VERSION = "26.12.21"
-VERSION = ("build=%s\nseq=26122101\nversion=%s\nlabel=%s\ncommit=abc1234\n" % (CUR_ID, CUR_VERSION, CUR_VERSION))
+CUR_ID = "tern-tv-26.12.21b"
+CUR_VERSION = "26.12.21b"
+VERSION = ("build=%s\nseq=26122102\nversion=%s\nlabel=%s\ncommit=abc1234\n" % (CUR_ID, CUR_VERSION, CUR_VERSION))
 NOTES = ["修复旧更新残留", "新增 What's New"]
 
 
@@ -27,7 +27,7 @@ def _update_info(notes=None, build=None, label=CUR_VERSION):
     info = {
         "schema": 1,
         "build": build or CUR_ID,
-        "seq": 26122101,
+        "seq": 26122102,
         "version": CUR_VERSION,
         "label": label,
         "published": "2026-12-20T00:00:00Z",
