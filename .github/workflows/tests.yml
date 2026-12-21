@@ -50,6 +50,14 @@ jobs:
           echo "### Off-device test failure summary" >> "$GITHUB_STEP_SUMMARY"
           grep -E '^(FAIL|ERROR):' test.log >> "$GITHUB_STEP_SUMMARY" || true
           grep -E '^(Ran |FAILED)' test.log >> "$GITHUB_STEP_SUMMARY" || true
+          # Also surface the first failures as check annotations (and a tail when
+          # the run aborted without unittest's FAILED summary).
+          if grep -qE '^FAILED' test.log; then
+            grep -E '^(FAIL|ERROR):' test.log | head -10 | while IFS= read -r line; do echo "::error title=test failure::$line"; done
+          else
+            MSG="$(tail -20 test.log | tr '\n' '|' | cut -c1-6000)"
+            echo "::error title=test crash tail::$MSG"
+          fi
 
       # The snapshots in tests/baseline/ are the pre-audit code, so this run is
       # expected to fail many tests. --expect-regressions exits 0 only when the
