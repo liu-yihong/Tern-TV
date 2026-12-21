@@ -34,7 +34,7 @@ from test_extras import open_settings  # noqa: E402
 
 TMP = HERE / ".tmp"
 LAUNCHER = HERE.parent / "deploy" / "tern-tv.sh"
-LISTEN_WARN = "只听模式 · 屏幕将在 3 秒后关闭 · B 停止"
+LISTEN_WARN = "只听模式 · 3 秒后关闭屏幕 · 任意键亮屏 · B 停止"
 SLEEP_WARN = "即将停止 · 按任意键继续"
 
 

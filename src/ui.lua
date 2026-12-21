@@ -113,9 +113,11 @@ function U.list(out, x, y, w, pitch, show, items, focus, top, opt)
   return top
 end
 -- hints = { { "A", "播放" }, ... }; drops from the end until the row fits
-function U.hints(out, x, y, w, hints, centre)
+-- Optional gap lets the modern playback row keep its 8 px inner padding (x=20,
+-- width=984, AUDIT-10 X4) while TV's 7 items still all fit: 18 px gap -> ~975.
+function U.hints(out, x, y, w, hints, centre, gap)
   local S, T = U.SIZE.small, U.T
-  local GAP = 22 -- AUDIT-2 UX1: 28 px made the 8 add-source actions overflow 976 px.
+  local GAP = tonumber(gap) or 22 -- AUDIT-2 UX1: 28 px made the 8 add-source actions overflow 976 px.
   local function total(n) local t = 0; for i = 1, n do t = t + U.width(hints[i][1] .. " " .. hints[i][2], S) + (i > 1 and GAP or 0) end; return t end
   local n = #hints; while n > 1 and total(n) > w do n = n - 1 end
   -- Audit UX1: expose fit information so tests can fail if any hint bar cuts

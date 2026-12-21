@@ -269,7 +269,7 @@ function M.new(env)
   -- (seq++/peek->dark, backlight 0) without another 3 s warning.  listen-only
   -- already owns its own warning/peek, so START there is a consumed no-op.
   function api.radio_screen_off()
-    if not (state.playing and state.radioMode) then return false end
+    if not (state.playing and state.radioMode and not state.stopping) then return false end
     if state.listenPending or state.listenDark then return true end
     if state.radioDark and state.listenPeek and not settings.listen_only then
       state.listenSeq = state.listenSeq + 1
@@ -284,6 +284,51 @@ function M.new(env)
     state.radioDark = true
     api.listen_enter()
     return true
+  end
+
+  -- AUDIT-10 X1 (device-check redesign): HW mpv only delivers complex `press`
+  -- for q, so START uses a tap-only double-tap: in normal radio playback the
+  -- first press arms a 0.35 s timer; a second press inside it calls
+  -- radio_screen_off() directly; if the timer expires the one press is a tap
+  -- (key_handler("q") -> play_previous).  TV / list / dialog / dark wake /
+  -- sleep-warn / radioDark (pending, peek, dark) / listen-only act immediately
+  -- on every press.  The timer is session-bound (watchSeq): stop/B/sleep/EOF
+  -- discards it instead of opening a menu or switching channel.
+  function api.start_key_event(e, handle)
+    handle = handle or env.key_handler
+    if type(handle) ~= "function" then return end
+    local s = state.startHold
+    local function cancel(t)
+      if t and t.timer then pcall(mp.cancel_timer, t.timer); t.timer = nil end
+    end
+    local normal = state.radioMode and state.playing and not state.stopping
+      and not state.listenDark and not state.sleepWarn and not state.radioDark
+      and not settings.listen_only
+    if not normal then
+      if s then cancel(s) end
+      state.startHold = nil
+      handle("q")
+      return
+    end
+    if s then
+      cancel(s); state.startHold = nil
+      if s.watchSeq == state.watchSeq then
+        api.radio_screen_off()
+        return
+      end
+    end
+    local seq = ((s and s.seq) or 0) + 1
+    local tap = { timer = nil, watchSeq = state.watchSeq, seq = seq }
+    state.startHold = tap
+    tap.timer = mp.add_timeout(0.35, function()
+      local cur = state.startHold
+      if not cur or cur ~= tap or cur.seq ~= seq then return end
+      state.startHold = nil; tap.timer = nil
+      if not (state.radioMode and state.playing and not state.stopping
+        and not state.listenDark and not state.sleepWarn and not state.radioDark
+        and not settings.listen_only and state.watchSeq == tap.watchSeq) then return end
+      handle("q")
+    end)
   end
 
   -- ---------------------------------------------------------------- sleep timer

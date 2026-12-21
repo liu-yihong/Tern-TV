@@ -523,6 +523,52 @@ class LuaHarness:
                 self.press(key)
         return True
 
+    # ---- complex key binding helpers (generic; retained for tests/tools) -------
+    # AUDIT-10 X1 now uses a simple press-only q binding + double-tap timer, so
+    # the X1 tests use h.press(); these helpers remain for complex-binding probes.
+    def _key_res(self, res, key):
+        ok = res[0] if isinstance(res, tuple) else res
+        if not ok:
+            detail = res[1] if isinstance(res, tuple) and len(res) > 1 else ""
+            raise HarnessError("key %r has no mpv binding: %s" % (key, detail))
+        return True
+
+    def key_down(self, key):
+        return self._key_res(self.H.key_down(self.raw_key(key)), key)
+
+    def key_up(self, key):
+        return self._key_res(self.H.key_up(self.raw_key(key)), key)
+
+    def key_event(self, key, event, **extra):
+        raw = self.raw_key(key)
+        ev = self.H.key_event(raw, event, self._to_lua(extra) if extra else None)
+        return self._key_res(ev, key)
+
+    def cancel(self, key):
+        """Cancel a held complex binding like mpv does (up + canceled=true)."""
+        return bool(self.H.cancel_key(self.raw_key(key)))
+
+    def hold(self, key, seconds=1.0, repeat=False):
+        """Hold a key for that many seconds of harness time, then release it.
+
+        The current X1 double-tap tests do not use this (they call h.press twice
+        or press + advance(0.4)); this generic helper sends down, advances timers,
+        optionally sends one repeat at 0.4 s, then sends up for complex probes.
+        """
+        raw = self.raw_key(key)
+        self._key_res(self.H.key_down(raw), key)
+        try:
+            total = float(seconds)
+            if repeat and total > 0.4:
+                self.advance(0.4)
+                self._key_res(self.H.key_event(raw, "repeat"), key)
+                self.advance(total - 0.4)
+            else:
+                self.advance(total)
+        finally:
+            self._key_res(self.H.key_up(raw), key)
+        return True
+
     def advance(self, seconds):
         return int(self.H.advance(float(seconds)))
 

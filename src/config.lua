@@ -41,10 +41,11 @@ Config.CACHE_VERSION = 2
 Config.BITMAP_ID = 55
 Config.BITMAP_RAW = os.getenv("TERN_FRAME_PATH") or "/tmp/tern_frame.raw"
 Config.DEFAULT_USER_AGENT = "Mozilla/5.0"
-Config.LISTEN_WARN_TEXT = "只听模式 · 屏幕将在 3 秒后关闭 · B 停止"
--- AUDIT-9 W4: START on the radio screen arms the same warn/dark/dim-peek state
--- machine as listen-only, with radio-specific wording (listen-only keeps its text).
-Config.RADIO_SCREEN_OFF_TEXT = "熄屏 · 屏幕将在 3 秒后关闭 · B 停止"
+Config.LISTEN_WARN_TEXT = "只听模式 · 3 秒后关闭屏幕 · 任意键亮屏 · B 停止"
+-- AUDIT-9 W4 / AUDIT-10 X4: START double-tap on the radio screen arms the same
+-- warn/dark/dim-peek state machine as listen-only, with radio-specific wording
+-- (listen-only keeps its text); both now say how to wake the screen.
+Config.RADIO_SCREEN_OFF_TEXT = "熄屏 · 3 秒后关闭屏幕 · 任意键亮屏 · B 停止"
 
 -- Layout sizes.
 Config.SETTINGS_COUNT = 16

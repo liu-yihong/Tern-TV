@@ -146,21 +146,53 @@ function M.new(env)
   end
   local function radio_now_playing()
     local station = radio_station_name()
-    local meta
+    local found = {}
     local ok, m = pcall(mp.get_property_native, "metadata")
     if ok and type(m) == "table" then
-      local found = {}
       for k, v in pairs(m) do
         if type(v) == "string" then
           local lk = tostring(k):lower()
-          if (lk == "icy-title" or lk == "streamtitle" or lk == "title") and (found[lk] == nil or found[lk] == "") then found[lk] = v end
+          if (lk == "icy-title" or lk == "streamtitle" or lk == "title" or lk == "artist")
+            and (found[lk] == nil or found[lk] == "") then found[lk] = v end
         end
       end
-      meta = found["icy-title"] or found["streamtitle"] or found["title"]
     end
-    local title, bad = radio_meta_candidate(meta, station)
+    -- AUDIT-10 X2: valid ICY candidates win (icy-title then streamtitle).  If
+    -- an ICY value is junk/invalid UTF-8, try the next candidate instead of
+    -- stopping.  Without ICY, Ogg Vorbis/Opus often send title + artist in
+    -- separate tags: compose "Artist - Title" only when the title has no
+    -- existing " - " and the artist is valid; if the artist is junk/invalid,
+    -- fall back to the valid title alone.  An artist alone never shows.
+    local bad = false
+    local function try_meta(raw)
+      local c, b = radio_meta_candidate(raw, station)
+      if b then bad = true end
+      return c
+    end
+    local chosen
+    for _, key in ipairs({ "icy-title", "streamtitle" }) do
+      if not chosen and found[key] ~= nil and found[key] ~= "" then chosen = try_meta(found[key]) end
+    end
+    if not chosen then
+      local tc
+      if found["title"] ~= nil and found["title"] ~= "" then tc = try_meta(found["title"]) end
+      if tc then
+        local tclean = clean_radio_title(found["title"])
+        local aclean = clean_radio_title(found["artist"] or "")
+        if aclean ~= "" and tclean:find(" - ", 1, true) == nil then
+          local ac = try_meta(found["artist"])
+          if ac then chosen = try_meta(ac .. " - " .. tc) or tc else chosen = tc end
+        else
+          chosen = tc
+        end
+      elseif found["artist"] ~= nil and found["artist"] ~= "" then
+        -- artist-only: validate for the once-per-station invalid-UTF-8 log;
+        -- never render the artist without a title.
+        try_meta(found["artist"])
+      end
+    end
     if bad then radio_log_bad_utf8(station) end
-    if title then return title, true end
+    if chosen then return chosen, true end
     local okm, mt = pcall(mp.get_property, "media-title")
     if okm and type(mt) == "string" then
       local t, bad2 = radio_meta_candidate(mt, station, true)
@@ -232,21 +264,23 @@ function M.new(env)
     end
     for i, hh in ipairs(radio_bars(active)) do Util.chrome_rect(lines, 460 + (i - 1) * 16, 620 - hh, 8, hh, status_col) end
   end
-  -- Radio hint bar: the 7/8 radio items (AUDIT-9 W3/W4: START 熄屏, L2/R2 音量)
-  -- do not fit U.hints' 26 px + 22 px gap row, so radio uses a compact
-  -- 24 px / 16 px modern row in the same 12..1012 panel (needed ~980 <= 1000).
-  -- U.last_hints still reports shown/requested/needed/width for fit tests.
+  -- Radio hint bar: the 6/7 radio items (AUDIT-10 X1 moved START to the chip)
+  -- use a compact 24 px / 16 px modern row inside the same 12..1012 panel,
+  -- with 8 px inner padding (text starts x=20; available width 984).  TV modern
+  -- also starts at x=20/984 with a slightly tighter gap (optional U.hints arg).
+  -- U.last_hints reports shown/requested/needed/width for fit tests.
   local function radio_modern_hints(out, hints)
     local S, GAP, T = 24, 16, U.T
+    local X, LIMIT = 20, 984
     local function total(n)
       local t = 0
       for i = 1, n do t = t + U.width(hints[i][1] .. " " .. hints[i][2], S) + (i > 1 and GAP or 0) end
       return t
     end
     local n = #hints
-    while n > 1 and total(n) > 1000 do n = n - 1 end
-    U.last_hints = { shown = n, requested = #hints, needed = total(#hints), width = 1000 }
-    local cx = 12
+    while n > 1 and total(n) > LIMIT do n = n - 1 end
+    U.last_hints = { shown = n, requested = #hints, needed = total(#hints), width = LIMIT }
+    local cx = X
     for i = 1, n do
       local k, v = hints[i][1], hints[i][2]
       U.text(out, cx, 732, k, S, T.focusBg, 4, true); cx = cx + U.width(k .. " ", S)
@@ -319,7 +353,6 @@ function M.new(env)
       items[#items + 1] = { "A", state.paused and "继续" or "暂停" }
       items[#items + 1] = { "Y", "收藏" }
       items[#items + 1] = { "B", "返回列表" }
-      items[#items + 1] = { "START", "熄屏" }
       items[#items + 1] = { "SELECT", state.stats and "隐藏" or "信息" }
       items[#items + 1] = { "L2/R2", "音量" }
       return items
@@ -443,8 +476,10 @@ function M.new(env)
     Util.chrome_rect(lines, x + 16, y + 54, w - 32, 1, st.border)
     local rows
     if radio then
-      -- Radio has no picture: only the audio / network / buffer rows.
-      rows = { { "音频", d.audioline or "-" }, { "网速", d.net or "-" }, { "缓冲", d.bufline or "-" } }
+      -- Radio has no picture: audio/network/buffer rows + the mute chord (X4);
+      -- the 4th row sits at y+155 and sleep moves to y+186 inside the same card.
+      rows = { { "音频", d.audioline or "-" }, { "网速", d.net or "-" }, { "缓冲", d.bufline or "-" },
+               { "L2+R2 同按 静音", "" } }
     else
       rows = {
         { "画面", d.resline or "-" }, { "视频", d.videoline or "-" }, { "音频", d.audioline or "-" },
@@ -455,7 +490,9 @@ function M.new(env)
     local ry = y + 62
     for _, r in ipairs(rows) do
       lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs26\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 18, ry, st.font, st.fg, esc(r[1]))
-      lines[#lines + 1] = string.format([[{\an9\pos(%d,%d)\fs26\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + w - 18, ry, st.font, st.accent, esc(r[2]))
+      if r[2] ~= "" then
+        lines[#lines + 1] = string.format([[{\an9\pos(%d,%d)\fs26\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + w - 18, ry, st.font, st.accent, esc(r[2]))
+      end
       ry = ry + 31
     end
     if sleep_txt then
@@ -492,7 +529,9 @@ function M.new(env)
       U.text(out, x + 18, y + 24, radio and "电台信息" or "播放信息", 30, T.text, 4, true)
       local rows
       if radio then
-        rows = { { "音频", d.audioline or "-" }, { "网速", d.net or "-" }, { "缓冲", d.bufline or "-" } }
+        -- X4: the mute chord lives in the info card (the bottom hint stays L2/R2 音量).
+        rows = { { "音频", d.audioline or "-" }, { "网速", d.net or "-" }, { "缓冲", d.bufline or "-" },
+                 { "L2+R2 同按 静音", "" } }
       else
         rows = {
           { "画面", d.resline or "-" }, { "视频", d.videoline or "-" }, { "音频", d.audioline or "-" },
@@ -502,7 +541,7 @@ function M.new(env)
       local ry = y + 62
       for _, r in ipairs(rows) do
         U.text(out, x + 18, ry, r[1], 26, T.text, 4, false)
-        U.text(out, x + w - 18, ry, r[2], 26, T.accent, 6, false)
+        if r[2] ~= "" then U.text(out, x + w - 18, ry, r[2], 26, T.accent, 6, false) end
         ry = ry + 31
       end
       if sleep_txt then U.text(out, x + 18, ry, sleep_txt, 26, T.accent, 4, false) end
@@ -526,11 +565,16 @@ function M.new(env)
       U.text(out, bx + bw - 18, by + 29, line_txt, 24, T.accent, 6, false)
       if sleep_txt then U.text(out, bx + 18, by + 60, sleep_txt, 24, T.accent, 4, false) end
     end
-    -- START is the previous-channel button.  It has its own top-centre chip (the
-    -- 7-item hint bar is already full); it obeys the hint visibility toggle.
-    if state.prevPlay and state.help and not connecting_shown and not zap_wait and not radio then
-      U.box(out, 432, 30, 160, 46, T.panel, T.line)
-      U.text(out, 512, 53, "START 上一台", 24, T.accent, 5, false)
+    -- X1 (device-check double-tap): TV's START chip appears when a previous
+    -- channel exists (exact old 160 px/24 px chip).  Radio always shows its chip
+    -- so both gestures are discoverable: one press = 上一台, two quick presses =
+    -- 熄屏.  Its top-centre box is widened (radio banner is suppressed; 340 px
+    -- leaves 11 px clear of the Tern TV · 电台 mark) and 22 px keeps the text in.
+    if (radio or state.prevPlay) and state.help and not connecting_shown and not zap_wait then
+      local cw, cf = radio and 340 or 160, radio and 22 or 24
+      local ct = radio and "START 上一台 · 双击熄屏" or "START 上一台"
+      U.box(out, math.floor((W - cw) / 2), 30, cw, 46, T.panel, T.line)
+      U.text(out, 512, 53, ct, cf, T.accent, 5, false)
     end
     if connecting_shown then
       local c = state.connecting
@@ -591,7 +635,9 @@ function M.new(env)
       U.hints(out, x + 100, y + 78, w - 200, { { "A", "继续" }, { "B", "返回" } }, true)
     end
     if state.listenPending and state.playing then
-      local w, h = 620, 58
+      -- AUDIT-10 X4: both wake texts are up to 722 ASS units at fs28; 780 px
+      -- keeps margins in retro and modern (was 620).
+      local w, h = 780, 58
       local x, y = math.floor((W - w) / 2), 124
       U.box(out, x, y, w, h, T.panel, T.line)
       -- Precedence: radio screen-off uses RADIO_SCREEN_OFF_TEXT; listen-only
@@ -617,7 +663,7 @@ function M.new(env)
       -- still shown; no silent drop of L2/R2).
       U.box(out, 12, 704, 1000, 52, T.panel, T.line)
       if radio then radio_modern_hints(out, play_hint_items())
-      else U.hints(out, 12, 732, 1000, play_hint_items(), false) end
+      else U.hints(out, 20, 732, 984, play_hint_items(), false, 18) end
     end
     if #out == 0 then pcall(function() ov:remove() end)
     else
@@ -668,9 +714,11 @@ function M.new(env)
         lines[#lines + 1] = string.format([[{\an7\pos(%d,%d)\fs24\b1\bord0\shad0\fn%s\c&H%s&}%s]], x + 18, y + 56, st.font, st.accent, esc(sleep_txt))
       end
     end
-    if state.prevPlay and state.help and not cshow and not zap_wait and not radio then
-      add_overlay_box(lines, 432, 30, 160, 46, st)
-      lines[#lines + 1] = string.format([[{\an5\pos(512,53)\fs24\b1\bord0\shad0\fn%s\c&H%s&}START 上一台]], st.font, st.accent)
+    if (radio or state.prevPlay) and state.help and not cshow and not zap_wait then
+      local cw, cf = radio and 340 or 160, radio and 22 or 24
+      local ct = radio and "START 上一台 · 双击熄屏" or "START 上一台"
+      add_overlay_box(lines, math.floor((W - cw) / 2), 30, cw, 46, st)
+      lines[#lines + 1] = string.format([[{\an5\pos(512,53)\fs%d\b1\bord0\shad0\fn%s\c&H%s&}%s]], cf, st.font, st.accent, esc(ct))
     end
     if cshow then
       local count = tonumber(c.count) or 1
@@ -726,7 +774,7 @@ function M.new(env)
       lines[#lines + 1] = string.format([[{\an5\pos(512,%d)\fs24\b1\bord0\shad0\fn%s}{\c&H%s&}A{\c&H%s&} 继续    {\c&H%s&}B{\c&H%s&} 返回列表]], y + 78, st.font, kc, st.fg, kc, st.fg)
     end
     if state.listenPending and state.playing then
-      local w, h = 620, 58
+      local w, h = 780, 58
       local x, y = math.floor((W - w) / 2), 124
       add_overlay_box(lines, x, y, w, h, st)
       local warn = (state.radioDark and not settings.listen_only and Config.RADIO_SCREEN_OFF_TEXT) or Config.LISTEN_WARN_TEXT

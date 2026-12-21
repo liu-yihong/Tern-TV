@@ -117,7 +117,7 @@ local state = { tab = tabs[3] and tabs[3].id or (tabs[1] and tabs[1].id), row = 
   paused = false, connecting = nil, connectingSeq = 0, volumeOsd = nil, volumeSeq = 0,
   help = false, help_pending = false, logView = nil, sourceAdd = nil,
   stats = false, statsData = nil, lastRow = nil, prevPlay = nil, sleepSeq = 0, sleepDeadline = nil,
-  listenSeq = 0, listenPending = false, listenDark = false, listenPeek = false, radioDark = false,
+  listenSeq = 0, listenPending = false, listenDark = false, listenPeek = false, radioDark = false, startHold = nil,
   sleepWarn = false, sleepDark = false, sleepFade = nil,
   autoUpdateSeq = 0, updateBusy = false, autoReloadPending = false,
   search = nil, lineCheck = nil, lineCheckSeq = 0, lineTimes = {}, lineTimesDisk = nil,
@@ -1384,7 +1384,7 @@ local function on_play_key(k)
   if k == "RIGHT" then switch_line(1); return true end
   if k == "z" then Overlays.cycle_play_overlay(); return true end
   if k == "x" then stop_playback(); return true end
-  if k == "q" then if state.radioMode then Power.radio_screen_off() else play_previous() end; return true end
+  if k == "q" then if state.radioMode and state.radioDark then Power.radio_screen_off(); return true end; if state.radioMode and settings.listen_only then return true end; play_previous(); return true end
   if k == "p" then switch_line(1); return true end
   if k == "l" or k == "r" then
     state.bench_zap = Util.uptime_ms()
@@ -2106,7 +2106,7 @@ local function key_handler(k)
 end
 
 for _, k in ipairs(Config.ALL_KEYS) do
-  mp.add_forced_key_binding(k, "tern_" .. k, function() key_handler(k) end)
+  if k == "q" then mp.add_forced_key_binding("q", "tern_q", function() Power.start_key_event({ event = "press" }, key_handler) end) else mp.add_forced_key_binding(k, "tern_" .. k, function() key_handler(k) end) end
 end
 
 -- Events carry the id of the playlist entry that produced them.  A late event
@@ -2289,7 +2289,7 @@ end)
 
 -- AUDIT-4 R2: late-bound module callbacks.  Every function referenced by the
 -- feature modules is defined by this point; modules look them up at call time.
-Ctx.render = render
+Ctx.render = render; Ctx.key_handler = key_handler
 Ctx.save_settings = save_settings
 Ctx.list_sources = list_sources
 Ctx.load_source = load_source

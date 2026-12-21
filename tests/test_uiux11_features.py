@@ -200,7 +200,7 @@ class TestAudioAndListenOnly(AuditTestCase):
         h.press("A"); h.finish_load()
         self.assertEqual(h.get_prop("vid"), "no")
         # AUDIT-3 UX-F: the backlight now goes off after a 3 s warning, not at once.
-        self.assertIn("只听模式 · 屏幕将在 3 秒后关闭 · B 停止", plain(h.screen))
+        self.assertIn("只听模式 · 3 秒后关闭屏幕 · 任意键亮屏 · B 停止", plain(h.screen))
         self.assertEqual(bl.read_text(encoding="utf-8").strip(), "204")
         h.advance(3.1)
         self.assertEqual(bl.read_text(encoding="utf-8").strip(), "0")

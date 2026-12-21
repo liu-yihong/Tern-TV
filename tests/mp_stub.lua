@@ -10,6 +10,7 @@ local H = {
   seq = 0,
   bindings = {},
   binding_by_name = {},
+  held_complex = nil,
   events = {},
   observers = {},
   props = {},
@@ -458,10 +459,66 @@ H.default_props = { volume = 80, pause = false, ["paused-for-cache"] = false,
 for k, v in pairs(H.default_props) do H.props[k] = v end
 
 -- ------------------------------ bindings / events --------------------------
+-- Simple bindings store { fn, complex=false }; complex bindings receive event
+-- tables: down / repeat / up / press (+ canceled).  Current X1 q/START is a
+-- simple press-only binding (double-tap in Power.start_key_event); the complex
+-- machinery below is retained as generic harness support for probes.
+-- H.press is always a synchronous tap (down then up, no time passes); hold
+-- helpers call H.key_down, advance timers, then H.key_up.  Pressing another
+-- key while a complex key is held cancels the held key like real mpv does.
+local function key_event_table(key, event, extra)
+  local ev = { event = event, canceled = false, key_name = key, key_text = "", is_mouse = false }
+  if type(extra) == "table" then for k, v in pairs(extra) do ev[k] = v end end
+  return ev
+end
+local function binding_fn(b)
+  if type(b) == "table" then return b.fn end
+  return b
+end
+function H.key_event(key, event, extra)
+  local b = H.bindings[key]
+  if not b then return false, "no key binding for " .. tostring(key) end
+  local ev = tostring(event or "press")
+  local complex = type(b) == "table" and b.complex
+  if not complex then
+    if ev == "down" or ev == "press" then binding_fn(b)() end
+    return true
+  end
+  if ev == "down" then
+    if H.held_complex and H.held_complex ~= key then H.cancel_key(H.held_complex) end
+    if H.held_complex == key then return true end
+    b.fn(key_event_table(key, "down", extra))
+    H.held_complex = key
+    return true
+  elseif ev == "up" or ev == "cancel" or ev == "canceled" then
+    local canceled = (ev ~= "up") or (type(extra) == "table" and extra.canceled == true)
+    b.fn(key_event_table(key, "up", { canceled = canceled }))
+    if H.held_complex == key then H.held_complex = nil end
+    return true
+  end
+  b.fn(key_event_table(key, ev, extra))
+  if ev == "press" and H.held_complex == key then H.held_complex = nil end
+  return true
+end
+function H.key_down(key) return H.key_event(key, "down") end
+function H.key_up(key) return H.key_event(key, "up") end
+function H.cancel_key(key)
+  local k = key or H.held_complex
+  if not k or H.held_complex ~= k then return false end
+  H.key_event(k, "up", { canceled = true })
+  return true
+end
 function H.press(key)
-  local fn = H.bindings[key]
-  if not fn then return false, "no key binding for " .. tostring(key) end
-  fn()
+  if H.held_complex and H.held_complex ~= key then H.cancel_key(H.held_complex) end
+  local b = H.bindings[key]
+  if not b then return false, "no key binding for " .. tostring(key) end
+  if type(b) == "table" and b.complex then
+    b.fn(key_event_table(key, "down"))
+    b.fn(key_event_table(key, "up"))
+    if H.held_complex == key then H.held_complex = nil end
+    return true
+  end
+  binding_fn(b)()
   return true
 end
 
@@ -532,13 +589,17 @@ mp.get_time = function() return H.now end
 
 mp.add_forced_key_binding = function(key, name, fn, opts)
   if type(name) == "function" then fn = name; name = nil end
-  H.bindings[key] = fn
+  local complex = type(opts) == "table" and opts.complex == true
+  H.bindings[key] = { fn = fn, complex = complex, name = name, opts = opts }
   H.binding_by_name[name or key] = key
 end
 mp.add_key_binding = mp.add_forced_key_binding
 mp.remove_key_binding = function(name)
   local key = H.binding_by_name[name]
-  if key then H.bindings[key] = nil; H.binding_by_name[name] = nil end
+  if key then
+    if H.held_complex == key then H.cancel_key(key) end
+    H.bindings[key] = nil; H.binding_by_name[name] = nil
+  end
 end
 
 mp.register_event = function(name, fn)

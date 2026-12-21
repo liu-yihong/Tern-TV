@@ -31,7 +31,9 @@ RADIO_SOURCE = "radio-acceptance.m3u"
 ACCEPT_STATION = "REPLAY NEWS 中文 · MP3"
 WAITING = "等待曲目信息…"
 LIVE = "电台直播"
-LISTEN_WARN = "只听模式 · 屏幕将在 3 秒后关闭 · B 停止"
+LISTEN_WARN = "只听模式 · 3 秒后关闭屏幕 · 任意键亮屏 · B 停止"
+RADIO_WARN = "熄屏 · 3 秒后关闭屏幕 · 任意键亮屏 · B 停止"
+RADIO_CHIP = "START 上一台 · 双击熄屏"
 RETRO = ("dos386", "amber", "green", "mono")
 
 # All 14 real titles from AUDIT-9.md W1 (lines 67-82).
@@ -229,41 +231,57 @@ class TestAudit9W1RealTitles(Audit9Case):
 
 # ================================================================== W3 hints ====
 class TestAudit9W3Hints(Audit9Case):
-    def test_modern_radio_hints_have_start_screen_off_and_short_volume(self):
+    def test_modern_radio_hints_are_6_and_chip_explains_double_tap(self):
         h = boot_radio(self, "modern")
         try:
             play(h)
             pairs = footer_pairs(h)
             text = plain(h.screen)
-            self.assertIn(("START", "熄屏"), pairs,
-                          "modern radio hints must offer START 熄屏: %r" % (pairs,))
             self.assertIn(("L2/R2", "音量"), pairs,
                           "radio L2/R2 hint must be just 音量: %r" % (pairs,))
-            self.assertNotIn("同按 静音", text, "radio must not carry the TV mute-chord hint")
+            self.assertNotIn(("START", "熄屏"), pairs,
+                             "START moved out of the bottom radio hint row")
+            self.assertEqual(len(pairs), 6, "single-address radio should have 6 hints: %r" % (pairs,))
+            self.assertIn(RADIO_CHIP, text, "radio chip must advertise tap + double-tap START")
+            self.assertNotIn("长按熄屏", text, "old hold wording must be gone")
+            chips = [l for l in ass_lines(h.screen) if l["text"] == RADIO_CHIP]
+            self.assertEqual(len(chips), 1, "radio must draw exactly one START chip")
+            self.assertIn(r"\fs22", chips[0]["raw"], "radio chip font must be 22 px")
+            self.assertEqual(chips[0]["pos"], (512, 53), "radio chip stays top-centre")
+            self.assertNotIn("同按 静音", text, "normal radio screen must not carry the mute chord")
             last = lua_to_py(h.eval("require('ui').last_hints")) or {}
             self.assertEqual(int(last.get("shown", 0)), int(last.get("requested", 0)),
                              "all modern radio hints must be shown: %r" % (last,))
+            self.assertEqual(int(last.get("requested", 0)), 6)
             self.assertEqual(len(pairs), int(last.get("requested", 0)))
-            self.assertEqual(len(pairs), 7, "single-address radio should have 7 hints: %r" % (pairs,))
+            self.assertEqual(int(last.get("width", 0)), 984,
+                             "modern hints use 8 px inner padding / 984 width: %r" % (last,))
             self.assertLessEqual(float(last.get("needed", 0)), float(last.get("width", 0)))
+            hint_lines = [l for l in ass_lines(h.screen) if l.get("pos") and l["pos"][1] >= 700]
+            self.assertTrue(hint_lines)
+            self.assertEqual(min(l["pos"][0] for l in hint_lines), 20,
+                             "modern hint row text must start at x=20 after the 8 px padding")
         finally:
             h.cleanup()
 
-    def test_modern_multi_address_radio_shows_all_8_hints(self):
+    def test_modern_multi_address_radio_shows_all_7_hints(self):
         h = boot_multi_radio(self, "modern")
         try:
             play(h)
             pairs = footer_pairs(h)
             text = plain(h.screen)
-            self.assertIn(("START", "熄屏"), pairs)
             self.assertIn(("L2/R2", "音量"), pairs)
             self.assertIn(("←→ X", "换地址"), pairs)
+            self.assertNotIn(("START", "熄屏"), pairs)
+            self.assertEqual(len(pairs), 7, "multi-address radio should have 7 hints: %r" % (pairs,))
+            self.assertIn(RADIO_CHIP, text)
             self.assertNotIn("同按 静音", text)
             last = lua_to_py(h.eval("require('ui').last_hints")) or {}
             self.assertEqual(int(last.get("shown", 0)), int(last.get("requested", 0)),
                              "all multi-address radio hints must be shown: %r" % (last,))
+            self.assertEqual(int(last.get("requested", 0)), 7)
             self.assertEqual(len(pairs), int(last.get("requested", 0)))
-            self.assertEqual(len(pairs), 8, "multi-address radio should have 8 hints: %r" % (pairs,))
+            self.assertEqual(int(last.get("width", 0)), 984)
             self.assertLessEqual(float(last.get("needed", 0)), float(last.get("width", 0)))
         finally:
             h.cleanup()
@@ -277,32 +295,46 @@ class TestAudit9W3Hints(Audit9Case):
                     line = retro_hint_line(h)
                     self.assertIsNotNone(line, "%s: retro radio hint row missing" % theme)
                     self.assertIn(r"\fs20", line["raw"],
-                                  "%s: retro radio hint row must be 20 px (was 18): %r" % (theme, line["raw"]))
+                                  "%s: retro radio hint row must be 20 px: %r" % (theme, line["raw"]))
                     self.assertNotIn(r"\fs18", line["raw"])
                     c = compact(plain(h.screen))
-                    for hint in ("↑↓L1/R1换台", "START熄屏", "A暂停", "Y收藏",
-                                 "B返回列表", "SELECT信息", "L2/R2音量"):
+                    for hint in ("↑↓L1/R1换台", "A暂停", "Y收藏", "B返回列表", "SELECT信息", "L2/R2音量"):
                         self.assertIn(hint, c, "%s: retro radio hint %r missing: %r" % (theme, hint, c[-300:]))
-                    self.assertNotIn("同按静音", c, "%s: radio must not carry the TV mute-chord hint" % theme)
+                    self.assertIn(RADIO_CHIP, plain(h.screen),
+                                  "%s: radio chip must explain tap and double-tap" % theme)
+                    self.assertNotIn("START熄屏", c)
+                    self.assertNotIn("同按静音", c, "%s: normal radio must not carry the TV mute-chord hint" % theme)
                     self.assertNotIn("换地址", c, "%s: single-address radio must not show 换地址" % theme)
                     last = lua_to_py(h.eval("require('ui').last_hints")) or {}
                     self.assertEqual(int(last.get("shown", 0)), int(last.get("requested", 0)),
                                      "%s: retro radio must show every hint: %r" % (theme, last))
-                    self.assertEqual(int(last.get("requested", 0)), 7,
-                                     "%s: single-address retro radio should request 7 hints: %r" % (theme, last))
+                    self.assertEqual(int(last.get("requested", 0)), 6,
+                                     "%s: single-address retro radio should request 6 hints: %r" % (theme, last))
                     self.assertLessEqual(float(last.get("needed", 0)), float(last.get("width", 0)),
                                          "%s: retro radio hints must fit: %r" % (theme, last))
                 finally:
                     h.cleanup()
 
-    def test_tv_hints_keep_mute_chord_and_20px(self):
+    def test_tv_hints_keep_mute_chord_padding_and_20px(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=dict(FAST))
         try:
             play(h)
             pairs = footer_pairs(h)
             self.assertIn(("L2/R2", "音量 · 同按 静音"), pairs, "TV modern must keep 同按 静音")
             self.assertNotIn(("START", "熄屏"), pairs)
+            self.assertEqual(len(pairs), 7, "TV should still show all 7 hints: %r" % (pairs,))
             self.assertNotIn("熄屏", plain(h.screen))
+            self.assertNotIn("长按熄屏", plain(h.screen))
+            self.assertNotIn("双击熄屏", plain(h.screen))
+            last = lua_to_py(h.eval("require('ui').last_hints")) or {}
+            self.assertEqual(int(last.get("shown", 0)), int(last.get("requested", 0)),
+                             "TV must show all 7 hints with the tighter gap: %r" % (last,))
+            self.assertEqual(int(last.get("requested", 0)), 7)
+            self.assertEqual(int(last.get("width", 0)), 984)
+            self.assertLessEqual(float(last.get("needed", 0)), float(last.get("width", 0)))
+            hint_lines = [l for l in ass_lines(h.screen) if l.get("pos") and l["pos"][1] >= 700]
+            self.assertEqual(min(l["pos"][0] for l in hint_lines), 20,
+                             "TV modern hint row text must also start at x=20")
         finally:
             h.cleanup()
         h = self.boot(DEFAULT_PLAYLIST, settings=dict(FAST, theme="amber"),
@@ -316,12 +348,37 @@ class TestAudit9W3Hints(Audit9Case):
             self.assertIn("同按静音", c)
             self.assertIn("L2/R2音量·同按静音", c)
             self.assertNotIn("熄屏", c)
+            self.assertNotIn("长按熄屏", c)
+            self.assertNotIn("双击熄屏", c)
         finally:
             h.cleanup()
 
+    def test_x4_radio_info_card_adds_mute_chord_while_bottom_hint_stays_volume(self):
+        for theme in ("modern", "amber"):
+            with self.subTest(theme=theme):
+                h = boot_radio(self, theme)
+                try:
+                    play(h)
+                    self.assertNotIn("同按 静音", plain(h.screen),
+                                     "%s: normal radio screen must not show the mute chord" % theme)
+                    h.press("SELECT")
+                    text = plain(h.screen)
+                    self.assertIn("电台信息", text)
+                    self.assertIn("L2+R2 同按 静音", text,
+                                  "%s: radio info card must mention the L2+R2 mute chord" % theme)
+                    if theme == "modern":
+                        self.assertIn(("L2/R2", "音量"), footer_pairs(h),
+                                      "modern bottom radio hint must stay L2/R2 音量")
+                    else:
+                        self.assertIn("L2/R2音量", compact(text),
+                                      "retro bottom radio hint must stay L2/R2 音量")
+                    self.assertIn(RADIO_CHIP, text)
+                finally:
+                    h.cleanup()
+
 
 # ============================================================ W4 screen-off ====
-class TestAudit9W4StartScreenOff(Audit9Case):
+class PowerAcceptanceCase(Audit9Case):
     def _backlight(self, value="204\n", max_value="255\n"):
         d = HERE / ".tmp" / ("audit9-accept-" + uuid.uuid4().hex[:10])
         d.mkdir(parents=True, exist_ok=True)
@@ -353,27 +410,30 @@ class TestAudit9W4StartScreenOff(Audit9Case):
         play(h)
         return h, bl
 
+
+class TestAudit9W4StartScreenOff(PowerAcceptanceCase):
     def test_start_warns_then_blanks_screen_and_any_key_wakes_dim_peek(self):
         h, bl = self._start_radio()
         try:
             self.assertFalse(self.radio_dark(h))
-            self.assertIn(("START", "熄屏"), footer_pairs(h))
+            self.assertIn(RADIO_CHIP, plain(h.screen))
             h.press("START")
             h.advance(0.1)
+            h.press("START")  # second press inside 0.35 s arms screen-off
             text = plain(h.screen)
             self.assertNotIn(LISTEN_WARN, text, "radio screen-off must use the radio warning, not 只听模式")
-            self.assertIn("熄屏 · 屏幕将在 3 秒后关闭", text)
-            self.assertIn("B 停止", text)
+            self.assertIn(RADIO_WARN, text)
+            self.assertIn("任意键亮屏", text)
             self.assertEqual(self.bright(bl), "204", "warning period must keep the full backlight")
             self.assertIsNone(self.saved(h), "no saved marker before the screen is blanked")
-            self.assertTrue(self.radio_dark(h), "START must enter the radio-dark state")
+            self.assertTrue(self.radio_dark(h), "a START double-tap must enter the radio-dark state")
             h.advance(2.7)
-            self.assertIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            self.assertIn(RADIO_WARN, plain(h.screen))
             self.assertEqual(self.bright(bl), "204", "still inside the 3 s warning window")
-            h.advance(0.3)
+            h.advance(0.4)
             self.assertEqual(self.bright(bl), "0", "after 3 s the radio screen must blank")
             self.assertEqual(self.saved(h), "204")
-            self.assertNotIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            self.assertNotIn(RADIO_WARN, plain(h.screen))
             self.assertTrue(bool(h.eval("require('testapi').get().state.listenDark")))
             # Any key while dark wakes to the dim 5 s peek and is consumed.
             h.press("R2")
@@ -401,7 +461,7 @@ class TestAudit9W4StartScreenOff(Audit9Case):
     def test_b_while_dark_stops_immediately_and_restores_full_brightness(self):
         h, bl = self._start_radio()
         try:
-            h.press("START")
+            h.press("START", 2)
             h.advance(3.1)
             self.assertEqual(self.bright(bl), "0")
             self.assertEqual(self.saved(h), "204")
@@ -413,7 +473,7 @@ class TestAudit9W4StartScreenOff(Audit9Case):
             self.assertIsNone(self.saved(h), "full restore consumes the saved marker")
             self.assertFalse(self.radio_dark(h), "radio-dark state must be cleared on stop")
             self.assertIn("全部分组", plain(h.screen))
-            self.assertNotIn("熄屏", plain(h.screen))
+            self.assertNotIn(RADIO_WARN, plain(h.screen))
             h.advance(5)
             self.assertEqual(self.bright(bl), "204")
         finally:
@@ -422,31 +482,29 @@ class TestAudit9W4StartScreenOff(Audit9Case):
     def test_repeated_start_in_pending_is_noop_and_peek_start_is_consumed(self):
         h, bl = self._start_radio()
         try:
-            h.press("START")
-            h.advance(0.1)
-            self.assertIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
-            # A second START in the 3 s warning must not re-enter/restart it.
+            h.press("START", 2)
+            self.assertIn(RADIO_WARN, plain(h.screen))
+            # A short tap in the 3 s warning must not re-enter/restart it.
             h.press("START")
             h.advance(2.7)
-            self.assertIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            self.assertIn(RADIO_WARN, plain(h.screen))
             self.assertEqual(self.bright(bl), "204")
-            h.advance(0.3)
-            self.assertEqual(self.bright(bl), "0", "second START must not restart the 3 s timer")
-            # While dark, the first key (START) is the normal any-key wake to the
-            # dim 5 s peek, not a new radio-off warning.
+            h.advance(0.4)
+            self.assertEqual(self.bright(bl), "0", "pending START tap must not restart the 3 s timer")
+            # While dark, the first key (START) is the normal immediate any-key
+            # wake to the dim 5 s peek, not a new radio-off warning.
             h.press("START")
             self.assertEqual(self.bright(bl), "61")
-            self.assertNotIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            self.assertNotIn(RADIO_WARN, plain(h.screen))
             self.assertTrue(bool(h.eval("require('testapi').get().state.listenPeek")))
             self.assertTrue(self.radio_dark(h))
-            # START during the peek is consumed: it does not warn or switch
-            # station.  (Re-darking immediately is an accepted design choice;
-            # the prior no-op design would let the 5 s timer blank it instead.)
+            # A short START tap during the peek is consumed and re-darks at once
+            # without another warning.
             h.press("START")
-            self.assertIn(self.bright(bl), ("61", "0"))
-            self.assertNotIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            self.assertEqual(self.bright(bl), "0", "START during peek must re-dark immediately")
+            self.assertNotIn(RADIO_WARN, plain(h.screen))
             h.advance(5.1)
-            self.assertEqual(self.bright(bl), "0", "after the consumed START the screen must end dark")
+            self.assertEqual(self.bright(bl), "0")
             self.assertTrue(self.radio_dark(h))
         finally:
             h.cleanup()
@@ -454,9 +512,9 @@ class TestAudit9W4StartScreenOff(Audit9Case):
     def test_b_during_warning_cancels_the_radio_screen_off(self):
         h, bl = self._start_radio()
         try:
-            h.press("START")
+            h.press("START", 2)
             h.advance(0.5)
-            self.assertIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            self.assertIn(RADIO_WARN, plain(h.screen))
             h.press("B")
             h.advance(0.2)
             self.assertEqual(h.stop_count, 1)
@@ -469,7 +527,7 @@ class TestAudit9W4StartScreenOff(Audit9Case):
         finally:
             h.cleanup()
 
-    def test_start_in_radio_does_not_call_previous_and_zap_clears_radio_dark(self):
+    def test_radio_double_tap_does_not_call_previous_and_zap_clears_radio_dark(self):
         h, bl = self._start_radio()
         try:
             h.press("DOWN")
@@ -478,14 +536,13 @@ class TestAudit9W4StartScreenOff(Audit9Case):
             h.advance(0.2)
             before_key = str(h.eval("require('testapi').get().state.playRow.key"))
             before_url = h.last_load
-            self.assertNotIn("START 上一台", plain(h.screen),
-                             "radio must not advertise the TV previous-channel chip")
-            h.press("START")
+            self.assertIn(RADIO_CHIP, plain(h.screen))
+            h.press("START", 2)
             h.advance(0.1)
             self.assertEqual(str(h.eval("require('testapi').get().state.playRow.key")), before_key,
-                             "radio START must not call play_previous/switch stations")
+                             "radio START double-tap must not call play_previous/switch stations")
             self.assertEqual(h.last_load, before_url)
-            self.assertIn("熄屏", plain(h.screen))
+            self.assertIn(RADIO_WARN, plain(h.screen))
             h.advance(3.0)
             self.assertEqual(self.bright(bl), "0")
             self.assertTrue(self.radio_dark(h))
@@ -523,7 +580,10 @@ class TestAudit9W4StartScreenOff(Audit9Case):
             pairs = footer_pairs(h)
             self.assertIn(("L2/R2", "音量 · 同按 静音"), pairs)
             self.assertNotIn(("START", "熄屏"), pairs)
-            self.assertNotIn("熄屏 · 屏幕将在 3 秒后关闭", plain(h.screen))
+            self.assertNotIn("熄屏", plain(h.screen))
+            self.assertIn("START 上一台", plain(h.screen), "TV keeps its short previous-channel chip")
+            self.assertNotIn("双击熄屏", plain(h.screen), "TV chip must not gain radio's double-tap text")
+            self.assertNotIn("长按熄屏", plain(h.screen), "TV chip must not gain radio's gesture text")
             h.press("START")
             self.assertEqual(h.last_load, a_url, "TV START must still go to the previous channel")
             self.assertFalse(self.radio_dark(h))
@@ -538,7 +598,7 @@ class TestAudit9W4StartScreenOff(Audit9Case):
         h = boot_radio(self, "modern")
         try:
             play(h)
-            self.assertIn(("START", "熄屏"), footer_pairs(h))
+            self.assertIn(RADIO_CHIP, plain(h.screen))
             h.press("A")
             text = plain(h.screen)
             self.assertIn("Ⅱ 已暂停", text)
@@ -558,8 +618,9 @@ class TestAudit9W4StartScreenOff(Audit9Case):
             h.finish_load()
             h.advance(0.1)
             text = plain(h.screen)
-            self.assertIn(LISTEN_WARN, text, "listen-only must keep its original warning")
-            self.assertNotIn("熄屏 · 屏幕将在 3 秒后关闭", text)
+            self.assertIn(LISTEN_WARN, text, "listen-only must show its synced warning")
+            self.assertIn("任意键亮屏", text)
+            self.assertNotIn(RADIO_WARN, text)
             self.assertFalse(self.radio_dark(h))
             h.advance(2.7)
             self.assertIn(LISTEN_WARN, plain(h.screen))
@@ -580,5 +641,208 @@ class TestAudit9W4StartScreenOff(Audit9Case):
             h.cleanup()
 
 
+# =============================================================== X1 START key ====
+class TestAudit10X1StartKey(PowerAcceptanceCase):
+    def test_radio_start_single_tap_is_previous_station_not_screen_off(self):
+        for theme in ("modern", "amber"):
+            with self.subTest(theme=theme):
+                h, bl = self._start_radio(theme=theme)
+                try:
+                    first_url = h.last_load
+                    first_key = str(h.eval("require('testapi').get().state.playRow.key"))
+                    self.assertIn(RADIO_CHIP, plain(h.screen),
+                                  "%s: chip must advertise tap 上一台 + double-tap 熄屏" % theme)
+                    self.assertNotIn("长按熄屏", plain(h.screen))
+                    h.press("DOWN")
+                    h.advance(0.5)
+                    h.finish_load()
+                    h.advance(0.2)
+                    second_key = str(h.eval("require('testapi').get().state.playRow.key"))
+                    second_url = h.last_load
+                    self.assertNotEqual(second_key, first_key)
+                    # A single START press arms the ~0.35 s timer and does not
+                    # switch immediately (it must wait to see whether a 2nd press comes).
+                    h.press("START")
+                    h.advance(0.2)
+                    self.assertEqual(h.last_load, second_url,
+                                     "%s: first press must not switch before the 0.35 s window closes" % theme)
+                    self.assertEqual(str(h.eval("require('testapi').get().state.playRow.key")), second_key)
+                    self.assertFalse(self.radio_dark(h))
+                    self.assertEqual(self.bright(bl), "204")
+                    self.assertNotIn(RADIO_WARN, plain(h.screen))
+                    # No second press: after ~0.35 s it is a single tap -> previous.
+                    h.advance(0.2)  # total 0.4 s
+                    h.finish_load()
+                    h.advance(0.2)
+                    self.assertEqual(h.last_load, first_url,
+                                     "%s: radio START single tap must go back to the previous station" % theme)
+                    self.assertEqual(str(h.eval("require('testapi').get().state.playRow.key")), first_key)
+                    self.assertFalse(self.radio_dark(h))
+                    for st in ("listenPending", "listenDark", "listenPeek"):
+                        self.assertFalse(bool(h.eval("require('testapi').get().state." + st)))
+                    self.assertEqual(self.bright(bl), "204", "%s: single tap must not dim the screen" % theme)
+                    self.assertNotIn(RADIO_WARN, plain(h.screen))
+                    h.advance(1.0)
+                    self.assertEqual(h.last_load, first_url, "%s: a single tap must not arm screen-off" % theme)
+                    self.assertFalse(self.radio_dark(h))
+                    # Once that timer has fired, another single press starts a
+                    # fresh single-tap timer (it is not mistaken for a double-tap).
+                    h.press("START")
+                    h.advance(0.4)
+                    h.finish_load()
+                    h.advance(0.2)
+                    self.assertEqual(h.last_load, second_url, "%s: a later single tap is previous again" % theme)
+                    self.assertFalse(self.radio_dark(h))
+                    self.assertEqual(self.bright(bl), "204")
+                finally:
+                    h.cleanup()
+
+    def test_radio_start_tap_without_previous_is_consumed_without_screen_off(self):
+        h, bl = self._start_radio()
+        try:
+            h.press("START")
+            h.advance(0.4)
+            self.assertIn("没有上一台", plain(h.screen))
+            self.assertFalse(self.radio_dark(h))
+            self.assertEqual(self.bright(bl), "204")
+            self.assertNotIn(RADIO_WARN, plain(h.screen))
+            h.advance(1.0)
+            self.assertFalse(self.radio_dark(h))
+            self.assertEqual(self.bright(bl), "204")
+        finally:
+            h.cleanup()
+
+    def test_double_tap_while_pending_is_consumed_and_does_not_restart_timer(self):
+        h, bl = self._start_radio()
+        try:
+            before_key = str(h.eval("require('testapi').get().state.playRow.key"))
+            h.press("START", 2)
+            self.assertIn(RADIO_WARN, plain(h.screen))
+            self.assertTrue(bool(h.eval("require('testapi').get().state.listenPending")))
+            # Both presses of a new double-tap during the warning are immediate
+            # no-ops: no previous switch, no second warning/timer restart.
+            h.press("START", 2)
+            self.assertEqual(str(h.eval("require('testapi').get().state.playRow.key")), before_key)
+            self.assertIn(RADIO_WARN, plain(h.screen))
+            self.assertTrue(bool(h.eval("require('testapi').get().state.listenPending")))
+            self.assertEqual(self.bright(bl), "204")
+            h.advance(2.7)
+            self.assertIn(RADIO_WARN, plain(h.screen), "pending START presses must not restart the 3 s timer")
+            self.assertEqual(self.bright(bl), "204")
+            h.advance(0.4)
+            self.assertEqual(self.bright(bl), "0")
+            self.assertTrue(self.radio_dark(h))
+        finally:
+            h.cleanup()
+
+    def test_stop_before_delayed_single_tap_cancels_previous(self):
+        h, bl = self._start_radio()
+        try:
+            h.press("DOWN")
+            h.advance(0.5)
+            h.finish_load()
+            h.advance(0.2)
+            before_url = h.last_load
+            h.press("START")  # pending single-tap timer
+            h.advance(0.1)
+            h.press("B")
+            h.advance(0.2)
+            self.assertEqual(h.stop_count, 1)
+            h.advance(0.3)  # well past the old 0.35 s single-tap timer
+            self.assertEqual(h.last_load, before_url,
+                             "stop before the single-tap timer must not call play_previous")
+            self.assertFalse(bool(h.eval("require('testapi').get().state.playing")))
+            self.assertFalse(self.radio_dark(h))
+            self.assertEqual(self.bright(bl), "204")
+            self.assertNotIn(RADIO_WARN, plain(h.screen))
+        finally:
+            h.cleanup()
+
+
+# =========================================================== X2 artist + title ====
+class TestAudit10X2ArtistTitle(Audit9Case):
+    def test_title_artist_compose_mixed_case_and_no_double_prefix(self):
+        h = boot_radio(self, "modern")
+        try:
+            play(h)
+            cases = [
+                ({"title": "Clocks", "artist": "Coldplay"}, "Coldplay - Clocks"),
+                ({"TITLE": "Clocks", "ARTIST": "Coldplay"}, "Coldplay - Clocks"),
+                ({"Title": "Clocks", "Artist": "Coldplay"}, "Coldplay - Clocks"),
+                ({"title": "Coldplay - Clocks", "artist": "Coldplay"}, "Coldplay - Clocks"),
+                ({"title": "Where Is My Mind?", "artist": "Pixies"}, "Pixies - Where Is My Mind?"),
+            ]
+            for meta, want in cases:
+                with self.subTest(meta=meta):
+                    h.set_prop("metadata", h._to_lua(meta))
+                    h.advance(1.05)
+                    self._assert_shown(h, want, "title+artist %r" % (meta,))
+        finally:
+            h.cleanup()
+
+    def test_artist_only_waits_and_bad_or_missing_artist_falls_back_to_title(self):
+        h = boot_radio(self, "modern")
+        try:
+            play(h)
+            for meta in ({"artist": "Coldplay"}, {"ARTIST": "Coldplay"}):
+                with self.subTest(meta=meta):
+                    h.set_prop("metadata", h._to_lua(meta))
+                    h.advance(1.05)
+                    self._assert_waiting(h, "artist-only %r" % (meta,))
+            for meta in ({"title": "Clocks", "artist": "play.mp3"},
+                         {"title": "Clocks", "artist": "Unknown"},
+                         {"title": "Clocks", "artist": "http://x/y"},
+                         {"title": "Clocks", "artist": ""}):
+                with self.subTest(meta=meta):
+                    h.set_prop("metadata", h._to_lua(meta))
+                    h.advance(1.05)
+                    self._assert_shown(h, "Clocks", "valid title + bad artist %r" % (meta,))
+            # Invalid UTF-8 artist with valid title: title alone, log once/station.
+            h.execute("__H.set_property('metadata', { ['title'] = 'Clocks', ['artist'] = string.char(255) })")
+            h.advance(1.05)
+            self._assert_shown(h, "Clocks", "invalid UTF-8 artist")
+            log_count = h.logs.count("invalid UTF-8 ignored for station")
+            self.assertEqual(log_count, 1, "invalid artist UTF-8 must be logged once per station")
+            h.execute("__H.set_property('metadata', { ['title'] = 'Clocks', ['artist'] = string.char(254) })")
+            h.advance(1.05)
+            self._assert_shown(h, "Clocks", "second invalid UTF-8 artist")
+            self.assertEqual(h.logs.count("invalid UTF-8 ignored for station"), 1,
+                             "invalid UTF-8 must still log only once per station")
+        finally:
+            h.cleanup()
+
+    def test_icy_precedence_and_fallthrough_to_streamtitle_or_title_artist(self):
+        h = boot_radio(self, "modern")
+        try:
+            play(h)
+            cases = [
+                ({"icy-title": "Real - ICY", "streamtitle": "Stream - Title",
+                  "title": "Clocks", "artist": "Coldplay"}, "Real - ICY"),
+                ({"streamtitle": "Stream - Title", "title": "Clocks", "artist": "Coldplay"},
+                 "Stream - Title"),
+                ({"icy-title": "play.mp3", "streamtitle": "Stream - Title",
+                  "title": "Clocks", "artist": "Coldplay"}, "Stream - Title"),
+                ({"icy-title": "play.mp3", "title": "Clocks", "artist": "Coldplay"},
+                 "Coldplay - Clocks"),
+                ({"icy-title": "Unknown", "title": "Clocks", "artist": "Coldplay"},
+                 "Coldplay - Clocks"),
+                ({"streamtitle": "play.mp3", "title": "Clocks", "artist": "Coldplay"},
+                 "Coldplay - Clocks"),
+            ]
+            for meta, want in cases:
+                with self.subTest(meta=meta):
+                    h.set_prop("metadata", h._to_lua(meta))
+                    h.advance(1.05)
+                    self._assert_shown(h, want, "ICY fallthrough %r" % (meta,))
+            # Invalid UTF-8 ICY must fall through to valid title+artist (not wait).
+            h.execute("__H.set_property('metadata', { ['icy-title'] = string.char(255), "
+                      "['title'] = 'Clocks', ['artist'] = 'Coldplay' })")
+            h.advance(1.05)
+            self._assert_shown(h, "Coldplay - Clocks", "invalid ICY falls through to title+artist")
+        finally:
+            h.cleanup()
+
+
 if __name__ == "__main__":
+    unittest.main(verbosity=2)
     unittest.main(verbosity=2)
