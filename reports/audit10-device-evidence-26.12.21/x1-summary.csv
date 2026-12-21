@@ -1,0 +1,10 @@
+test,input,gap_s,observed,result
+"single START on SomaFM","q",na,"play REPLAY 20:23:09; delta1; 0.928s after keyseq start (~0.428 after nominal press)","PASS previous ~0.35s timer"
+"double START on REPLAY","q,q",0.18,"warning at +0.733s; play delta 0; warning count 1","PASS warning not previous"
+"pending q","q",na,"warn_delta0 play_delta0 bright204","PASS no-op"
+"dark q wake","q",na,"bright61 peek1 warn0 play0","PASS wake/consumed"
+"peek q re-dark","q",na,"bright0 redark+1 warn0 play0; stays 0 5.5s","PASS"
+"B dark","x",na,"bright204 restore+1 stop-to-list30ms trim1 saved absent","PASS"
+"stop during tap","q,x",0.15,"play_delta0 warn0 stop30ms trim; no delayed previous after 3s","PASS"
+"stop during pending","q,q,x",0.18,"warn+1; bright204; no dark after3.5s; play_delta0; trim1; menu open later","PASS"
+"TV single START","q",na,"CCTV-1 after 20:24:44; 0.621s after keyseq start (~0.121s after press); immediate","PASS"

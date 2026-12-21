@@ -1,0 +1,65 @@
+=== STOP leftovers
+BR=204
+=== RESTORE actual baseline state (keep post-update slots: app/a 26.12.21, app/b 26.12.20c)
+settings.txt: OK
+goodlines.txt: OK
+favorites.txt: OK
+recents.txt: OK
+resume.txt: OK
+state_restore_rc=0
+theme=dos386
+channel_banner=1
+play_hints=off
+decode=quality
+play_info=off
+hwdec=1
+sleep_timer=0
+listen_only=0
+app_update_check=0
+volume=80
+source=/storage/roms/TV/iptv4_2.m3u
+date=2026-12-20
+seconds=541
+history=2026-12-19=3590
+
+BR=204
+ES=active
+brightness=204
+route=default via 192.168.0.1 dev wlan0 
+=== FINAL STATE
+20:31:37
+build=tern-tv-26.12.21
+seq=26122101
+version=26.12.21
+build=tern-tv-26.12.20c
+seq=26122003
+version=26.12.20c
+a6464cd64ca5c64c1152e5f3d225333b902debfa13e9b7a082fae2a19cb7e4c5  settings.txt
+548a21b3963b0350e13ecf8c8e9a9e8cbde3bf70ad1c9ae8d0af6964bb9d2c7a  goodlines.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  favorites.txt
+63c76bbc381a59e07f1954160de797ec0f29f6bccb628eef4ae49c3372c2052b  recents.txt
+0b97d9d0b3e97048f233bd8d2b86e2aeda6d20df34694db3e2e416595e2e7845  resume.txt
+theme=dos386
+play_hints=off
+play_info=off
+hwdec=1
+sleep_timer=0
+listen_only=0
+app_update_check=0
+volume=80
+source=/storage/roms/TV/iptv4_2.m3u
+date=2026-12-20
+seconds=541
+history=2026-12-19=3590
+
+978 .selfupdate/update.json
+6ca7dcc1643494f5b78af5c801b1e5da8a324a3b9e83e93ad616d70d69477e62  .selfupdate/update.json
+tern-tv-26.12.21
+
+978 app/a/WHATS_NEW.json
+6ca7dcc1643494f5b78af5c801b1e5da8a324a3b9e83e93ad616d70d69477e62  app/a/WHATS_NEW.json
+app/a/SOURCE.txt:Build: tern-tv-26.12.21   Variant: full
+app/b/SOURCE.txt:Build: tern-tv-26.12.20c   Variant: full
+temp_multi=0
+-rwxr-xr-x    1 root     root       3868008 Dec 20 20:31 /storage/roms/.tern-uiux-test/audit10-26.12.21-evidence.tar.gz
+CLEANUP_21_DONE

@@ -1,0 +1,9 @@
+check,theme,evidence,result
+"radio START warning text","DOS386 + modern","x4_warn_radio_dos386.png; x4_warn_radio_modern.png","PASS fits"
+"listen-only warning text","DOS386 + modern","x4_listen_dos386.png; x4_listen_modern.png","PASS fits"
+"radio info 4th row L2+R2 同按 静音","modern + DOS386","x4_radio_info_modern.png; x4_radio_info_dos386.png","PASS no overlap"
+"radio info + sleep row","modern","x4_radio_info_modern_sleep.png","PASS 睡眠 1 分钟 fits"
+"modern hints padding radio","modern","x4_radio_hints_modern.png","PASS panel x=12 text x=20 ink x=23"
+"modern hints padding TV","modern","x4_tv_hints_modern.png","PASS panel x=12 text x=20 ink x=23"
+"radio bottom L2/R2 音量","all","hint shots","PASS present; mute chord only in info card"
+"TV 7 hints fit","DOS386 + modern","x1_tv_hints_chip_dos386.png; x4_tv_hints_modern.png","PASS all 7 fit"
