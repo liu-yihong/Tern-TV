@@ -16,6 +16,7 @@ Audits, design guides and investigations for Tern TV, with the screenshots and e
 | [AUDIT-8.md](AUDIT-8.md) | uiux33, radio mode | `audit8-ui-evidence.png`, `audit8-evidence/` |
 | [AUDIT-9.md](AUDIT-9.md) | 26.12.20b, versioning, memory | `audit9-ui-evidence.png`, `audit9-evidence/` |
 | [AUDIT-10.md](AUDIT-10.md) | 26.12.20c, radio titles and screen-off | `audit10-ui-evidence.png`, `audit10-evidence/` |
+| [AUDIT-11.md](AUDIT-11.md) | 26.12.21, START double-tap, Ogg titles | `audit11-ui-evidence.png`, `audit11-evidence/` |
 
 **AUDIT-9 remediation (26.12.20c, PUBLISHED 2026-12-20T23:46:08Z — release 490515773; tag/main `v26.12.20c` = `9969790`; CI green at `9969790`: tag 50696451646, main 50696448810; 7 uploaded assets; anonymous verification PASSED):** [docs/audit9-remediation.md](../docs/audit9-remediation.md) — W1 radio title filter, W3 retro 20 px hints and W4 START radio screen-off fixed; W2 accepted/deferred; W4 audio-only detection deferred; tests 854 OK / 30 skipped; **device validation Task-163 is PASS with limits (2026-12-20) — update PASS (actual slots app/b 26.12.20c + app/a 26.12.20b); W3 PASS; W4 PASS with limits; W1 real classical/& positive NOT obtained (limitation; harness proves filter); terminal fail_list PASS; real Wi-Fi radio-off not tested; no 2h soak**.
 
