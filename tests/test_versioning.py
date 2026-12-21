@@ -167,14 +167,18 @@ class TestCutCli(unittest.TestCase):
         if had_cuts:
             self.assertEqual(cuts_path.read_bytes(), old_cuts)
 
-        # taken (git tags + cuts) determines the next letter.  The real cuts.txt
-        # now has 26.12.20, 26.12.20b and 26.12.20c, so a v<day> tag gives d.
+        # taken (git tags + cuts) determines the next letter.  Compute the
+        # expected value from today's cuts so this stays true across a UTC date
+        # rollover (the real cuts may belong to an earlier day).
+        taken = set(BR.read_cuts(cuts_path))
+        taken.add(day)  # mocked v<day> tag means the base flight for today is taken
+        expected = BR.next_flight(taken)
         with mock.patch.object(BR, "git_tags", return_value=["v" + day]), \
                 mock.patch.object(BR, "CUTS_PATH", cuts_path), \
                 contextlib.redirect_stdout(io.StringIO()) as buf:
             rc = BR.main(["--cut", "--dry-run"])
         self.assertEqual(rc, 0)
-        self.assertIn("DRY-RUN cut: version " + day + "d", buf.getvalue())
+        self.assertIn("DRY-RUN cut: version " + expected, buf.getvalue())
         self.assertEqual((PROJECT / "src" / "config.lua").read_bytes(), config_before)
 
     def test_cut_rejects_explicit_build_id_and_verify_combinations(self):
