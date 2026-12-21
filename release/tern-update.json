@@ -1,27 +1,27 @@
 {
   "schema": 1,
-  "build": "tern-tv-26.12.21",
-  "seq": 26122101,
-  "version": "26.12.21",
-  "label": "26.12.21",
-  "published": "2026-12-21T01:51:57Z",
+  "build": "tern-tv-26.12.21b",
+  "seq": 26122102,
+  "version": "26.12.21b",
+  "label": "26.12.21b",
+  "published": "2026-12-21T03:07:23Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "电台 START 单击回到上一台，双击熄屏；熄屏后任意键亮屏。",
-    "Ogg 电台会显示“歌手 - 曲名”；电台信息卡标注 L2+R2 静音。",
+    "电台信息卡在像素主题下加高，静音提示不再贴住边框。",
+    "只听模式下的电台，按 START 也会回到上一台。",
     "从 uiux28 或更早版本更新时若提示“更新未完成”，重启即可。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21/tern-tv-26.12.21-lean.zip",
-      "size": 3650934,
-      "sha256": "2e632b3f354fd25506eb38e87d6ed4e5f9d712654365fa8a5b7599dd0c3c5387"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21b/tern-tv-26.12.21b-lean.zip",
+      "size": 3652140,
+      "sha256": "71feb3b77fd0dfdf9cf2c050c2a29bade09747c921f275bae84ff979c2dfb7f3"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21/tern-tv-26.12.21-full.zip",
-      "size": 27501222,
-      "sha256": "2a70fc492508cc24c217738c09e9ad825adc0eda65eaa6f2f063b86a150b8196"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21b/tern-tv-26.12.21b-full.zip",
+      "size": 27502407,
+      "sha256": "9ef4315932f67be424c0da056beefe2f7860f93cc1db4a7e2d6191dbe27312cd"
     }
   }
 }
