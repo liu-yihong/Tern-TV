@@ -37,3 +37,8 @@
 - Modern ASS: arrows styled with Unifont (then Liberation Sans) so ←→ centres on CJK 修改/分组; retro bitmap: per-codepoint arrow vertical nudge.
 - Retro top banner: `Tern TV │ 源: guovin2 …` separator (U+2502).
 - Evidence `verification/phase3f-arrow-separator-notes.md`, `p3f_*.png`; installed and smoke-tested.
+
+
+## 26.12.21c note — ALSA Master volume (supersedes earlier mpv-only volume notes)
+
+ALSA Master is now the single volume master; the app mirrors it. In ALSA mode volume keys/L2+R2 write ALSA Master only (5% steps, readback ±1); 0% sets the mpv digital zero floor (mpv0 at Master0; mpv100 any >0); mute is mpv-only; boot/quit clips 60% of master once; sleep fade mpv-only. Full behaviour/limits: [volume-master.md](volume-master.md) · Task-182 evidence: [reports/volume-master-readonly-20261221.md](../reports/volume-master-readonly-20261221.md). Device validation pending Task-187.

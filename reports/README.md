@@ -24,6 +24,8 @@ Audits, design guides and investigations for Tern TV, with the screenshots and e
 
 **AUDIT-11 device validation (Task-177, 26.12.21b):** [audit11-device-validation-26.12.21b.md](audit11-device-validation-26.12.21b.md) + [audit11-device-evidence-26.12.21b/](audit11-device-evidence-26.12.21b/) — **PASS with limits**: update app/b 26.12.21b + app/a 26.12.21; Y2 8-run card bounds; Y3 radio listen-only START; normal X1 regression; actual user state restored (`7536f79d…5032a`, vol100, watch566); limits uinput/screenshot threshold/synthetic sleep; X2/X3 not re-run; Wi-Fi off open; no 2h soak.
 
+**Volume master read-only evidence (Task-182, 26.12.21c):** [volume-master-readonly-20261221.md](volume-master-readonly-20261221.md) — saved app volume 100 vs ALSA Master 40%; asound.conf softvol Master; one ALSA stage; no Pulse/wpctl; feature docs [docs/volume-master.md](../docs/volume-master.md).
+
 **AUDIT-9 device validation (Task-163, 26.12.20c):** [audit9-device-validation-26.12.20c.md](audit9-device-validation-26.12.20c.md) — **PASS with limits**; evidence [audit9-device-evidence-26.12.20c/](audit9-device-evidence-26.12.20c/); actual slots app/b 26.12.20c + app/a 26.12.20b; W1 real classical/`&` positive NOT obtained (limitation; harness proves filter); W3 PASS; W4 PASS with limits (no true EOF reconnect while dark; no multi-address radio); terminal fail_list PASS; real Wi-Fi radio-off not tested; no 2h soak.
 
 ## Guides and investigations
