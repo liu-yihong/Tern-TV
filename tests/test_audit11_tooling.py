@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -261,8 +262,10 @@ class TestCutGitGuards(unittest.TestCase):
         root = self._tiny_repo()
         cfg = root / "src" / "config.lua"
         before = cfg.read_text(encoding="utf-8")
-        cfg.write_text(before.replace('Config.APP_VERSION = "26.12.21"',
-                                      'Config.APP_VERSION = "99.99.99"'), encoding="utf-8")
+        # Dirty the tracked config regardless of the current flight version
+        # (hardcoding 26.12.21 broke on the 26.12.21b cut).
+        cfg.write_text(re.sub(r'(Config\.APP_VERSION\s*=\s*)"[^"]*"',
+                              r'\1"99.99.99"', before, count=1), encoding="utf-8")
         cuts_before = (root / "release" / "cuts.txt").read_bytes()
         head_before = _git(root, "rev-parse", "HEAD").stdout.strip()
         p = _run_tool(root, "--cut", "--variant", "lean")
