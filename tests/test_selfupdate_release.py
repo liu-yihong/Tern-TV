@@ -37,7 +37,7 @@ def _load_br():
 BR = _load_br()
 from test_audit5_release import _find_bash, _rewrite_zip, HAVE_BUNDLE  # noqa: E402
 
-BUILD_ID = "tern-tv-26.12.20c"
+BUILD_ID = "tern-tv-26.12.21"
 BUNDLE_ID = "e02791f8e6bf"  # sha256(shipped gate3a-mpv/SHA256SUMS)[:12] for the unchanged bundle
 
 
@@ -60,7 +60,7 @@ class TestUiux18PayloadAndVerify(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # VERSIONING.md: make verify tests deterministic even after the real
-        # v26.12.20c tag / cuts.txt exists (CI tag run): only a legacy tag is seen.
+        # v26.12.21 tag / cuts.txt exists (CI tag run): only a legacy tag is seen.
         cls._tagpatch = mock.patch.object(BR, "git_tags", return_value=["uiux36"])
         cls._tagpatch.start()
         cls.addClassCleanup(cls._tagpatch.stop)
@@ -212,9 +212,9 @@ class TestUiux18PayloadAndVerify(unittest.TestCase):
         self.assertFalse((self.tmp / "tern-update.json").exists())
 
     def test_read_config_identity_current(self):
-        self.assertEqual(self.ident["version"], "26.12.20c")
-        self.assertEqual(self.ident["label"], "26.12.20c")
-        self.assertEqual(self.ident["seq"], 26122003)
+        self.assertEqual(self.ident["version"], "26.12.21")
+        self.assertEqual(self.ident["label"], "26.12.21")
+        self.assertEqual(self.ident["seq"], 26122101)
         self.assertIn("commit=", BR.render_version_text("bid", env={"TERN_COMMIT": "abc123"}))
         self.assertIn("commit=abc123", BR.render_version_text("bid", env={"TERN_COMMIT": "abc123"}))
 
@@ -244,9 +244,9 @@ class TestUpdateJson(unittest.TestCase):
         info = self.info
         self.assertEqual(info["schema"], 1)
         self.assertEqual(info["build"], BUILD_ID)
-        self.assertEqual(info["seq"], 26122003)
-        self.assertEqual(info["version"], "26.12.20c")
-        self.assertEqual(info["label"], "26.12.20c")
+        self.assertEqual(info["seq"], 26122101)
+        self.assertEqual(info["version"], "26.12.21")
+        self.assertEqual(info["label"], "26.12.21")
         self.assertEqual(info["published"], "2026-12-20T09:00:00Z")
         self.assertEqual(info["min_seq"], 18)
         self.assertEqual(info["notes_zh"], ["修复 A", "新增 B"])
@@ -254,7 +254,7 @@ class TestUpdateJson(unittest.TestCase):
         self.assertEqual(info["bundle_id"], BR.bundle_id_for_zip(self.full))
         for variant, path in (("lean", self.lean), ("full", self.full)):
             a = info["assets"][variant]
-            self.assertEqual(a["url"], "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20c/%s-%s.zip" % (BUILD_ID, variant))
+            self.assertEqual(a["url"], "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21/%s-%s.zip" % (BUILD_ID, variant))
             self.assertEqual(a["size"], path.stat().st_size)
             self.assertEqual(a["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
             self.assertNotIn("/latest/", a["url"])
@@ -271,6 +271,8 @@ class TestUpdateJson(unittest.TestCase):
         rc, out = _quiet(BR.verify_update_json, self.json_path, previous_json={"seq": 26122002})
         self.assertEqual(rc, 0, out + " previous flight 26.12.20b (seq 26122002) must be accepted as previous")
         rc, out = _quiet(BR.verify_update_json, self.json_path, previous_json={"seq": 26122003})
+        self.assertEqual(rc, 0, out + " previous flight 26.12.20c (seq 26122003) must be accepted as previous")
+        rc, out = _quiet(BR.verify_update_json, self.json_path, previous_json={"seq": 26122101})
         self.assertNotEqual(rc, 0)
         self.assertIn("not greater", out)
         rc, out = _quiet(BR.main, ["--verify-update-json", str(self.json_path), "--out-dir", str(self.tmp)])
@@ -278,7 +280,7 @@ class TestUpdateJson(unittest.TestCase):
 
     def test_verify_update_json_rejects_url_and_size_tampering(self):
         bad = json.loads(json.dumps(self.info))
-        bad["assets"]["lean"]["url"] = bad["assets"]["lean"]["url"].replace("/download/v26.12.20c/", "/latest/download/")
+        bad["assets"]["lean"]["url"] = bad["assets"]["lean"]["url"].replace("/download/v26.12.21/", "/latest/download/")
         p = self.tmp / "bad-url.json"
         p.write_text(json.dumps(bad), encoding="utf-8")
         rc, out = _quiet(BR.verify_update_json, p)
@@ -328,7 +330,7 @@ class TestLauncherScriptContracts(unittest.TestCase):
                        'sha256sum -c -', 'TERN_SELFUPDATE_ALLOW_HTTP', 'releases/download/*',
                        'VERSION does not match update info', 'bundle id mismatch', 'trial.tmp', 'selfupdate.sh'):
             self.assertIn(needle, su)
-        self.assertNotIn('latest/download/tern-tv-26.12.20c', su)
+        self.assertNotIn('latest/download/tern-tv-26.12.21', su)
 
     def test_deploy_to_device_maps_new_launcher_files(self):
         t = (PROJECT / "tools" / "deploy_to_device.py").read_text(encoding="utf-8")
@@ -450,7 +452,7 @@ def _make_update_zip(zip_path, build, seq, *, include_ports_script=True, gate3a=
     files = {}
     def add(arc, data):
         files[arc] = data if isinstance(data, bytes) else data.encode("utf-8")
-    add("ports/tern-tv/VERSION", "build=%s\nseq=%d\nversion=26.12.20c\nlabel=26.12.20c\ncommit=test\n" % (build, seq))
+    add("ports/tern-tv/VERSION", "build=%s\nseq=%d\nversion=26.12.21\nlabel=26.12.21\ncommit=test\n" % (build, seq))
     add("ports/tern-tv/SOURCE.txt", "Build: %s   Variant: %s\n" % (build, source_variant))
     add("ports/tern-tv/SOURCE-full.txt", "Build: %s   Variant: full\n" % build)
     add("ports/tern-tv/run.sh", "#!/bin/bash\nexit 0\n")
@@ -618,7 +620,7 @@ class TestSelfupdateStage(unittest.TestCase):
         work = _tmpdir("selfupdate-u7"); self.addCleanup(shutil.rmtree, work, True)
         gamedir = work / "gamedir"; (gamedir / "app").mkdir(parents=True)
         su = gamedir / ".selfupdate"; su.mkdir()
-        info = {"schema": 1, "build": BUILD_ID, "seq": 18, "label": "26.12.20c",
+        info = {"schema": 1, "build": BUILD_ID, "seq": 18, "label": "26.12.21",
                 "notes_zh": ["第一行更新内容", "第二行更新内容"]}
         raw = json.dumps(info, ensure_ascii=False)
         (su / "update.json").write_text(raw, encoding="utf-8")

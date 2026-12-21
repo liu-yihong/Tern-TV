@@ -1,27 +1,27 @@
 {
   "schema": 1,
-  "build": "tern-tv-26.12.20c",
-  "seq": 26122003,
-  "version": "26.12.20c",
-  "label": "26.12.20c",
-  "published": "2026-12-20T23:31:31Z",
+  "build": "tern-tv-26.12.21",
+  "seq": 26122101,
+  "version": "26.12.21",
+  "label": "26.12.21",
+  "published": "2026-12-21T01:51:57Z",
   "min_seq": 18,
   "bundle_id": "e02791f8e6bf",
   "notes_zh": [
-    "电台歌曲标题不再误隐藏含 &、?、#、= 或 Op.9、Vol.3 等名称。",
-    "电台播放时按 START 熄屏，任意键唤醒，B 继续停止。",
+    "电台 START 单击回到上一台，双击熄屏；熄屏后任意键亮屏。",
+    "Ogg 电台会显示“歌手 - 曲名”；电台信息卡标注 L2+R2 静音。",
     "从 uiux28 或更早版本更新时若提示“更新未完成”，重启即可。"
   ],
   "assets": {
     "lean": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20c/tern-tv-26.12.20c-lean.zip",
-      "size": 3648095,
-      "sha256": "d96f819c0e9751bddbb284330b3dc401c06421449da2106579dc1aecbcb1c686"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21/tern-tv-26.12.21-lean.zip",
+      "size": 3650934,
+      "sha256": "2e632b3f354fd25506eb38e87d6ed4e5f9d712654365fa8a5b7599dd0c3c5387"
     },
     "full": {
-      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.20c/tern-tv-26.12.20c-full.zip",
-      "size": 27498354,
-      "sha256": "e17b1c0e05f3e74af359c2aa004483dc60b2a3685814409f36d5d8cd282a57f1"
+      "url": "https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21/tern-tv-26.12.21-full.zip",
+      "size": 27501222,
+      "sha256": "2a70fc492508cc24c217738c09e9ad825adc0eda65eaa6f2f063b86a150b8196"
     }
   }
 }

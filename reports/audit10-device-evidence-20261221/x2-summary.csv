@@ -1,0 +1,3 @@
+station,source,codec,container,media_title,direct_samples,app_samples,title_artist_separate,metadata_values,screen
+"Dance Wave!","https://dancewave.online/dance.ogg","vorbis","ogg","Dance Wave!",30,20,"NO",title="Dance Wave!" only (station name) + static server/icy fields; no artist; no icy-title,"等待曲目信息… / 电台直播"
+"LISTEN.moe Jpop","https://listen.moe/opus","opus","ogg","opus",30,15,"NO",only icy-br/icy-description/icy-genre/icy-name(JPOP Stream)/icy-pub; no title/artist/icy-title,"等待曲目信息… / 电台直播"

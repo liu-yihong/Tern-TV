@@ -18,15 +18,15 @@ from lua_harness import DEFAULT_PLAYLIST, lua_to_py  # noqa: E402
 from test_audit import AuditTestCase, FAST, plain  # noqa: E402
 from test_selfupdate_lua import app_build, async_argv, su, current_build_id  # noqa: E402
 
-CUR = "tern-tv-26.12.20c"
-VERSION = "build=%s\nseq=26122003\nversion=26.12.20c\nlabel=26.12.20c\ncommit=abc1234\n" % CUR
+CUR = "tern-tv-26.12.21"
+VERSION = "build=%s\nseq=26122101\nversion=26.12.21\nlabel=26.12.21\ncommit=abc1234\n" % CUR
 SLOT_NOTES = ["槽内第一行", "槽内第二行"]
 NEWER_NOTES = ["较新版本的第一行", "较新版本的第二行"]
 
 
 def _info(build, notes, label=None):
-    version = build[len("tern-tv-"):] if build.startswith("tern-tv-") else "26.12.20c"
-    return json.dumps({"schema": 1, "build": build, "seq": 26122003, "version": version,
+    version = build[len("tern-tv-"):] if build.startswith("tern-tv-") else "26.12.21"
+    return json.dumps({"schema": 1, "build": build, "seq": 26122101, "version": version,
                        "label": label or version, "notes_zh": notes, "min_seq": 18,
                        "bundle_id": "e02791f8e6bf",
                        "assets": {"lean": {"url": "https://example.test/l.zip", "size": 1, "sha256": "a" * 64},
@@ -255,7 +255,7 @@ class TestAudit7U7SlotNotes(AuditTestCase):
         self.assertTrue(h.home_exists(".selfupdate/whats_new_seen"))
         # A newer check overwriting update.json must not erase About -> Y now.
         h.write_home(".selfupdate/update.json",
-                     _info("tern-tv-26.12.21", NEWER_NOTES, label="26.12.21"))
+                     _info("tern-tv-26.12.21b", NEWER_NOTES, label="26.12.21b"))
         wn = lua_to_py(h.eval("require('testapi').get().SelfUpdate.whats_new()"))
         self.assertEqual([str(x) for x in wn["notes"]], SLOT_NOTES)
         self.assertTrue(bool(h.eval("require('testapi').get().SelfUpdate.show_whats_new()")))

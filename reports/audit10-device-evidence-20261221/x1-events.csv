@@ -1,0 +1,5 @@
+injection,wall,intended_hold_s,qprobe_event,mpv_time_s
+1 keyinject q,"19:39:29",0.10,"q:press key=q",7.5242
+2 keyhold q 0.8,"19:39:33",0.80,"q:press key=q",10.3978
+3 keyhold q 0.4,"19:39:36",0.40,"q:press key=q",13.7335
+4 keyinject q,"19:39:38",0.10,"q:press key=q",16.6693

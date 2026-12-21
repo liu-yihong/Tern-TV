@@ -1,0 +1,5 @@
+probe,mpv,station,samples,span_s,station_changes,track_before,track_after,unique_metadata,title_artist_keys,icy_title,codec,container,media_title,conclusion
+"app_hw42_rpmellow","HW 0.42.0 app","RP Mellow (Ogg FLAC)",327,333.2,1,"Hem - Reservoir","Mazzy Star - Into Dust","station ICY fields only","none",""" all samples","flac","ogg","mellow-flac","ABSENT"
+"hw42_rondo","HW 0.42.0 direct","Rondo Classic (native FLAC)",324,331.1,1,"Beethoven Cello Sonata op.102 no.2","Schubert Symphony No.5 D485 iii Menuetto","{}","none","no property","flac","flac","klasu.flac","ABSENT"
+"st34_rondo","stock 0.34 direct","Rondo Classic (native FLAC)",324,331.4,1,"Beethoven Cello Sonata op.102 no.2","Schubert Symphony No.5 D485 iii Menuetto","{}","none","no property","flac","flac","klasu.flac","ABSENT"
+"st34_rpmellow","stock 0.34 direct","RP Mellow (Ogg FLAC)",324,331.6,1,"Hem - Reservoir","Mazzy Star - Into Dust","station ICY fields only","none",""" all samples","flac","ogg","mellow-flac","ABSENT"

@@ -96,7 +96,7 @@ class TestF18HardwareLabels(AuditTestCase):
         text = plain(h.screen)
         # AUDIT-2 UX7: About is for viewers: Tern TV's own version/build, then
         # the player version, decoder, data folder, sources and licence pointer.
-        self.assertIn("Tern TV 26.12.20c+dev · 完整版", text,
+        self.assertIn("Tern TV 26.12.21+dev · 完整版", text,
                       "About should lead with the flight version (+dev in the harness)")
         self.assertNotIn("Phase 16", text, "old developer phase label should be gone from About")
         self.assertNotIn("v0.42.0-UNKNOWN", text, "the mpv version must not pose as the app version")
