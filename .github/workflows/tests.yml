@@ -43,7 +43,7 @@ jobs:
       - name: Report failing tests (diagnostic)
         if: failure()
         run: |
-          MSG="$(tail -60 /tmp/tern-tests.log | tr '\n' '|' | cut -c1-6000)"
+          MSG="$(tail -20 /tmp/tern-tests.log | tr '\n' '|' | cut -c1-6000)"
           echo "::error title=CI tail::$MSG"
 
       # The snapshots in tests/baseline/ are the pre-audit code, so this run is
