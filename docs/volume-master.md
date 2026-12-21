@@ -1,6 +1,6 @@
 # Master volume — ALSA Master is the single volume master (26.12.21c)
 
-**Status: implemented in 26.12.21c — cut/built 2026-12-21T04:17:43Z; seq 26122103; build `tern-tv-26.12.21c`; code/build commit `3ba3e27`; cut auto-commit `8da6f14` — PRE-PUBLICATION; device validation pending Task-187 (no PASS claim).** Previous published: 26.12.21b (release 490660263; tag/main `1ffae78`; Task-177 PASS with limits). Record: [docs/versioning.md](versioning.md); read-only device evidence: [reports/volume-master-readonly-20261221.md](../reports/volume-master-readonly-20261221.md).
+**Status: implemented in 26.12.21c — cut/built 2026-12-21T04:17:43Z; PUBLISHED 2026-12-21T04:28:23Z (release 490703004; tag/main `db52e2b`; build `3ba3e27`; cut `8da6f14`; CI 50728075506/50728066818; 7 uploaded assets; anonymous verification PASSED)
 
 ## Why
 
