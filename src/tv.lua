@@ -2330,7 +2330,7 @@ require("testapi").register({ state = state, settings = settings, SettingsKit = 
   Overlays = Overlays, AutoUpdate = AutoUpdate, SelfUpdate = SelfUpdate, BootAnim = BootAnim, Quit = Quit, Volume = Volume, Power = Power, MemTrim = MemTrim, Ctx = Ctx,
   BootSeq = BootSeq, BootModern = BootModern, BootSound = BootSound, list_sources = list_sources, load_source = load_source, get_channels = function() return channels end, get_rows = function() return allRows end, currentRows = currentRows })
 
-mp.set_property_number("volume", settings.volume)
+Volume.apply_startup()
 apply_playback_options()
 mp.register_event("shutdown", function() Power.set_backlight_off(false) end)
 if settings.source and settings.source ~= "" and settings.source ~= Config.PLAYLIST then

@@ -20,6 +20,27 @@ function M.new(env)
     if ok and v ~= nil then return v and true or false end
     return false
   end
+  -- ALSA Master mode: boot clips pass 100 so the hardware master attenuates once
+  -- (BootSound scales its own 60% on top); missing helper keeps the old value.
+  local function sound_volume()
+    local v = env.volume
+    if v and type(v.sound_volume) == 'function' then
+      local ok, n = pcall(v.sound_volume)
+      if ok and tonumber(n) ~= nil then return tonumber(n) end
+    end
+    return tonumber(settings.volume) or 0
+  end
+  -- Audibility gate: ALSA mode uses a fresh master read (an external mixer
+  -- change while running must silence/un-silence the clip); missing helper or
+  -- mpv fallback uses the old settings.volume > 0 condition.
+  local function sound_audible()
+    local v = env.volume
+    if v and type(v.is_audible) == 'function' then
+      local ok, a = pcall(v.is_audible)
+      if ok and a ~= nil then return a == true end
+    end
+    return (tonumber(settings.volume) or 0) > 0
+  end
   local function today() return os.getenv('TERN_TODAY') or os.date('%Y-%m-%d') end
   local function day_file() return tostring(Config.HOME) .. '/.boot_anim_day' end
   local function read_day() local f = io.open(day_file(), 'r'); if f then local s = f:read('*l') or ''; f:close(); return s end return '' end
@@ -235,10 +256,10 @@ function M.new(env)
       pcall(function() mp.set_property_bool('mute', true) end)
     end
     if mode == 'anim' and not opts.replay then write_day() end
-    if mode == 'anim' and sound_allowed('boot') and not boot.prev_mute and (tonumber(settings.volume) or 0) > 0 and env.BootSound then
+    if mode == 'anim' and sound_allowed('boot') and not boot.prev_mute and sound_audible() and env.BootSound then
       local sound_started = Util.uptime_ms()
       local ok, handle = pcall(env.BootSound.play, 'boot', theme, speed, {
-        volume = tonumber(settings.volume) or 0, log = log, detach = false,
+        volume = sound_volume(), log = log, detach = false,
         on_done = function(ok2, result, err)
           local b = state.bootanim
           if b and b.active and not ok2 and (Util.uptime_ms() - sound_started) <= 300 then

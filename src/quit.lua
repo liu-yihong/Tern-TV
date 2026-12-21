@@ -290,15 +290,35 @@ function M.new(env)
     local m = settings.boot_sound or 'off'
     return m == 'both' or m == 'quit'
   end
+  -- ALSA Master mode: pass 100 so the hardware master attenuates once; missing
+  -- helper keeps the old settings.volume argument (mpv fallback unchanged).
+  local function sound_volume()
+    local v = env.volume
+    if v and type(v.sound_volume) == 'function' then
+      local ok, n = pcall(v.sound_volume)
+      if ok and tonumber(n) ~= nil then return tonumber(n) end
+    end
+    return tonumber(settings.volume) or 0
+  end
+  -- ALSA mode: fresh master read for the audibility gate (external mixer changes
+  -- while running are respected); missing helper/mpv fallback keeps settings.volume.
+  local function sound_audible()
+    local v = env.volume
+    if v and type(v.is_audible) == 'function' then
+      local ok, a = pcall(v.is_audible)
+      if ok and a ~= nil then return a == true end
+    end
+    return (tonumber(settings.volume) or 0) > 0
+  end
   local function maybe_quit_sound(g, muted)
-    if muted or not sound_allowed_quit() or (tonumber(settings.volume) or 0) <= 0 then return nil end
+    if muted or not sound_allowed_quit() or not sound_audible() then return nil end
     if not env.BootSound then return nil end
     -- Keep the quit sound as a normal (non-detached) async subprocess and hold
     -- the goodbye until it finishes.  Device check: with detach=true,
     -- mp.abort_async_command did not kill the child, so any-key skip let the
     -- clip keep playing to its end.  Non-detached abort works (boot skip).
     local ok, handle = pcall(env.BootSound.play, 'quit', g.theme, 'standard', {
-      volume = tonumber(settings.volume) or 0, log = log, detach = false,
+      volume = sound_volume(), log = log, detach = false,
       on_done = function() g.sound_done = true end,
     })
     if ok and handle then return handle end

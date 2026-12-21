@@ -292,6 +292,9 @@ class LuaHarness:
             # The 15 s auto update check is opt-in in tests; timing tests pass
             # env={"TERN_SELFUPDATE_AUTOCHECK": "1"} explicitly.
             "TERN_SELFUPDATE_AUTOCHECK": "0",
+            # AUDIT-11 follow-up: old tests stay on the deterministic legacy mpv
+            # volume path even on a Linux host with amixer; env overrides it.
+            "TERN_VOLUME_BACKEND": "mpv",
         }
         if env:
             for k, v in env.items():
