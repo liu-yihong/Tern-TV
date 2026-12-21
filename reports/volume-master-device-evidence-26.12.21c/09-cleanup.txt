@@ -1,0 +1,59 @@
+=== STOP leftovers (keep ES)
+=== RESTORE actual pre-task state (settings 7536f79d, vol100, watch566, recents 5c362e7b, resume ebdbe11f; ALSA Master 40)
+settings.txt: OK
+goodlines.txt: OK
+favorites.txt: OK
+recents.txt: OK
+resume.txt: OK
+state_restore_rc=0
+ALSA Master:
+  Playback channels: Front Left - Front Right
+  Front Left: Playback 40 [40%] [-24.00dB]
+  Front Right: Playback 40 [40%] [-24.00dB]
+ALSA cget:
+  ; type=INTEGER,access=rw---RW-,values=2,min=0,max=100,step=0
+  : values=40,40
+  | dBscale-min=-40.00dB,step=0.40dB,mute=0
+ES=active
+brightness=204
+route=default via 192.168.0.1 dev wlan0 
+=== FINAL STATE
+22:41:41
+build=tern-tv-26.12.21c
+seq=26122103
+version=26.12.21c
+build=tern-tv-26.12.21b
+seq=26122102
+version=26.12.21b
+7536f79d811990ae4b1be65971feb913a4a0d5a8724a5dee62536772b7f5032a  settings.txt
+548a21b3963b0350e13ecf8c8e9a9e8cbde3bf70ad1c9ae8d0af6964bb9d2c7a  goodlines.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  favorites.txt
+5c362e7bde111f80faa15212e4e8ee9be58cf2695a274409376a139d82df7536  recents.txt
+ebdbe11f8ffe9d6c495e5b254181fb85ca0bb74ef367898e90a9ddc77ba642ed  resume.txt
+theme=dos386
+play_hints=off
+volume_scope=play
+play_info=off
+hwdec=1
+sleep_timer=0
+listen_only=0
+boot_sound=both
+volume=100
+source=/storage/roms/TV/iptv4_2.m3u
+date=2026-12-20
+seconds=566
+history=2026-12-19=3590
+
+alsa_final=  Playback channels: Front Left - Front Right
+  Front Left: Playback 40 [40%] [-24.00dB]
+cget=values=40,40
+987 .selfupdate/update.json
+7da822b3a85a3313ca7dc3b28d87ac437fb9be3f012a99d6f528102cdd7b2c0a  .selfupdate/update.json
+tern-tv-26.12.21c
+
+987 app/a/WHATS_NEW.json
+7da822b3a85a3313ca7dc3b28d87ac437fb9be3f012a99d6f528102cdd7b2c0a  app/a/WHATS_NEW.json
+app/a/SOURCE.txt:Build: tern-tv-26.12.21c   Variant: full
+app/b/SOURCE.txt:Build: tern-tv-26.12.21b   Variant: full
+-rwxr-xr-x    1 root     root        682543 Dec 20 22:41 /storage/roms/.tern-uiux-test/volume-master-26.12.21c-evidence.tar.gz
+CLEANUP_21C_DONE
