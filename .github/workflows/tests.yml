@@ -43,13 +43,8 @@ jobs:
       - name: Report failing tests (diagnostic)
         if: failure()
         run: |
-          {
-            echo '### Last 120 lines of test log'
-            echo '```'
-            tail -120 /tmp/tern-tests.log
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          grep -E '^(FAIL|ERROR):' /tmp/tern-tests.log | head -20 | while IFS= read -r line; do echo "::error title=test failure::$line"; done
+          MSG="$(tail -60 /tmp/tern-tests.log | tr '\n' '|' | cut -c1-6000)"
+          echo "::error title=CI tail::$MSG"
 
       # The snapshots in tests/baseline/ are the pre-audit code, so this run is
       # expected to fail many tests. --expect-regressions exits 0 only when the
