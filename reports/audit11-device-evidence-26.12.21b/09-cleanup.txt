@@ -1,0 +1,52 @@
+=== STOP leftovers
+BR=204
+=== RESTORE ACTUAL pre-task user state (backup 21:29; settings 7536f79d, vol100, watch566)
+settings.txt: OK
+goodlines.txt: OK
+favorites.txt: OK
+recents.txt: OK
+resume.txt: OK
+state_restore_rc=0
+theme=dos386
+channel_banner=1
+play_hints=off
+decode=quality
+play_info=off
+hwdec=1
+sleep_timer=0
+listen_only=0
+app_update_check=0
+volume=100
+source=/storage/roms/TV/iptv4_2.m3u
+date=2026-12-20
+seconds=566
+history=2026-12-19=3590
+
+BR=204
+ES=active
+brightness=204
+route=default via 192.168.0.1 dev wlan0 
+=== FINAL STATE
+21:42:35
+build=tern-tv-26.12.21
+seq=26122101
+version=26.12.21
+build=tern-tv-26.12.21b
+seq=26122102
+version=26.12.21b
+7536f79d811990ae4b1be65971feb913a4a0d5a8724a5dee62536772b7f5032a  settings.txt
+548a21b3963b0350e13ecf8c8e9a9e8cbde3bf70ad1c9ae8d0af6964bb9d2c7a  goodlines.txt
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  favorites.txt
+5c362e7bde111f80faa15212e4e8ee9be58cf2695a274409376a139d82df7536  recents.txt
+ebdbe11f8ffe9d6c495e5b254181fb85ca0bb74ef367898e90a9ddc77ba642ed  resume.txt
+route=default via 192.168.0.1 dev wlan0 
+962 .selfupdate/update.json
+0983063e5adc4f650bb1ecb0a18b0b8985a8f4068381ffbfa8a4fd6652c99380  .selfupdate/update.json
+tern-tv-26.12.21b
+
+962 app/b/WHATS_NEW.json
+0983063e5adc4f650bb1ecb0a18b0b8985a8f4068381ffbfa8a4fd6652c99380  app/b/WHATS_NEW.json
+app/a/SOURCE.txt:Build: tern-tv-26.12.21   Variant: full
+app/b/SOURCE.txt:Build: tern-tv-26.12.21b   Variant: full
+-rwxr-xr-x    1 root     root       4950040 Dec 20 21:42 /storage/roms/.tern-uiux-test/audit11-26.12.21b-evidence.tar.gz
+CLEANUP_21B_DONE

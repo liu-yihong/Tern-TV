@@ -1,0 +1,9 @@
+theme,sleep,card_top,last_text_ink,border_top,clear_rows_to_border,outer_bottom_minus_last,hint_top,result
+dos386,no,508,688,692,3,6,710,PASS
+mono,no,508,688,692,3,6,710,PASS
+amber,no,508,688,692,3,6,710,PASS
+dos386,yes,470,679,692,12,15,710,PASS
+mono,yes,470,681,692,10,13,710,PASS
+amber,yes,470,681,692,10,13,710,PASS
+modern,no,508,674,692,17,20,704,PASS
+modern,yes,470,666,692,25,28,704,PASS
