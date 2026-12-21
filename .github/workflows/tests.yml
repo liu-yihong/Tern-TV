@@ -43,7 +43,8 @@ jobs:
       - name: Report failing tests (diagnostic)
         if: failure()
         run: |
-          tail -40 /tmp/tern-tests.log | while IFS= read -r line; do echo "::error title=tail::$line"; done
+          tail -160 /tmp/tern-tests.log | while IFS= read -r line; do echo "::error title=tail::$line"; done
+          grep -n -E 'Traceback|Segmentation|Fatal|Killed|Aborted|SystemExit' /tmp/tern-tests.log | tail -20 | while IFS= read -r line; do echo "::error title=trace::$line"; done
           grep -E '^(FAIL|ERROR):' /tmp/tern-tests.log | head -20 | while IFS= read -r line; do echo "::error title=test failure::$line"; done
 
       # The snapshots in tests/baseline/ are the pre-audit code, so this run is
