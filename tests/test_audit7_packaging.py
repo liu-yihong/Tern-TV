@@ -36,7 +36,7 @@ def _load_build_release():
 
 
 BR = _load_build_release()
-BUILD_ID = "tern-tv-26.12.21b"
+BUILD_ID = "tern-tv-26.12.21c"
 
 
 def _tmpdir(prefix):

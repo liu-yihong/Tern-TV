@@ -27,11 +27,11 @@ from test_audit import AuditTestCase, FAST, plain  # noqa: E402
 from test_audit2_low import BITMAP_RECORDER, bitmap_texts, reset_bitmap_texts  # noqa: E402
 
 TMP = HERE / ".tmp"
-NEW_LABEL = "26.12.21c"
-NEW_BUILD = "tern-tv-26.12.21c"
-LEAN_URL = ("https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21c/"
+NEW_LABEL = "26.12.21d"
+NEW_BUILD = "tern-tv-26.12.21d"
+LEAN_URL = ("https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21d/"
             + NEW_BUILD + "-lean.zip")
-FULL_URL = ("https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21c/"
+FULL_URL = ("https://github.com/liu-yihong/Tern-TV/releases/download/v26.12.21d/"
             + NEW_BUILD + "-full.zip")
 LEAN_SIZE = 3737611
 FULL_SIZE = 27587983
@@ -158,14 +158,14 @@ class TestSelfUpdateCheck(AuditTestCase):
         s = su(h)
         self.assertEqual(s["phase"], "available")
         self.assertTrue(s["dialog"])
-        self.assertEqual(s["title"], "新版本 26.12.21c")
+        self.assertEqual(s["title"], "新版本 26.12.21d")
         self.assertEqual(s["index"], 1)
         self.assertEqual(list(s["buttons"]), ["稍后", "下载并安装"])
         self.assertEqual(list(s["lines"]), ["修复播放问题", "新增应用内更新", "下载 3.6 MB"])
-        self.assertEqual(s["msg"], "新版本 26.12.21c · 下载 3.6 MB")
+        self.assertEqual(s["msg"], "新版本 26.12.21d · 下载 3.6 MB")
         self.assertTrue(has_badge(h))
-        self.assertEqual(check_value(h), "有新版本 26.12.21c")
-        self.assertIn("新版本 26.12.21c", plain(h.screen))
+        self.assertEqual(check_value(h), "有新版本 26.12.21d")
+        self.assertIn("新版本 26.12.21d", plain(h.screen))
         self.assertIn("下载并安装", plain(h.screen))
         self.assertIn("下载 3.6 MB", plain(h.screen))
         self.assertIn("selfupdate: available build=" + NEW_BUILD, h.logs)
@@ -287,7 +287,7 @@ class TestSelfUpdateDownload(AuditTestCase):
         s = su(h)
         self.assertEqual(s["phase"], "ready")
         self.assertTrue(s["dialog"])
-        self.assertEqual(s["title"], "新版本 26.12.21c 已就绪")
+        self.assertEqual(s["title"], "新版本 26.12.21d 已就绪")
         self.assertEqual(s["msg"], "新版本已准备好。重启 Tern TV 即可使用（约 1 秒，会回到当前频道）。")
         self.assertEqual(list(s["buttons"]), ["下次启动时", "立即重启"])
         self.assertEqual(s["index"], 1)
@@ -304,7 +304,7 @@ class TestSelfUpdateDownload(AuditTestCase):
         info = make_info(h, bundle_id="bundle-new-0001")
         start_check(h, manual=True)
         self.assertTrue(complete_check(h, info))
-        self.assertEqual(su(h)["msg"], "新版本 26.12.21c · 下载 3.6 MB")
+        self.assertEqual(su(h)["msg"], "新版本 26.12.21d · 下载 3.6 MB")
         h.press("RIGHT"); h.press("A")
         self.assertTrue(h.complete_subprocess(status=0, stdout="OK fetch 1"))
         self.assertEqual(async_argv(h)[6], "",
@@ -323,7 +323,7 @@ class TestSelfUpdateDownload(AuditTestCase):
         start_check(h, manual=True)
         self.assertTrue(complete_check(h, info))
         expected_mb = "%.1f" % ((LEAN_SIZE + FULL_SIZE) / 1048576.0)
-        self.assertEqual(su(h)["msg"], "新版本 26.12.21c · 下载 " + expected_mb + " MB")
+        self.assertEqual(su(h)["msg"], "新版本 26.12.21d · 下载 " + expected_mb + " MB")
         self.assertIn("包含硬件解码组件更新", "\n".join(su(h)["lines"]))
         self.assertIn("包含硬件解码组件更新", plain(h.screen))
         h.press("RIGHT"); h.press("A")
@@ -430,7 +430,7 @@ class TestSelfUpdateDownload(AuditTestCase):
         selfupdate(h, "manual_check()")
         s = su(h)
         self.assertTrue(s["dialog"])
-        self.assertEqual(s["title"], "新版本 26.12.21c 已就绪")
+        self.assertEqual(s["title"], "新版本 26.12.21d 已就绪")
         self.assertEqual(list(s["buttons"]), ["下次启动时", "立即重启"])
         h.press("A")  # 下次启动时
         self.assertFalse(su(h)["dialog"])
@@ -504,7 +504,7 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
     def test_on_started_resume_once_plays_saved_channel_and_toasts(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST,
                       home_files={".selfupdate/resume_once":
-                                  "build=tern-tv-26.12.21b\nkey=CCTV-2\ngroup=央视\nline=1\n"})
+                                  "build=tern-tv-26.12.21c\nkey=CCTV-2\ngroup=央视\nline=1\n"})
         self.assertEqual(h.last_load, "http://example.test/live/cctv2.m3u8")
         self.assertTrue(h.eval("require('testapi').get().state.playing"))
         expect = "已更新到 Tern TV " + app_build(h)
@@ -513,9 +513,9 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         self.assertIn("selfupdate: started updated build " + app_build(h) + " resumed", h.logs)
 
     def test_on_started_honors_previous_build_resume_when_starting_trial_copy(self):
-        cur_id = "tern-tv-26.12.21b"
+        cur_id = "tern-tv-26.12.21c"
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST, home_files={
-            "VERSION": "build=" + cur_id + "\nseq=26122102\nversion=26.12.21b\nlabel=26.12.21b\ncommit=abc1234\n",
+            "VERSION": "build=" + cur_id + "\nseq=26122103\nversion=26.12.21c\nlabel=26.12.21c\ncommit=abc1234\n",
             "app/trial": cur_id + "\n1\n",
             ".selfupdate/resume_once": "build=tern-tv-26.12.19\nlist\n",
         })
@@ -524,7 +524,7 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         # resume/toast instead of silently dropping the marker.
         self.assertEqual(h.eval("require('testapi').get().state.toast"),
                          "已更新到 Tern TV " + app_build(h))
-        self.assertEqual(app_build(h), "26.12.21b", "matching release VERSION must not show +dev")
+        self.assertEqual(app_build(h), "26.12.21c", "matching release VERSION must not show +dev")
         self.assertFalse(h.home_exists("app/trial"))
         self.assertFalse(h.home_exists(".selfupdate/resume_once"))
         self.assertIn("selfupdate: started updated build " + app_build(h), h.logs)
@@ -545,7 +545,7 @@ class TestSelfUpdateRestartAndStartup(AuditTestCase):
         h = self.boot(DEFAULT_PLAYLIST, settings=splash, preload_script=BITMAP_RECORDER,
                       env={"TERN_SPLASH_MS": None},
                       home_files={".selfupdate/resume_once":
-                                  "build=tern-tv-26.12.21b\nkey=CCTV-2\ngroup=央视\nline=1\n"})
+                                  "build=tern-tv-26.12.21c\nkey=CCTV-2\ngroup=央视\nline=1\n"})
         self.assertFalse(h.eval("require('testapi').get().state.splash"),
                          "an update restart must skip the splash")
         self.assertEqual(h.last_load, "http://example.test/live/cctv2.m3u8")
@@ -636,11 +636,11 @@ class TestSelfUpdateSettingsAndAbout(AuditTestCase):
         self.assertEqual(len(h.async_calls), 1)
         self.assertTrue(complete_check(h, make_info(h)))
         self.assertEqual(su(h)["phase"], "available")
-        self.assertIn("新版本 26.12.21c", plain(h.screen))
+        self.assertIn("新版本 26.12.21d", plain(h.screen))
         h.press("B")  # close the available dialog -> back to settings
         self.assertFalse(su(h)["dialog"])
-        self.assertIn("有新版本 26.12.21c", plain(h.screen), "maintenance row value should reflect available")
-        self.assertEqual(check_value(h), "有新版本 26.12.21c")
+        self.assertIn("有新版本 26.12.21d", plain(h.screen), "maintenance row value should reflect available")
+        self.assertEqual(check_value(h), "有新版本 26.12.21d")
 
     def test_auto_check_toggle_row_persists_to_settings_file(self):
         h = self.boot(DEFAULT_PLAYLIST, settings=FAST)
@@ -731,14 +731,14 @@ class TestSelfUpdateSettingsAndAbout(AuditTestCase):
                 self.assertEqual(su(h)["phase"], "available")
                 self.assertTrue(su(h)["dialog"])
                 text = visible_text(h, theme)
-                self.assertIn("新版本 26.12.21c", text)
+                self.assertIn("新版本 26.12.21d", text)
                 self.assertIn("下载并安装", text)
                 # "稍后" closes only the dialog and returns to About's status.
                 reset_bitmap_texts(h)
                 h.press("A")
                 self.assertFalse(su(h)["dialog"])
                 self.assertTrue(h.eval("require('testapi').get().state.about"))
-                self.assertIn("有新版本 26.12.21c · 按 A 查看", visible_text(h, theme))
+                self.assertIn("有新版本 26.12.21d · 按 A 查看", visible_text(h, theme))
                 # A again reopens the same available dialog; no second check.
                 reset_bitmap_texts(h)
                 h.press("A")
